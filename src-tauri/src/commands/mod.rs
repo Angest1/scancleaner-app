@@ -2092,17 +2092,23 @@ pub async fn cmd_service_status() -> Result<IndexingServiceStatus, String> {
 }
 
 #[tauri::command]
-pub fn cmd_service_install() -> Result<IndexingServiceStatus, String> {
-    request_service_action_uac(true)?;
-    std::thread::sleep(Duration::from_millis(700));
-    Ok(query_service_status())
+pub async fn cmd_service_install() -> Result<IndexingServiceStatus, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        request_service_action_uac(true)?;
+        Ok(query_service_status())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn cmd_service_uninstall() -> Result<IndexingServiceStatus, String> {
-    request_service_action_uac(false)?;
-    std::thread::sleep(Duration::from_millis(700));
-    Ok(query_service_status())
+pub async fn cmd_service_uninstall() -> Result<IndexingServiceStatus, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        request_service_action_uac(false)?;
+        Ok(query_service_status())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

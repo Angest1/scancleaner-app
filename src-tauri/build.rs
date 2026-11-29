@@ -66,5 +66,36 @@ fn main() {
     println!("cargo:rerun-if-changed=icons/icon.png");
     println!("cargo:rerun-if-changed=icons/32x32.png");
     println!("cargo:rerun-if-changed=icons/128x128.png");
-    tauri_build::build()
+
+    if std::env::var_os("CARGO_FEATURE_GUI").is_some() {
+        embed_index_service();
+        tauri_build::build();
+    }
+}
+
+/// Copies the separately built index service into `OUT_DIR` so the app can embed it.
+/// Without it (tests, `cargo check`) the payload is empty and installing reports an error.
+fn embed_index_service() {
+    let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let built = manifest_dir
+        .join("target")
+        .join("index-service")
+        .join("release")
+        .join("scancleaner-index-service.exe");
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("index-service.bin");
+    println!("cargo:rerun-if-changed={}", built.display());
+
+    let bytes = std::fs::read(&built).unwrap_or_default();
+    // A privileged binary must never depend on the WebView loader: it would be resolved
+    // next to the executable.
+    assert!(
+        !contains(&bytes, b"WebView2Loader.dll"),
+        "{} imports WebView2Loader.dll; build it with --no-default-features",
+        built.display()
+    );
+    std::fs::write(out, bytes).expect("write index-service.bin");
+}
+
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack.windows(needle.len()).any(|w| w == needle)
 }

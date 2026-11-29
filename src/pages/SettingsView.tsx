@@ -162,7 +162,7 @@ export function SettingsView({
           <div>
             <strong>Modelo de seguridad:</strong> el servicio es estrictamente de{" "}
             <strong>solo lectura de metadatos</strong> (no posee ninguna operación de borrado ni
-            escritura). El Named Pipe (<code className="mono">\\.\pipe\ScanCleanerIndexSvc_v1</code>
+            escritura). El Named Pipe (<code className="mono">\\.\pipe\ScanCleanerIndexSvc_v2</code>
             ) restringe su ACL exclusivamente a <code className="mono">SYSTEM</code> y a tu SID de
             usuario.
           </div>

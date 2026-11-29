@@ -63,10 +63,7 @@ pub fn relaunch_as_admin(active_drive: Option<String>) -> Result<(), String> {
     let exe = std::env::current_exe()
         .map_err(|e| format!("No se pudo resolver el ejecutable actual: {e}"))?;
     let exe_str = exe.to_string_lossy().into_owned();
-    let params = match active_drive.filter(|d| !d.trim().is_empty()) {
-        Some(d) => format!("--relaunch --drive \"{}\"", d.trim_end_matches('\\')),
-        None => "--relaunch".to_string(),
-    };
+    let params = crate::startup::relaunch_parameters(active_drive.as_deref());
 
     let verb_w: Vec<u16> = "runas\0".encode_utf16().collect();
     let file_w: Vec<u16> = exe_str.encode_utf16().chain(std::iter::once(0)).collect();
@@ -77,11 +74,7 @@ pub fn relaunch_as_admin(active_drive: Option<String>) -> Result<(), String> {
         fMask: SEE_MASK_NO_CONSOLE,
         lpVerb: PCWSTR(verb_w.as_ptr()),
         lpFile: PCWSTR(file_w.as_ptr()),
-        lpParameters: if params.is_empty() {
-            PCWSTR::null()
-        } else {
-            PCWSTR(params_w.as_ptr())
-        },
+        lpParameters: PCWSTR(params_w.as_ptr()),
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };

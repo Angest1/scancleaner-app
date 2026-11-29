@@ -19,3 +19,7 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# Skills: copia generada para Claude Code e informes locales
+.claude/skills/
+.agents/remediation-reports/

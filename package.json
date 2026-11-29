@@ -3,9 +3,11 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "packageManager": "pnpm@12.18.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:service": "cargo build --release --locked --manifest-path src-tauri/Cargo.toml --no-default-features --features index-service --bin scancleaner-index-service --target-dir src-tauri/target/index-service",
     "preview": "vite preview",
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",

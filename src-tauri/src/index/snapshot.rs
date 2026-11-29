@@ -66,6 +66,28 @@ pub fn save_volume_snapshot(tree: &ScanTree, index_dir: &Path) -> Result<PathBuf
     let root_str = tree.root_path.to_string_lossy().into_owned();
     let final_path = snapshot_path_for_volume(index_dir, &root_str, tree.volume_serial);
 
+    let (header, compressed) = encode_volume_snapshot(tree)?;
+
+    let tmp_name = format!(".tmp-{}-{}.scidx", std::process::id(), uuid::Uuid::new_v4());
+    let tmp_path = index_dir.join(tmp_name);
+
+    {
+        let mut f = File::create(&tmp_path)
+            .map_err(|e| format!("Error creando archivo temporal de snapshot: {e}"))?;
+        f.write_all(&header)
+            .and_then(|()| f.write_all(&compressed))
+            .and_then(|()| f.sync_data())
+            .map_err(|e| format!("Error escribiendo snapshot: {e}"))?;
+    }
+    drop(compressed);
+
+    atomic_replace_file(&tmp_path, &final_path)?;
+    Ok(final_path)
+}
+
+/// Encodes a tree as `(header, compressed payload)` without touching the disk.
+/// The concatenation of both parts is exactly the content of a snapshot file.
+pub fn encode_volume_snapshot(tree: &ScanTree) -> Result<([u8; HEADER_LEN], Vec<u8>), String> {
     let raw_payload = serialize_soa_payload(tree)?;
     let raw_len = raw_payload.len() as u64;
     let compressed = lz4_flex::compress(&raw_payload);
@@ -85,22 +107,7 @@ pub fn save_volume_snapshot(tree: &ScanTree, index_dir: &Path) -> Result<PathBuf
     header[44..48].copy_from_slice(&(tree.fs_type as u32).to_le_bytes());
     header[48..56].copy_from_slice(&raw_len.to_le_bytes());
     header[56..60].copy_from_slice(&crc.to_le_bytes());
-
-    let tmp_name = format!(".tmp-{}-{}.scidx", std::process::id(), uuid::Uuid::new_v4());
-    let tmp_path = index_dir.join(tmp_name);
-
-    {
-        let mut f = File::create(&tmp_path)
-            .map_err(|e| format!("Error creando archivo temporal de snapshot: {e}"))?;
-        f.write_all(&header)
-            .and_then(|()| f.write_all(&compressed))
-            .and_then(|()| f.sync_data())
-            .map_err(|e| format!("Error escribiendo snapshot: {e}"))?;
-    }
-    drop(compressed);
-
-    atomic_replace_file(&tmp_path, &final_path)?;
-    Ok(final_path)
+    Ok((header, compressed))
 }
 
 fn cleanup_stale_temp_snapshots(index_dir: &Path) {
@@ -163,18 +170,39 @@ pub fn load_volume_snapshot(
 ) -> Result<(ScanTree, SnapshotMeta), String> {
     let file = File::open(path).map_err(|e| format!("No se pudo abrir snapshot: {e}"))?;
     let mmap = unsafe { Mmap::map(&file) }.map_err(|e| format!("mmap falló: {e}"))?;
-    if mmap.len() < HEADER_LEN {
+    let (raw, meta) = decode_snapshot_container(&mmap, expected_serial)?;
+    // Unmap compressed file immediately before allocating SoA vectors
+    drop(mmap);
+    drop(file);
+    build_tree_from_snapshot(raw, meta)
+}
+
+/// Same as [`load_volume_snapshot`], for a snapshot received in memory (index service).
+pub fn load_volume_snapshot_from_bytes(
+    bytes: Vec<u8>,
+    expected_serial: Option<u32>,
+) -> Result<(ScanTree, SnapshotMeta), String> {
+    let (raw, meta) = decode_snapshot_container(&bytes, expected_serial)?;
+    drop(bytes);
+    build_tree_from_snapshot(raw, meta)
+}
+
+fn decode_snapshot_container(
+    bytes: &[u8],
+    expected_serial: Option<u32>,
+) -> Result<(Vec<u8>, SnapshotMeta), String> {
+    if bytes.len() < HEADER_LEN {
         return Err("Snapshot truncado (cabecera incompleta).".to_string());
     }
 
-    if &mmap[0..8] != SNAPSHOT_MAGIC {
+    if &bytes[0..8] != SNAPSHOT_MAGIC {
         return Err("Snapshot inválido (magic incorrecto).".to_string());
     }
-    let version = u32::from_le_bytes(mmap[8..12].try_into().unwrap());
+    let version = u32::from_le_bytes(bytes[8..12].try_into().unwrap());
     if version != SNAPSHOT_VERSION {
         return Err(format!("Versión de snapshot incompatible: v{version}"));
     }
-    let volume_serial = u32::from_le_bytes(mmap[12..16].try_into().unwrap());
+    let volume_serial = u32::from_le_bytes(bytes[12..16].try_into().unwrap());
     if let Some(exp) = expected_serial {
         if exp != 0 && volume_serial != exp {
             return Err(format!(
@@ -182,16 +210,16 @@ pub fn load_volume_snapshot(
             ));
         }
     }
-    let usn_journal_id = u64::from_le_bytes(mmap[16..24].try_into().unwrap());
-    let last_usn = i64::from_le_bytes(mmap[24..32].try_into().unwrap());
-    let created_ts = i64::from_le_bytes(mmap[32..40].try_into().unwrap());
-    let flags = u32::from_le_bytes(mmap[40..44].try_into().unwrap());
+    let usn_journal_id = u64::from_le_bytes(bytes[16..24].try_into().unwrap());
+    let last_usn = i64::from_le_bytes(bytes[24..32].try_into().unwrap());
+    let created_ts = i64::from_le_bytes(bytes[32..40].try_into().unwrap());
+    let flags = u32::from_le_bytes(bytes[40..44].try_into().unwrap());
     let fs_type =
-        FileSystemType::from_u8(u32::from_le_bytes(mmap[44..48].try_into().unwrap()) as u8);
-    let uncompressed_len = u64::from_le_bytes(mmap[48..56].try_into().unwrap()) as usize;
-    let stored_crc = u32::from_le_bytes(mmap[56..60].try_into().unwrap());
+        FileSystemType::from_u8(u32::from_le_bytes(bytes[44..48].try_into().unwrap()) as u8);
+    let uncompressed_len = u64::from_le_bytes(bytes[48..56].try_into().unwrap()) as usize;
+    let stored_crc = u32::from_le_bytes(bytes[56..60].try_into().unwrap());
 
-    let compressed = &mmap[HEADER_LEN..];
+    let compressed = &bytes[HEADER_LEN..];
     let computed_crc = crc32fast::hash(compressed);
     if computed_crc != stored_crc {
         return Err(format!(
@@ -201,10 +229,6 @@ pub fn load_volume_snapshot(
 
     let raw = lz4_flex::decompress(compressed, uncompressed_len)
         .map_err(|e| format!("Descompresión LZ4 falló: {e}"))?;
-    // Unmap compressed file immediately before allocating SoA vectors
-    drop(mmap);
-    drop(file);
-
     let meta = SnapshotMeta {
         version,
         volume_serial,
@@ -214,7 +238,13 @@ pub fn load_volume_snapshot(
         include_ads: (flags & 1) != 0,
         fs_type,
     };
+    Ok((raw, meta))
+}
 
+fn build_tree_from_snapshot(
+    raw: Vec<u8>,
+    meta: SnapshotMeta,
+) -> Result<(ScanTree, SnapshotMeta), String> {
     let mut tree = deserialize_soa_payload(&raw, &meta)?;
     drop(raw);
 

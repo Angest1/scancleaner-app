@@ -1,0 +1,3 @@
+.agents/**/*.sh text eol=lf
+.agents/skills/** text=auto eol=lf
+.agents/skills/**/*.cmd text eol=crlf

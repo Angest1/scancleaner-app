@@ -1,4 +1,9 @@
 pub mod client;
+pub mod eventlog;
+#[cfg(feature = "gui")]
 pub mod installer;
+pub mod pipe;
 pub mod protocol;
+pub mod security;
 pub mod server;
+pub mod windows_service;

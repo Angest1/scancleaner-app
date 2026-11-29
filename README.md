@@ -26,19 +26,19 @@ Aplicación de escritorio ligera para Windows 10/11 construida con **Tauri v2 (R
 ## Desarrollo
 
 ### Prerrequisitos (Windows 10/11)
-- Node.js 22+
+- Node.js 22+ y pnpm (versión fijada en `packageManager` de `package.json`)
 - Rust (`stable-x86_64-pc-windows-msvc`, con `rustfmt` y `clippy`)
 - Visual Studio Build Tools 2022 (`VCTools` + Windows 10/11 SDK) para toolchain MSVC, o bien toolchain GNU (`stable-x86_64-pc-windows-gnu` + `BrechtSanders.WinLibs.POSIX.MSVCRT`) en espacio de usuario sin elevación UAC
 - Microsoft Edge WebView2 Runtime (incluido en Windows 11 y Windows 10 actualizado)
 
 ### Comandos
 ```powershell
-npm install
-npm run dev           # Frontend Vite
-npm run tauri dev     # App completa Tauri
-npm run lint          # Biome check
-npm run typecheck     # TypeScript
-npm test              # Vitest
+pnpm install
+pnpm dev              # Frontend Vite
+pnpm tauri dev        # App completa Tauri
+pnpm lint             # Biome check
+pnpm typecheck        # TypeScript
+pnpm test             # Vitest
 ```
 
 ### Verificación completa y tests en sandbox
@@ -52,5 +52,5 @@ Los tests de integración de escaneo y limpieza (`src-tauri/tests/sandbox_fixtur
 
 ## Distribución, SmartScreen y firma de código
 
-- **Instalador NSIS y build Portable**: `npm run tauri build` genera el instalador NSIS en `src-tauri/target/release/bundle/nsis/` y el ejecutable autocontenido en `src-tauri/target/release/scancleaner.exe` (empaquetable en `.zip` portable).
+- **Instalador NSIS y build Portable**: `pnpm tauri build` genera el instalador NSIS en `src-tauri/target/release/bundle/nsis/` y el ejecutable autocontenido en `src-tauri/target/release/scancleaner.exe` (empaquetable en `.zip` portable).
 - **Windows Defender SmartScreen**: las compilaciones locales o sin firma de código mostrarán la advertencia estándar de SmartScreen (*"Windows protegió su PC"*). Para distribución pública se recomienda firmar el binario y el instalador mediante **Azure Trusted Signing** en el workflow de release.

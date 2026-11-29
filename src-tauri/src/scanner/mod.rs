@@ -3,6 +3,7 @@ pub mod drives;
 pub mod fallback_walk;
 pub mod mft;
 pub mod model;
+#[cfg(feature = "gui")]
 pub mod treemap_layout;
 
 use std::path::PathBuf;

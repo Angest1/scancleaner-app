@@ -1,27 +1,54 @@
+//! Installs and removes the index service. Runs elevated, in a process started for that
+//! single action; the app learns the outcome from its exit code.
+
 use serde::Serialize;
-use std::ffi::c_void;
 use std::fs;
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 use windows::core::{PCWSTR, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
-use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
-use windows::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
+use windows::Win32::Foundation::{
+    ERROR_SERVICE_DOES_NOT_EXIST, ERROR_SERVICE_MARKED_FOR_DELETE, ERROR_SERVICE_NOT_ACTIVE,
+    WAIT_OBJECT_0,
+};
+use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Registry::{
     RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
     KEY_SET_VALUE, REG_SZ,
 };
 use windows::Win32::System::Services::{
-    CloseServiceHandle, ControlService, CreateServiceW, DeleteService, OpenSCManagerW,
-    OpenServiceW, QueryServiceStatus, StartServiceW, SC_MANAGER_ALL_ACCESS, SC_MANAGER_CONNECT,
-    SERVICE_ALL_ACCESS, SERVICE_AUTO_START, SERVICE_CONTROL_STOP, SERVICE_ERROR_NORMAL,
-    SERVICE_QUERY_STATUS, SERVICE_RUNNING, SERVICE_STATUS, SERVICE_WIN32_OWN_PROCESS,
+    ChangeServiceConfig2W, CloseServiceHandle, ControlService, CreateServiceW, DeleteService,
+    OpenSCManagerW, OpenServiceW, QueryServiceStatus, StartServiceW, SC_HANDLE, SC_MANAGER_CONNECT,
+    SC_MANAGER_CREATE_SERVICE, SERVICE_ALL_ACCESS, SERVICE_AUTO_START, SERVICE_CONFIG_DESCRIPTION,
+    SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO, SERVICE_CONTROL_STOP, SERVICE_DESCRIPTIONW,
+    SERVICE_ERROR_NORMAL, SERVICE_QUERY_STATUS, SERVICE_REQUIRED_PRIVILEGES_INFOW, SERVICE_RUNNING,
+    SERVICE_STATUS, SERVICE_STATUS_CURRENT_STATE, SERVICE_STOPPED, SERVICE_WIN32_OWN_PROCESS,
 };
-use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NO_CONSOLE, SHELLEXECUTEINFOW};
+use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+use windows::Win32::UI::Shell::{
+    FOLDERID_ProgramData, FOLDERID_ProgramFiles, SHGetKnownFolderPath, ShellExecuteExW,
+    KF_FLAG_DEFAULT, SEE_MASK_NOCLOSEPROCESS, SEE_MASK_NO_CONSOLE, SHELLEXECUTEINFOW,
+};
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
 use super::client::ping_service;
-use super::protocol::{SERVICE_DISPLAY_NAME, SERVICE_NAME};
+use super::eventlog::{report, Severity};
+use super::protocol::{parse_user_sid, SERVICE_DISPLAY_NAME, SERVICE_NAME};
+pub use super::security::current_user_sid_string;
+use super::security::{create_dir_with_sddl, verify_admin_only, wide, OwnedHandle};
+
+/// Index service built without the desktop app (`pnpm build:service`). Empty when the app was
+/// compiled without it, for instance in tests.
+static SERVICE_BINARY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/index-service.bin"));
+
+const INSTALL_DIR_NAME: &str = "ScanCleaner Index Service";
+const BINARY_NAME: &str = "ScanCleanerIndexService.exe";
+/// Protected: SYSTEM and Administrators full control, Users read and execute.
+const INSTALL_DIR_SDDL: &str = "O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
+const STOP_TIMEOUT: Duration = Duration::from_secs(15);
+const START_TIMEOUT: Duration = Duration::from_secs(15);
+const DELETE_TIMEOUT: Duration = Duration::from_secs(10);
+const UAC_ACTION_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,222 +59,438 @@ pub struct IndexingServiceStatus {
     pub binary_path: String,
 }
 
-pub fn installed_service_binary_path() -> PathBuf {
-    let base = std::env::var_os("ProgramData")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
-    base.join("ScanCleaner").join("ScanCleanerIndexService.exe")
+/// Reason an elevated action failed; travels back to the app as a process exit code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstallError {
+    InvalidArguments,
+    NotElevated,
+    MissingPayload,
+    UnsafeLocation,
+    StopFailed,
+    RemoveFailed,
+    WriteFailed,
+    RegisterFailed,
+    StartFailed,
+    ResidualFiles,
 }
 
-/// Returns the current user's Windows SID string (e.g. `S-1-5-21-...`).
-pub fn current_user_sid_string() -> Result<String, String> {
-    unsafe {
-        let mut token = HANDLE::default();
-        OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token)
-            .map_err(|e| format!("OpenProcessToken falló: {e}"))?;
+impl InstallError {
+    const ALL: [Self; 10] = [
+        Self::InvalidArguments,
+        Self::NotElevated,
+        Self::MissingPayload,
+        Self::UnsafeLocation,
+        Self::StopFailed,
+        Self::RemoveFailed,
+        Self::WriteFailed,
+        Self::RegisterFailed,
+        Self::StartFailed,
+        Self::ResidualFiles,
+    ];
 
-        let mut needed = 0u32;
-        let _ = GetTokenInformation(token, TokenUser, None, 0, &mut needed);
-        if needed == 0 {
-            let _ = CloseHandle(token);
-            return Err("No se pudo obtener tamaño de TokenUser.".to_string());
+    pub fn code(self) -> i32 {
+        Self::ALL.iter().position(|e| *e == self).unwrap_or(0) as i32 + 10
+    }
+
+    fn from_code(code: u32) -> Option<Self> {
+        let index = usize::try_from(code).ok()?.checked_sub(10)?;
+        Self::ALL.get(index).copied()
+    }
+
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::InvalidArguments => "Argumentos de instalación no válidos.",
+            Self::NotElevated => "La acción requiere permisos de administrador.",
+            Self::MissingPayload => {
+                "Esta compilación no incluye el servicio de indexación (compílala con `pnpm tauri build`)."
+            }
+            Self::UnsafeLocation => {
+                "La carpeta de instalación del servicio no es segura; no se instaló nada."
+            }
+            Self::StopFailed => "El servicio no se detuvo a tiempo.",
+            Self::RemoveFailed => "No se pudo eliminar el registro del servicio anterior.",
+            Self::WriteFailed => "No se pudo escribir o verificar el binario del servicio.",
+            Self::RegisterFailed => "No se pudo registrar el servicio en Windows.",
+            Self::StartFailed => {
+                "El servicio no pudo iniciarse y se ha retirado. Revisa el Visor de eventos."
+            }
+            Self::ResidualFiles => {
+                "El servicio se desinstaló, pero quedan archivos en su carpeta que debes revisar."
+            }
         }
-        let mut buf = vec![0u8; needed as usize];
-        let ok = GetTokenInformation(
-            token,
-            TokenUser,
-            Some(buf.as_mut_ptr().cast::<c_void>()),
-            needed,
-            &mut needed,
-        );
-        let _ = CloseHandle(token);
-        ok.map_err(|e| format!("GetTokenInformation(TokenUser) falló: {e}"))?;
+    }
+}
 
-        let user = &*(buf.as_ptr().cast::<TOKEN_USER>());
-        let mut str_sid = PWSTR::null();
-        ConvertSidToStringSidW(user.User.Sid, &mut str_sid)
-            .map_err(|e| format!("ConvertSidToStringSidW falló: {e}"))?;
-        let sid_str = str_sid.to_string().map_err(|e| e.to_string())?;
-        let _ = LocalFree(HLOCAL(str_sid.0.cast()));
-        Ok(sid_str)
+type InstallResult = Result<(), (InstallError, String)>;
+
+/// Logs the outcome in the event log and converts it to a process exit code.
+pub fn exit_code(outcome: InstallResult) -> i32 {
+    match outcome {
+        Ok(()) => 0,
+        Err((kind, detail)) => {
+            report(Severity::Error, &format!("{} {detail}", kind.message()));
+            kind.code()
+        }
+    }
+}
+
+fn known_folder(id: &windows::core::GUID) -> Result<PathBuf, String> {
+    unsafe {
+        let raw: PWSTR =
+            SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).map_err(|e| e.to_string())?;
+        let text = raw.to_string().map_err(|e| e.to_string());
+        CoTaskMemFree(Some(raw.as_ptr().cast()));
+        text.map(PathBuf::from)
+    }
+}
+
+// Known folders, not environment variables: the environment of an elevated process is
+// inherited from the user who started it.
+fn install_dir() -> Result<PathBuf, String> {
+    Ok(known_folder(&FOLDERID_ProgramFiles)?.join(INSTALL_DIR_NAME))
+}
+
+/// Location used by versions with the old, user-writable layout.
+fn legacy_dir() -> Result<PathBuf, String> {
+    Ok(known_folder(&FOLDERID_ProgramData)?.join("ScanCleaner"))
+}
+
+pub fn installed_service_binary_path() -> PathBuf {
+    install_dir()
+        .unwrap_or_else(|_| PathBuf::from(INSTALL_DIR_NAME))
+        .join(BINARY_NAME)
+}
+
+struct ScHandle(SC_HANDLE);
+
+impl Drop for ScHandle {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = CloseServiceHandle(self.0);
+        }
+    }
+}
+
+fn open_scm(access: u32) -> Result<ScHandle, String> {
+    unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), access) }
+        .map(ScHandle)
+        .map_err(|e| format!("OpenSCManagerW falló: {e}"))
+}
+
+/// `Ok(None)` when the service is not registered.
+fn open_service(scm: &ScHandle, access: u32) -> Result<Option<ScHandle>, String> {
+    let name_w = wide(SERVICE_NAME);
+    match unsafe { OpenServiceW(scm.0, PCWSTR(name_w.as_ptr()), access) } {
+        Ok(h) => Ok(Some(ScHandle(h))),
+        Err(e) if e.code() == ERROR_SERVICE_DOES_NOT_EXIST.to_hresult() => Ok(None),
+        Err(e) => Err(format!("OpenServiceW falló: {e}")),
+    }
+}
+
+fn wait_for_state(
+    svc: &ScHandle,
+    wanted: SERVICE_STATUS_CURRENT_STATE,
+    give_up_on: Option<SERVICE_STATUS_CURRENT_STATE>,
+    timeout: Duration,
+) -> bool {
+    let deadline = Instant::now() + timeout;
+    loop {
+        let mut st = SERVICE_STATUS::default();
+        if unsafe { QueryServiceStatus(svc.0, &mut st) }.is_err() {
+            return false;
+        }
+        if st.dwCurrentState == wanted {
+            return true;
+        }
+        if Some(st.dwCurrentState) == give_up_on || Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(100));
     }
 }
 
 pub fn query_service_status() -> IndexingServiceStatus {
-    let bin = installed_service_binary_path()
-        .to_string_lossy()
-        .into_owned();
-    let name_w: Vec<u16> = SERVICE_NAME
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
-
     let mut installed = false;
     let mut running = false;
-
-    if let Ok(scm) = unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_CONNECT) } {
-        if let Ok(svc) = unsafe { OpenServiceW(scm, PCWSTR(name_w.as_ptr()), SERVICE_QUERY_STATUS) }
-        {
+    if let Ok(scm) = open_scm(SC_MANAGER_CONNECT) {
+        if let Ok(Some(svc)) = open_service(&scm, SERVICE_QUERY_STATUS) {
             installed = true;
             let mut st = SERVICE_STATUS::default();
-            if unsafe { QueryServiceStatus(svc, &mut st) }.is_ok() {
-                running = st.dwCurrentState == SERVICE_RUNNING;
-            }
-            unsafe {
-                let _ = CloseServiceHandle(svc);
-            }
-        }
-        unsafe {
-            let _ = CloseServiceHandle(scm);
+            running = unsafe { QueryServiceStatus(svc.0, &mut st) }.is_ok()
+                && st.dwCurrentState == SERVICE_RUNNING;
         }
     }
-
-    let pipe_reachable = running && ping_service();
     IndexingServiceStatus {
         installed,
         running,
-        pipe_reachable,
-        binary_path: bin,
+        pipe_reachable: running && ping_service(),
+        binary_path: installed_service_binary_path()
+            .to_string_lossy()
+            .into_owned(),
     }
 }
 
-/// Launches a single UAC prompt to install or uninstall the read-only indexing service.
+/// Launches a single UAC prompt to install or uninstall the service and waits for the result.
 pub fn request_service_action_uac(install: bool) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let sid = current_user_sid_string()?;
-    let params = if install {
-        format!("--install-service --allowed-sid {sid}")
-    } else {
-        "--uninstall-service".to_string()
-    };
-
     if crate::elevation::is_elevated() {
-        return if install {
+        let outcome = if install {
             install_service_elevated(&sid)
         } else {
             uninstall_service_elevated()
         };
+        return outcome.map_err(|(kind, detail)| format!("{} {detail}", kind.message()));
     }
+    let params = if install {
+        format!("--install-service --allowed-sid {}", parse_user_sid(&sid)?)
+    } else {
+        "--uninstall-service".to_string()
+    };
 
-    let verb_w: Vec<u16> = "runas\0".encode_utf16().collect();
-    let file_w: Vec<u16> = exe
-        .to_string_lossy()
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
-    let params_w: Vec<u16> = params.encode_utf16().chain(std::iter::once(0)).collect();
-
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let verb_w = wide("runas");
+    let file_w = wide(&exe.to_string_lossy());
+    let params_w = wide(&params);
     let mut sei = SHELLEXECUTEINFOW {
         cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
-        fMask: SEE_MASK_NO_CONSOLE,
+        fMask: SEE_MASK_NO_CONSOLE | SEE_MASK_NOCLOSEPROCESS,
         lpVerb: PCWSTR(verb_w.as_ptr()),
         lpFile: PCWSTR(file_w.as_ptr()),
         lpParameters: PCWSTR(params_w.as_ptr()),
         nShow: SW_HIDE.0,
         ..Default::default()
     };
-
     unsafe { ShellExecuteExW(&mut sei) }
         .map_err(|e| format!("Elevación UAC cancelada o rechazada: {e}"))?;
+    let process = OwnedHandle(sei.hProcess);
+
+    let waited = unsafe { WaitForSingleObject(process.0, UAC_ACTION_TIMEOUT.as_millis() as u32) };
+    if waited != WAIT_OBJECT_0 {
+        return Err(
+            "La acción elevada sigue en curso; comprueba el estado en unos segundos.".to_string(),
+        );
+    }
+    let mut code = 1u32;
+    unsafe { GetExitCodeProcess(process.0, &mut code) }
+        .map_err(|e| format!("GetExitCodeProcess falló: {e}"))?;
+    match (code, InstallError::from_code(code)) {
+        (0, _) => Ok(()),
+        (_, Some(kind)) => Err(kind.message().to_string()),
+        (other, None) => Err(format!("La acción elevada terminó con el código {other}.")),
+    }
+}
+
+fn require_elevation() -> InstallResult {
+    if crate::elevation::is_elevated() {
+        Ok(())
+    } else {
+        Err((InstallError::NotElevated, String::new()))
+    }
+}
+
+/// Removes any previous version, writes the embedded service under `Program Files`, verifies
+/// it and registers it. Anything created is rolled back on failure.
+pub fn install_service_elevated(allowed_sid: &str) -> InstallResult {
+    require_elevation()?;
+    let sid = parse_user_sid(allowed_sid).map_err(|e| (InstallError::InvalidArguments, e))?;
+    if SERVICE_BINARY.is_empty() {
+        return Err((InstallError::MissingPayload, String::new()));
+    }
+    match uninstall_service_elevated() {
+        Ok(()) => {}
+        // Unknown files left in the old location do not affect the new one.
+        Err((InstallError::ResidualFiles, detail)) => report(Severity::Warning, &detail),
+        Err(e) => return Err(e),
+    }
+
+    let dir = install_dir().map_err(|e| (InstallError::UnsafeLocation, e))?;
+    let exe = dir.join(BINARY_NAME);
+    let outcome = write_service_binary(&dir, &exe).and_then(|()| register_and_start(&exe, &sid));
+    match outcome {
+        Ok(()) => {
+            report(Severity::Info, "Servicio de indexación instalado.");
+            Ok(())
+        }
+        Err(e) => {
+            let _ = uninstall_service_elevated();
+            Err(e)
+        }
+    }
+}
+
+fn write_service_binary(dir: &Path, exe: &Path) -> InstallResult {
+    let unsafe_dir = |e| (InstallError::UnsafeLocation, e);
+    create_dir_with_sddl(dir, INSTALL_DIR_SDDL).map_err(unsafe_dir)?;
+    // Also covers a folder that already existed with other permissions.
+    verify_admin_only(dir).map_err(unsafe_dir)?;
+
+    let io = |e: std::io::Error| (InstallError::WriteFailed, e.to_string());
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(exe)
+        .map_err(io)?;
+    file.write_all(SERVICE_BINARY).map_err(io)?;
+    file.sync_all().map_err(io)?;
+    drop(file);
+
+    verify_admin_only(exe).map_err(unsafe_dir)?;
+    if fs::read(exe).map_err(io)? != SERVICE_BINARY {
+        return Err((
+            InstallError::WriteFailed,
+            "El binario escrito no coincide con el original.".to_string(),
+        ));
+    }
     Ok(())
 }
 
-/// Copies the current executable to `%ProgramData%\ScanCleaner\ScanCleanerIndexService.exe`
-/// (so `release-portable\ScanCleaner.exe` is never locked) and installs/starts the Windows Service.
-pub fn install_service_elevated(allowed_sid: &str) -> Result<(), String> {
-    let src_exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let dst_exe = installed_service_binary_path();
-    if let Some(parent) = dst_exe.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-
-    // Stop previous instance if already installed before replacing binary
-    let _ = uninstall_service_elevated();
-    fs::copy(&src_exe, &dst_exe)
-        .map_err(|e| format!("No se pudo copiar binario de servicio a ProgramData: {e}"))?;
-
-    let bin_cmd = format!(
-        "\"{}\" --service --allowed-sid {}",
-        dst_exe.display(),
-        allowed_sid.trim()
-    );
-    let scm = unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ALL_ACCESS) }
-        .map_err(|e| format!("OpenSCManagerW falló: {e}"))?;
-
-    let name_w: Vec<u16> = SERVICE_NAME
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
-    let disp_w: Vec<u16> = SERVICE_DISPLAY_NAME
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
-    let bin_w: Vec<u16> = bin_cmd.encode_utf16().chain(std::iter::once(0)).collect();
-
+fn register_and_start(exe: &Path, sid: &str) -> InstallResult {
+    let register = |e: String| (InstallError::RegisterFailed, e);
+    let scm = open_scm(SC_MANAGER_CONNECT | SC_MANAGER_CREATE_SERVICE).map_err(register)?;
+    let name_w = wide(SERVICE_NAME);
+    let display_w = wide(SERVICE_DISPLAY_NAME);
+    let command_w = wide(&format!(
+        "\"{}\" --service --allowed-sid {sid}",
+        exe.display()
+    ));
+    // LocalSystem: raw volume handles are only granted to SYSTEM and Administrators.
     let svc = unsafe {
         CreateServiceW(
-            scm,
+            scm.0,
             PCWSTR(name_w.as_ptr()),
-            PCWSTR(disp_w.as_ptr()),
+            PCWSTR(display_w.as_ptr()),
             SERVICE_ALL_ACCESS,
             SERVICE_WIN32_OWN_PROCESS,
             SERVICE_AUTO_START,
             SERVICE_ERROR_NORMAL,
-            PCWSTR(bin_w.as_ptr()),
+            PCWSTR(command_w.as_ptr()),
             PCWSTR::null(),
             None,
             PCWSTR::null(),
             PCWSTR::null(),
             PCWSTR::null(),
         )
-    };
+    }
+    .map(ScHandle)
+    .map_err(|e| register(format!("CreateServiceW falló: {e}")))?;
 
-    let svc = match svc {
-        Ok(s) => s,
-        Err(e) => {
-            unsafe {
-                let _ = CloseServiceHandle(scm);
-            }
-            return Err(format!("CreateServiceW falló: {e}"));
-        }
+    // Every other privilege of the account is removed from the service token.
+    let mut privileges_w: Vec<u16> = "SeChangeNotifyPrivilege\0\0".encode_utf16().collect();
+    let privileges = SERVICE_REQUIRED_PRIVILEGES_INFOW {
+        pmszRequiredPrivileges: PWSTR(privileges_w.as_mut_ptr()),
     };
-
-    let start_res = unsafe { StartServiceW(svc, None) };
+    let mut description_w = wide("Lectura de metadatos NTFS (MFT y USN) para ScanCleaner.");
+    let description = SERVICE_DESCRIPTIONW {
+        lpDescription: PWSTR(description_w.as_mut_ptr()),
+    };
     unsafe {
-        let _ = CloseServiceHandle(svc);
-        let _ = CloseServiceHandle(scm);
+        ChangeServiceConfig2W(
+            svc.0,
+            SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO,
+            Some((&privileges as *const SERVICE_REQUIRED_PRIVILEGES_INFOW).cast()),
+        )
+        .map_err(|e| register(format!("No se pudieron limitar los privilegios: {e}")))?;
+        let _ = ChangeServiceConfig2W(
+            svc.0,
+            SERVICE_CONFIG_DESCRIPTION,
+            Some((&description as *const SERVICE_DESCRIPTIONW).cast()),
+        );
+        StartServiceW(svc.0, None).map_err(|e| {
+            (
+                InstallError::StartFailed,
+                format!("StartServiceW falló: {e}"),
+            )
+        })?;
     }
-    start_res.map_err(|e| format!("StartServiceW falló: {e}"))
-}
-
-pub fn uninstall_service_elevated() -> Result<(), String> {
-    let name_w: Vec<u16> = SERVICE_NAME
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
-
-    if let Ok(scm) =
-        unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ALL_ACCESS) }
-    {
-        if let Ok(svc) = unsafe { OpenServiceW(scm, PCWSTR(name_w.as_ptr()), SERVICE_ALL_ACCESS) } {
-            let mut st = SERVICE_STATUS::default();
-            let _ = unsafe { ControlService(svc, SERVICE_CONTROL_STOP, &mut st) };
-            std::thread::sleep(std::time::Duration::from_millis(400));
-            let _ = unsafe { DeleteService(svc) };
-            unsafe {
-                let _ = CloseServiceHandle(svc);
-            }
-        }
-        unsafe {
-            let _ = CloseServiceHandle(scm);
-        }
-    }
-
-    let dst = installed_service_binary_path();
-    if dst.exists() {
-        let _ = fs::remove_file(&dst);
+    if !wait_for_state(&svc, SERVICE_RUNNING, Some(SERVICE_STOPPED), START_TIMEOUT) {
+        return Err((
+            InstallError::StartFailed,
+            "El servicio no llegó a ejecutarse.".to_string(),
+        ));
     }
     Ok(())
+}
+
+/// Stops and waits, deletes the registration and waits, then removes the files of the current
+/// and the legacy location.
+pub fn uninstall_service_elevated() -> InstallResult {
+    require_elevation()?;
+    remove_registration()?;
+
+    let mut leftovers = Vec::new();
+    for dir in [install_dir(), legacy_dir()] {
+        let dir = dir.map_err(|e| (InstallError::RemoveFailed, e))?;
+        if let Err(e) = remove_service_files(&dir) {
+            leftovers.push(e);
+        }
+    }
+    if leftovers.is_empty() {
+        report(Severity::Info, "Servicio de indexación desinstalado.");
+        Ok(())
+    } else {
+        Err((InstallError::ResidualFiles, leftovers.join(" ")))
+    }
+}
+
+fn remove_registration() -> InstallResult {
+    let remove = |e: String| (InstallError::RemoveFailed, e);
+    let scm = open_scm(SC_MANAGER_CONNECT).map_err(remove)?;
+    let Some(svc) = open_service(&scm, SERVICE_ALL_ACCESS).map_err(remove)? else {
+        return Ok(());
+    };
+
+    let mut st = SERVICE_STATUS::default();
+    match unsafe { ControlService(svc.0, SERVICE_CONTROL_STOP, &mut st) } {
+        Ok(()) => {}
+        Err(e) if e.code() == ERROR_SERVICE_NOT_ACTIVE.to_hresult() => {}
+        Err(e) => return Err((InstallError::StopFailed, e.to_string())),
+    }
+    if !wait_for_state(&svc, SERVICE_STOPPED, None, STOP_TIMEOUT) {
+        return Err((InstallError::StopFailed, String::new()));
+    }
+    match unsafe { DeleteService(svc.0) } {
+        Ok(()) => {}
+        Err(e) if e.code() == ERROR_SERVICE_MARKED_FOR_DELETE.to_hresult() => {}
+        Err(e) => return Err(remove(format!("DeleteService falló: {e}"))),
+    }
+    drop(svc);
+
+    // Deletion completes once every open handle to the service is closed.
+    let deadline = Instant::now() + DELETE_TIMEOUT;
+    while open_service(&scm, SERVICE_QUERY_STATUS)
+        .map_err(remove)?
+        .is_some()
+    {
+        if Instant::now() >= deadline {
+            return Err(remove(
+                "Otro programa mantiene abierto el servicio; ciérralo y reintenta.".to_string(),
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Ok(())
+}
+
+/// Deletes only the service binary, and the folder if nothing else is in it. Unknown files are
+/// reported, never deleted.
+fn remove_service_files(dir: &Path) -> Result<(), String> {
+    use std::os::windows::fs::MetadataExt;
+    const REPARSE_POINT: u32 = 0x400;
+
+    let Ok(meta) = fs::symlink_metadata(dir) else {
+        return Ok(());
+    };
+    if meta.file_attributes() & REPARSE_POINT != 0 {
+        return Err(format!("{} es un enlace; no se tocó.", dir.display()));
+    }
+    let exe = dir.join(BINARY_NAME);
+    match fs::remove_file(&exe) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("{}: {e}", exe.display())),
+    }
+    // Fails on a non-empty folder, which is exactly what we want.
+    fs::remove_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))
 }
 
 /// Sets or removes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\ScanCleaner`
@@ -289,4 +532,54 @@ pub fn set_start_with_windows(enabled: bool) -> Result<(), String> {
         let _ = RegCloseKey(hkey);
     }
     res
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exit_codes_round_trip_and_never_mean_success() {
+        for e in InstallError::ALL {
+            assert!(e.code() >= 10);
+            assert_eq!(InstallError::from_code(e.code() as u32), Some(e));
+        }
+        assert_eq!(InstallError::from_code(0), None);
+        assert_eq!(InstallError::from_code(1), None);
+        assert_eq!(InstallError::from_code(999), None);
+    }
+
+    #[test]
+    fn installs_under_program_files() {
+        let program_files = std::env::var("ProgramFiles").unwrap();
+        assert!(installed_service_binary_path().starts_with(program_files));
+    }
+
+    #[test]
+    fn write_refuses_a_folder_other_users_can_modify() {
+        let base = tempfile::tempdir().unwrap();
+        let dir = base.path().join("svc");
+        fs::create_dir(&dir).unwrap();
+        let exe = dir.join(BINARY_NAME);
+        let err = write_service_binary(&dir, &exe).unwrap_err();
+        assert_eq!(err.0, InstallError::UnsafeLocation);
+        assert!(!exe.exists());
+    }
+
+    #[test]
+    fn removal_keeps_unknown_files_and_reports_them() {
+        let base = tempfile::tempdir().unwrap();
+        let dir = base.path().join("svc");
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join(BINARY_NAME), b"x").unwrap();
+        fs::write(dir.join("other.dll"), b"x").unwrap();
+        assert!(remove_service_files(&dir).is_err());
+        assert!(!dir.join(BINARY_NAME).exists());
+        assert!(dir.join("other.dll").exists());
+
+        fs::remove_file(dir.join("other.dll")).unwrap();
+        remove_service_files(&dir).unwrap();
+        assert!(!dir.exists());
+        remove_service_files(&dir).unwrap();
+    }
 }

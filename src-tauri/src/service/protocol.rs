@@ -4,15 +4,21 @@ use crate::index::usn::{UsnEvent, UsnJournalInfo};
 
 pub const SERVICE_NAME: &str = "ScanCleanerIndexService";
 pub const SERVICE_DISPLAY_NAME: &str = "ScanCleaner MFT/USN Read-Only Indexer";
-pub const PIPE_NAME: &str = r"\\.\pipe\ScanCleanerIndexSvc_v1";
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PIPE_NAME: &str = r"\\.\pipe\ScanCleanerIndexSvc_v2";
+pub const PROTOCOL_VERSION: u32 = 2;
 pub const MAX_REQUEST_FRAME_BYTES: usize = 4096;
 pub const MAX_RESPONSE_FRAME_BYTES: usize = 128 * 1024 * 1024; // 128 MB max compressed snapshot
+
+/// Rights a client gets on the pipe: read, write, query and synchronize. It is
+/// `FILE_GENERIC_READ | FILE_GENERIC_WRITE` without `FILE_CREATE_PIPE_INSTANCE` (0x4),
+/// `WRITE_DAC`, `WRITE_OWNER` or `DELETE`, so a client can neither serve the name nor
+/// change its access list.
+pub const PIPE_CLIENT_ACCESS: u32 = 0x0012_019b;
 
 /// Strictly read-only metadata requests accepted by the indexing service.
 /// No write, delete, rename, or process-launch opcodes exist in this protocol.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(tag = "op", rename_all = "snake_case")]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ServiceRequest {
     Ping,
     QueryUsnJournal {
@@ -83,19 +89,40 @@ pub fn validate_drive_letter(ch: char) -> Result<(), String> {
     }
 }
 
-/// Builds the SDDL string granting GENERIC_ALL exclusively to SYSTEM (`SY`) and the installing user SID.
-pub fn build_pipe_sddl(allowed_user_sid: &str) -> Result<String, String> {
-    let trimmed = allowed_user_sid.trim();
-    if !trimmed.starts_with("S-1-")
-        || !trimmed
-            .chars()
-            .all(|c| c.is_ascii_digit() || c == '-' || c == 'S')
-    {
-        return Err(format!(
-            "SID de usuario inválido para ACL de pipe: {trimmed}"
-        ));
+/// Accepts only the SID of one user account: local or domain (`S-1-5-21-…`, four
+/// sub-authorities) or Entra ID (`S-1-12-1-…`, four). Groups and well-known SIDs such as
+/// Everyone, Users or Administrators are rejected.
+pub fn parse_user_sid(raw: &str) -> Result<String, String> {
+    let err = || "SID de usuario inválido.".to_string();
+    let sid = raw.trim();
+    let parts: Vec<&str> = sid
+        .strip_prefix("S-1-")
+        .ok_or_else(err)?
+        .split('-')
+        .collect();
+    let valid_family = matches!(parts.as_slice(), ["5", "21", ..] | ["12", "1", ..]);
+    let valid_numbers = parts.iter().all(|p| {
+        !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) && p.parse::<u32>().is_ok()
+    });
+    if !valid_family || !valid_numbers || parts.len() != 6 {
+        return Err(err());
     }
-    Ok(format!("D:(A;;GA;;;SY)(A;;GA;;;{trimmed})"))
+    // Domain-relative ids below 1000 are built-in accounts and groups (500 = Administrator,
+    // 512 = Domain Admins, 513 = Domain Users…). Only the built-in administrator is a user.
+    let rid: u32 = parts[5].parse().map_err(|_| err())?;
+    if parts[0] == "5" && rid < 1000 && rid != 500 {
+        return Err(err());
+    }
+    Ok(sid.to_string())
+}
+
+/// Builds the pipe security descriptor: owned by SYSTEM, protected, network logons denied,
+/// SYSTEM full control and the installing user limited to [`PIPE_CLIENT_ACCESS`].
+pub fn build_pipe_sddl(allowed_user_sid: &str) -> Result<String, String> {
+    let sid = parse_user_sid(allowed_user_sid)?;
+    Ok(format!(
+        "O:SYG:SYD:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;0x{PIPE_CLIENT_ACCESS:08x};;;{sid})"
+    ))
 }
 
 pub fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, String> {

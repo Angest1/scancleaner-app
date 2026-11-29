@@ -4,40 +4,47 @@ Para ofrecer velocidad de lectura directa de la MFT y sincronización incrementa
 
 ---
 
-## 1. Arquitectura de binario único
+## 1. Binario de servicio separado
 
-El propio binario `ScanCleaner.exe` actúa en dos modos:
-- **Modo escritorio (normal):** inicia la ventana Tauri v2 como usuario estándar.
-- **Modo servicio:** `ScanCleanerIndexService.exe --service --allowed-sid <USER_SID>`.
+El servicio es un ejecutable propio, `scancleaner-index-service.exe`, compilado sin Tauri ni WebView2 (`--no-default-features --features index-service`). `pnpm tauri build` lo compila antes que la app (`pnpm build:service`) y la app lo lleva **incrustado**: no se copia ningún archivo desde una carpeta del usuario. `build.rs` rechaza un servicio que importe `WebView2Loader.dll`.
 
 Al pulsar **Instalar servicio** desde **Ajustes**:
-1. Se solicita elevación UAC **una sola vez**.
-2. El binario se copia automáticamente a `%ProgramData%\ScanCleaner\ScanCleanerIndexService.exe` (manteniendo `release-portable\ScanCleaner.exe` portable y nunca bloqueado).
-3. Se registra el servicio Windows `ScanCleanerIndexService` (`LocalSystem`, inicio automático) pasando el SID exacto del usuario que lo instaló (`--allowed-sid S-1-5-21-...`).
-4. Al desinstalar desde **Ajustes**, se detiene el servicio, se elimina del SCM y se borra la copia en `%ProgramData%\ScanCleaner\`.
+1. Se solicita elevación UAC **una sola vez**. La app espera el resultado y muestra el motivo si falla.
+2. Se retira cualquier versión anterior, incluida la antigua de `%ProgramData%\ScanCleaner\`.
+3. Se crea `C:\Program Files\ScanCleaner Index Service\` con una lista de acceso protegida (SYSTEM y Administradores, control total; Usuarios, lectura y ejecución). La carpeta y el binario se comprueban: propietario administrativo, sin enlaces y sin permisos de modificación para nadie más. Si no se cumple, no se instala nada.
+4. El binario se escribe con creación exclusiva y se relee para comprobar que coincide con el incrustado.
+5. Se registra `ScanCleanerIndexService` con `--service --allowed-sid <SID>` y un único privilegio (`SeChangeNotifyPrivilege`), y se espera a que esté en ejecución. Si algo falla, se deshace.
 
-Si el servicio **no** está instalado, ScanCleaner funciona normalmente con la ruta de respaldo paralela (`FallbackWorkStealing`) y muestra un aviso no intrusivo indicando cómo acelerar los escaneos desde *Ajustes*.
+Al desinstalar, se detiene el servicio y se espera, se elimina el registro y se espera, y se borra el binario y su carpeta. Los archivos que no son del servicio nunca se borran: se informa de ellos.
+
+La cuenta sigue siendo `LocalSystem` porque Windows solo concede handles de volumen en crudo a SYSTEM y Administradores.
+
+Si el servicio **no** está instalado, no responde, no se puede verificar o es de otra versión, ScanCleaner usa la ruta de respaldo paralela (`FallbackWorkStealing`).
 
 ---
 
 ## 2. Seguridad del Named Pipe y garantías de solo lectura
 
-- **Nombre del pipe:** `\\.\pipe\ScanCleanerIndexSvc_v1`
-- **ACL estricta (SDDL):** el servidor crea el pipe con `ConvertStringSecurityDescriptorToSecurityDescriptorW` usando:
+- **Nombre del pipe:** `\\.\pipe\ScanCleanerIndexSvc_v2`. La primera instancia se crea en exclusiva (`FILE_FLAG_FIRST_PIPE_INSTANCE`) y siempre hay una instancia a la escucha, así que el nombre nunca queda libre mientras el servicio corre.
+- **ACL estricta (SDDL):**
   ```text
-  D:(A;;GA;;;SY)(A;;GA;;;<USER_SID>)
+  O:SYG:SYD:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;0x0012019b;;;<USER_SID>)
   ```
-  Esto otorga acceso exclusivamente a `SYSTEM` (`SY`) y al SID del usuario local que instaló el servicio. Ningún otro usuario local o remoto puede conectarse al pipe.
-- **Garantía de solo lectura a nivel de protocolo:** el enum `ServiceRequest` (`src-tauri/src/service/protocol.rs`) **no contiene ningún opcode de escritura, borrado, renombrado ni ejecución de procesos**. El servicio solo abre handles de volumen con `FILE_READ_DATA | FILE_READ_ATTRIBUTES`.
-- **Validación estricta de frames:**
+  El usuario puede leer y escribir, pero no crear instancias, cambiar permisos ni tomar posesión. Se deniegan los inicios de sesión de red y se rechazan clientes remotos (`PIPE_REJECT_REMOTE_CLIENTS`). Solo se acepta el SID de **una cuenta de usuario**; los grupos se rechazan.
+- **Cliente autenticado por Windows:** el servidor compara el SID del token del cliente con el autorizado. El cliente solo permite que lo identifiquen (`SECURITY_IDENTIFICATION`).
+- **Servidor verificado:** antes de enviar nada, la app comprueba que el pipe es propiedad de SYSTEM y que lo sirve el proceso que el SCM declara para el servicio.
+- **Límites:** 4 clientes a la vez y un solo escaneo MFT. Plazos: 5 s para la solicitud, 60 s para la respuesta y 10 min para un escaneo, que se cancela si el cliente se va o el servicio se detiene.
+- **Solo lectura:** `ServiceRequest` (`src-tauri/src/service/protocol.rs`) **no contiene ninguna operación de escritura, borrado, renombrado ni ejecución**. El servicio solo abre volúmenes con `FILE_READ_DATA | FILE_READ_ATTRIBUTES` y no crea archivos temporales.
+- **Validación de frames:**
   - Framing: longitud `u32` little-endian (4 bytes) + payload JSON UTF-8.
-  - Tamaño máximo de solicitud: **`4096` bytes** (`MAX_REQUEST_FRAME_BYTES`).
-  - Tamaño máximo de respuesta binaria: **`128 MB`** (`MAX_RESPONSE_FRAME_BYTES`).
-  - Toda solicitud pasa por `decode_request_frame()` y `validate_request()`: valida letra de unidad ASCII (`A..=Z`), rechaza `start_usn < 0` y rechaza cualquier JSON desconocido o malformado.
+  - Solicitud máxima: **`4096` bytes** (`MAX_REQUEST_FRAME_BYTES`), comprobada antes de reservar memoria.
+  - Respuesta máxima: **`128 MB`** (`MAX_RESPONSE_FRAME_BYTES`).
+  - Se rechazan letras de unidad no ASCII, `start_usn < 0`, campos u operaciones desconocidos y JSON malformado.
+- **Auditoría:** arranque, parada, instalación, rechazos y fallos quedan en el registro de eventos *Aplicación* (origen `ScanCleanerIndexService`), con un máximo de 30 registros por minuto.
 
 ---
 
-## 3. Especificación de mensajes (`PROTOCOL_VERSION = 1`)
+## 3. Especificación de mensajes (`PROTOCOL_VERSION = 2`)
 
 ### Solicitudes (`ServiceRequest`)
 
@@ -46,7 +53,7 @@ Si el servicio **no** está instalado, ScanCleaner funciona normalmente con la r
 | `ping` | *(ninguno)* | Comprueba disponibilidad del servicio, versión de protocolo y flag `read_only: true` |
 | `query_usn_journal` | `drive_letter: char` | Ejecuta `FSCTL_QUERY_USN_JOURNAL` y devuelve `UsnJournalID`, `FirstUsn`, `NextUsn`, `LowestValidUsn` |
 | `read_usn_records` | `drive_letter: char`, `journal_id: u64`, `start_usn: i64` | Ejecuta `FSCTL_READ_USN_JOURNAL` y devuelve lista de `UsnEvent` + `next_usn` |
-| `scan_mft` | `drive_letter: char`, `include_ads: bool` | Escanea la `$MFT` del volumen en solo lectura, serializa un snapshot `SCIDX001` comprimido con LZ4 en memoria/temp y lo transmite como frame binario tras la cabecera `MftSnapshotReady` |
+| `scan_mft` | `drive_letter: char`, `include_ads: bool` | Escanea la `$MFT` del volumen en solo lectura, serializa en memoria un snapshot `SCIDX001` comprimido con LZ4 y lo transmite como frame binario tras la cabecera `MftSnapshotReady` |
 
 ### Respuestas (`ServiceResponse`)
 

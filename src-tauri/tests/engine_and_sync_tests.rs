@@ -35,6 +35,7 @@ use scancleaner_lib::scanner::mft::{
 use scancleaner_lib::scanner::model::{FileSystemType, NodeFlags, NodeKind, ScanEngineMode};
 use scancleaner_lib::service::protocol::{
     build_pipe_sddl, decode_request_frame, encode_frame, validate_request, ServiceRequest,
+    PIPE_CLIENT_ACCESS,
 };
 use tempfile::TempDir;
 
@@ -844,14 +845,38 @@ fn service_protocol_is_strictly_read_only_and_enforces_acl_and_framing() {
         }
     );
 
-    // Strict SDDL DACL: SYSTEM + single installing user SID only
+    // Unknown fields are rejected, not ignored
+    let extra = br#"{"op":"scan_mft","drive_letter":"C","include_ads":false,"path":"C:\\x"}"#;
+    assert!(decode_request_frame(extra).is_err());
+
+    // Strict SDDL DACL: SYSTEM + single installing user SID only, without rights to create
+    // pipe instances (0x4), change the DACL (0x40000) or take ownership (0x80000)
     let sddl = build_pipe_sddl("S-1-5-21-3623811015-3361044348-30300820-1013").unwrap();
     assert_eq!(
         sddl,
-        "D:(A;;GA;;;SY)(A;;GA;;;S-1-5-21-3623811015-3361044348-30300820-1013)"
+        "O:SYG:SYD:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;0x0012019b;;;S-1-5-21-3623811015-3361044348-30300820-1013)"
+    );
+    assert_eq!(
+        PIPE_CLIENT_ACCESS & (0x4 | 0x1_0000 | 0x4_0000 | 0x8_0000),
+        0
     );
     assert!(build_pipe_sddl("S-1-5-21-123)(A;;GA;;;WD").is_err());
-    assert!(build_pipe_sddl("WD").is_err());
+    for not_a_user in [
+        "WD",
+        "",
+        "S-1-1-0",
+        "S-1-5-11",
+        "S-1-5-32-544",
+        "S-1-5-32-545",
+        "S-1-5-21-1-2-3",
+        "S-1-5-21-1-2-3-513",
+        "S-1-5-21-1-2-3-4-1001",
+        "S-1-5-21-1--3-1001",
+        "S-1-5-21-1-2-3-99999999999",
+        "S-1-5-21-1-2-3-1001 --service",
+    ] {
+        assert!(build_pipe_sddl(not_a_user).is_err(), "{not_a_user}");
+    }
 }
 
 // ---------------------------------------------------------------------------

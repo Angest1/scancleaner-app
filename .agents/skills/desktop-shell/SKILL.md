@@ -1,0 +1,95 @@
+---
+name: desktop-shell
+description: Shell Tauri, puente IPC, CSP, capacidades, datos locales, build portable y CI de ScanCleaner. Read before touching `src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json`, `src-tauri/src/desktop.rs`, `src-tauri/src/commands/mod.rs`, `src/lib/ipc.ts`, `index.html`, `package.json`, `.github/workflows/ci.yml` or the `release-portable` build.
+metadata:
+  kind: project
+  extends: desktop-app-hardening, desktop-release
+---
+
+# Shell de escritorio y release (desktop-shell)
+
+## Purpose and scope
+
+Una sola ventana (`main`) con contenido empaquetado, un puente IPC de comandos propios y un binario portable que el usuario ejecuta desde `release-portable\ScanCleaner.exe`. Sin red, sin autoactualización y sin plugins de Tauri.
+
+## Files
+
+```
+src-tauri/tauri.conf.json            CSP, hooks de build, bundle NSIS
+src-tauri/capabilities/default.json  permisos de la ventana main
+src-tauri/src/desktop.rs             arranque, instancia única, ventana, lista de comandos
+src-tauri/src/startup.rs             argumentos de arranque
+src-tauri/src/commands/mod.rs        comandos expuestos a la UI
+src-tauri/src/apps/mod.rs            apps instaladas y desinstalación nativa
+src-tauri/src/state.rs               estado compartido
+src-tauri/src/index/snapshot.rs      snapshots con magic, versión y CRC32
+src-tauri/build.rs                   manifiesto y recursos
+src/lib/ipc.ts                       cliente IPC tipado
+src/lib/ipcTypes.ts                  tipos compartidos
+index.html                           script inline de tema (hash en la CSP)
+package.json                         scripts y packageManager
+.github/workflows/ci.yml             CI en Windows
+.agents/rules/release-portable.md    procedimiento del portable
+```
+
+## Rules
+
+- La CSP vive en `src-tauri/tauri.conf.json`. Tauri añade al compilar el hash del script inline de `index.html`. `style-src 'self'` no admite etiquetas `<style>` ni atributos `style` en HTML; la prop `style` de React usa CSSOM y sí funciona.
+- La CSP solo se aplica al build empaquetado; `pnpm tauri dev` carga el servidor de Vite sin ella. Cualquier cambio de estilos, fuentes o imágenes se prueba en el build.
+- Un comando nuevo valida sus argumentos en Rust, corre en `spawn_blocking` si toca disco y devuelve datos paginados o proyectados. El árbol completo nunca cruza el puente.
+- `pnpm tauri build` compila primero el servicio (`pnpm build:service`) y lo incrusta; la feature `gui` agrupa todo lo que usa Tauri.
+- El único gestor es pnpm (versión en `packageManager`). Los hooks de Tauri, la CI, el README y la regla del portable usan pnpm.
+- Las actions de CI van fijadas por commit con la versión en comentario.
+
+## Control coverage
+
+| ID | Status | Evidence | Notes |
+|---|---|---|---|
+| DSK-01.1 | met | `src-tauri/tauri.conf.json` | Sin `unsafe-inline` ni `unsafe-eval`; comprobada en el build empaquetado el 2026-11-29 |
+| DSK-01.2 | partial | `src-tauri/src/desktop.rs` | Solo carga `index.html` y la CSP bloquea frames; falta un manejador que deniegue la navegación superior |
+| DSK-01.3 | met | `src-tauri/src/desktop.rs` | Una ventana, solo contenido local |
+| DSK-01.4 | gap | | `cmd_uninstall_app` ejecuta el comando que le envía la UI; debe resolverlo en Rust a partir del id de la app |
+| DSK-01.5 | partial | `src-tauri/capabilities/default.json` | Solo `core:default`; los comandos propios no están declarados ni concedidos en el manifiesto |
+| DSK-01.6 | partial | `src-tauri/src/cleaner/guardrails.rs` | Limpieza y protección validan en Rust; `cmd_uninstall_app`, `cmd_open_in_explorer` y `cmd_reconcile_paths` confían en sus argumentos |
+| DSK-01.7 | met | `src-tauri/src/commands/mod.rs` | `spawn_blocking`, cancelación, progreso limitado y consultas proyectadas |
+| DSK-01.8 | partial | `src-tauri/src/diagnostics/mod.rs` | Errores como texto, sin tipo; los logs son locales |
+| DSK-01.9 | partial | `src-tauri/src/dev_cleaner/process.rs` | Listas de argumentos y timeout; los ejecutables se resuelven por PATH |
+| DSK-01.10 | partial | `src-tauri/src/index/snapshot.rs` | Snapshots atómicos y con CRC; el archivo de protección de usuario ilegible se ignora sin aviso |
+| DSK-01.11 | n/a | | La app no maneja secretos |
+| DSK-01.12 | met | `src-tauri/src/startup.rs` | Instancia única; verbos privilegiados exactos y unidad validada |
+| DSK-01.13 | met | `src-tauri/Cargo.toml` | La feature `devtools` no está activada |
+| DSK-01.14 | partial | `src-tauri/src/desktop.rs` | Perfiles WebView2 separados; la sesión elevada lee datos que el usuario normal puede escribir |
+| DSK-01.15 | met | `src-tauri/tauri.conf.json` | `connect-src` solo admite `'self'` e IPC |
+| DSK-01.16 | gap | | Los tipos de `ipcTypes.ts` se mantienen a mano y no hay prueba de contrato |
+| DSK-03.1 | met | `package.json` | pnpm en hooks, CI (`--frozen-lockfile`) y documentación |
+| DSK-03.2 | met | `src-tauri/tauri.conf.json` | `beforeBuildCommand` compila la UI en la misma ejecución |
+| DSK-03.3 | met | `.agents/rules/release-portable.md` | Copia verificada por hash |
+| DSK-03.4 | met | `.agents/rules/release-portable.md` | Si la app está abierta se avisa; no se cierra el proceso |
+| DSK-03.5 | gap | | Versión fija `1.0.0`, sin commit visible |
+| DSK-03.6 | partial | `.agents/rules/release-portable.md` | El portable lleva `WebView2Loader.dll` y el servicio va incrustado sin esa dependencia; falta una prueba en un equipo limpio |
+| DSK-03.7 | partial | `README.md` | Build interno sin firma con aviso de SmartScreen documentado; la firma queda pendiente para distribución pública |
+| DSK-03.8 | gap | | Sin checksums ni SBOM publicados |
+| DSK-03.9 | n/a | | Sin autoactualización |
+| DSK-03.10 | partial | `src-tauri/tauri.conf.json` | NSIS por usuario; la desinstalación no retira el servicio opcional |
+| DSK-03.11 | partial | `.github/workflows/ci.yml` | Actions por commit y permisos de solo lectura; hace `cargo check --release`, no un build completo |
+| DSK-03.12 | partial | `.agents/rules/release-portable.md` | Prueba de humo manual |
+| DSK-03.13 | met | `.gitignore` | `release-portable/`, `dist/` y `target/` ignorados |
+
+## Manual steps
+
+1. Firma de código (Azure Trusted Signing) antes de distribuir en público.
+
+## Tests
+
+`pnpm lint`, `pnpm typecheck`, `pnpm test`, `cargo clippy` y `cargo test`; para la CSP, abrir el build empaquetado y recorrer todas las vistas sin violaciones en consola.
+
+## Common errors / traps
+
+- Editar el script inline de `index.html` es seguro (Tauri recalcula el hash); moverlo a un manejador `onclick` no lo es.
+- `pnpm build` no regenera el portable: hace falta `pnpm tauri build --no-bundle` y la copia.
+- Para añadir un comando: función en `commands/mod.rs`, registro en `desktop.rs`, cliente en `ipc.ts` y tipos en `ipcTypes.ts`.
+
+## Upstream candidates
+
+- [x] `desktop-app-hardening`: la CSP se prueba en el build empaquetado, no en el servidor de desarrollo (promovido en 2.2.0)
+- [x] `desktop-release`: gestor único declarado y copia verificada por hash (promovido en 2.2.0)

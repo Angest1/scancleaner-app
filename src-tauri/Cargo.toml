@@ -9,25 +9,38 @@ edition = "2021"
 name = "scancleaner_lib"
 crate-type = ["rlib"]
 
+[features]
+default = ["gui"]
+# Desktop app: Tauri, WebView2 and the privileged installer.
+gui = ["dep:tauri"]
+# Privileged indexing service. Built on its own, always without `gui`.
+index-service = []
+
 [[bin]]
 name = "scancleaner"
+# No `required-features` here: the Tauri CLI would skip it and pick another main binary.
 path = "src/main.rs"
 
 [[bin]]
 name = "scancleaner-bench"
 path = "src/bin/bench.rs"
 
+[[bin]]
+name = "scancleaner-index-service"
+path = "src/bin/index_service.rs"
+required-features = ["index-service"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["tray-icon"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rayon = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 chrono = { version = "0.4", features = ["serde"] }
-bitflags = "2"
+bitflags = { version = "2", features = ["serde"] }
 thiserror = "2"
 uuid = { version = "1", features = ["v4"] }
 lz4_flex = "0.11"
@@ -39,6 +52,7 @@ version = "0.58"
 features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",
+    "Win32_System_EventLog",
     "Win32_System_IO",
     "Win32_System_Ioctl",
     "Win32_System_Memory",
