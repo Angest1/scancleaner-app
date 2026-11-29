@@ -1207,5 +1207,149 @@
       },
       "comoRegenerar": "Ejecuta `cargo build` o `mvn compile`."
     }
+  ],
+  "scheduledRules": [
+    {
+      "id": "prog-papelera-antigua",
+      "nombre": "Papelera: elementos antiguos",
+      "categoria": "Sistema",
+      "tipo": "sistema",
+      "ubicacion": {
+        "envFallback": [],
+        "specialDetector": "recycle_aged"
+      },
+      "deteccion": {
+        "requiredMarkers": [],
+        "requireGitIgnoredIfRepo": false,
+        "requireProjectAgeDays": false
+      },
+      "nivel": "seguro",
+      "metodo": {
+        "tipo": "borrado-permanente",
+        "allowRecycleBinOption": false
+      },
+      "precondiciones": {
+        "blockingProcesses": [],
+        "preCommands": [],
+        "requiresAdmin": false
+      },
+      "comoRegenerar": "Elimina definitivamente solo lo que lleva en la Papelera más tiempo del indicado."
+    },
+    {
+      "id": "prog-trash-pendiente",
+      "nombre": "Borrados pendientes (.scancleaner-trash)",
+      "categoria": "Sistema",
+      "tipo": "sistema",
+      "ubicacion": {
+        "envFallback": [],
+        "specialDetector": "trash_pending"
+      },
+      "deteccion": {
+        "requiredMarkers": [],
+        "requireGitIgnoredIfRepo": false,
+        "requireProjectAgeDays": false
+      },
+      "nivel": "seguro",
+      "metodo": {
+        "tipo": "borrado-permanente",
+        "allowRecycleBinOption": false
+      },
+      "precondiciones": {
+        "blockingProcesses": [],
+        "preCommands": [],
+        "requiresAdmin": false
+      },
+      "comoRegenerar": "Termina de borrar lo que ya se había eliminado con ScanCleaner."
+    },
+    {
+      "id": "prog-gradle-caches-poda",
+      "nombre": "Caché de Gradle sin uso reciente",
+      "categoria": "Android",
+      "tipo": "cache-global",
+      "ubicacion": {
+        "envFallback": ["%USERPROFILE%\\.gradle\\caches"],
+        "specialDetector": "gradle_prune"
+      },
+      "deteccion": {
+        "requiredMarkers": [],
+        "requireGitIgnoredIfRepo": false,
+        "requireProjectAgeDays": false
+      },
+      "nivel": "seguro",
+      "metodo": {
+        "tipo": "borrado-permanente",
+        "allowRecycleBinOption": false
+      },
+      "precondiciones": {
+        "blockingProcesses": ["studio64.exe"],
+        "preCommands": [],
+        "requiresAdmin": false
+      },
+      "comoRegenerar": "Gradle vuelve a crear las entradas que necesite en el próximo build."
+    },
+    {
+      "id": "prog-docker-builder-poda",
+      "nombre": "Caché de build de Docker (más de 7 días)",
+      "categoria": "Docker",
+      "tipo": "cache-global",
+      "ubicacion": {
+        "envFallback": [],
+        "specialDetector": "docker_builder"
+      },
+      "deteccion": {
+        "requiredMarkers": [],
+        "requireGitIgnoredIfRepo": false,
+        "requireProjectAgeDays": false
+      },
+      "nivel": "seguro",
+      "metodo": {
+        "tipo": "comando-oficial",
+        "comando": ["docker", "builder", "prune", "-f", "--filter", "until=168h"],
+        "fallbackBorradoSiSinCli": false,
+        "allowRecycleBinOption": false
+      },
+      "precondiciones": {
+        "blockingProcesses": [],
+        "preCommands": [],
+        "requiresAdmin": false
+      },
+      "rutasAfectadas": [
+        "%LOCALAPPDATA%\\Docker\\wsl\\disk\\docker_data.vhdx",
+        "%LOCALAPPDATA%\\Docker\\wsl\\data\\ext4.vhdx"
+      ],
+      "comoRegenerar": "Las capas de caché se reconstruyen en el próximo `docker build`."
+    },
+    {
+      "id": "prog-ide-logs",
+      "nombre": "Logs antiguos de los IDE",
+      "categoria": "IDE",
+      "tipo": "cache-global",
+      "ubicacion": {
+        "envFallback": [
+          "%APPDATA%\\Code\\logs",
+          "%APPDATA%\\Code - Insiders\\logs",
+          "%APPDATA%\\Cursor\\logs",
+          "%APPDATA%\\VSCodium\\logs",
+          "%APPDATA%\\Windsurf\\logs"
+        ],
+        "specialDetector": "ide_logs"
+      },
+      "deteccion": {
+        "requiredMarkers": [],
+        "requireGitIgnoredIfRepo": false,
+        "requireProjectAgeDays": false
+      },
+      "nivel": "seguro",
+      "metodo": {
+        "tipo": "borrado-permanente",
+        "allowRecycleBinOption": false
+      },
+      "precondiciones": {
+        "blockingProcesses": [],
+        "preCommands": [],
+        "requiresAdmin": false
+      },
+      "comoRegenerar": "Los IDE crean logs nuevos al iniciar."
+    }
   ]
 }

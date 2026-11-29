@@ -70,6 +70,30 @@ pub struct CleanupLogEntry {
     pub real_freed_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command: Option<String>,
+    /// `programado` for scheduled runs; absent for manual ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origen: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub perfil_id: Option<String>,
+}
+
+pub const ORIGEN_PROGRAMADO: &str = "programado";
+
+thread_local! {
+    static SCHEDULED_PROFILE: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Entries logged by `f` on this thread are marked as scheduled, with the profile id.
+pub fn with_scheduled_log<R>(profile_id: &str, f: impl FnOnce() -> R) -> R {
+    struct Restore(Option<String>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SCHEDULED_PROFILE.with(|c| *c.borrow_mut() = self.0.take());
+        }
+    }
+    let _restore =
+        Restore(SCHEDULED_PROFILE.with(|c| c.borrow_mut().replace(profile_id.to_string())));
+    f()
 }
 
 pub fn app_data_dir() -> PathBuf {
@@ -276,7 +300,16 @@ pub fn append_cleanup_log(log_dir: &Path, entry: &CleanupLogEntry) -> Result<(),
         .append(true)
         .open(file_path)
         .map_err(|e| e.to_string())?;
-    let line = serde_json::to_string(entry).map_err(|e| e.to_string())?;
+    let scheduled = SCHEDULED_PROFILE.with(|c| c.borrow().clone());
+    let line = match scheduled {
+        Some(profile) => serde_json::to_string(&CleanupLogEntry {
+            origen: Some(ORIGEN_PROGRAMADO.to_string()),
+            perfil_id: Some(profile),
+            ..entry.clone()
+        }),
+        None => serde_json::to_string(entry),
+    }
+    .map_err(|e| e.to_string())?;
     writeln!(file, "{line}").map_err(|e| e.to_string())?;
     Ok(())
 }

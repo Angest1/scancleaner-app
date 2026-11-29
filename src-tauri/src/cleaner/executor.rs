@@ -534,6 +534,8 @@ pub fn execute_cleanup_plan_with_progress(
                 estimated_bytes: Some(plan.total_bytes),
                 real_freed_bytes: Some(meas.real_freed_bytes),
                 command: None,
+                origen: None,
+                perfil_id: None,
             },
         );
         return Ok((
@@ -588,6 +590,8 @@ pub fn execute_cleanup_plan_with_progress(
                     estimated_bytes: Some(item.bytes),
                     real_freed_bytes: Some(0),
                     command: None,
+                    origen: None,
+                    perfil_id: None,
                 },
             );
             outcomes.push(CleanupItemOutcome {
@@ -748,6 +752,8 @@ pub fn execute_cleanup_plan_with_progress(
                 estimated_bytes: Some(outcome.bytes),
                 real_freed_bytes: Some(total_real_freed),
                 command: None,
+                origen: None,
+                perfil_id: None,
             },
         );
     }

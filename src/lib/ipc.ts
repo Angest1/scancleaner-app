@@ -12,6 +12,15 @@ import type {
   SystemFilesReport,
 } from "./ipcDevTypes";
 import type {
+  CleanProfile,
+  CleanupRun,
+  PreinstalledApp,
+  PreinstalledRemoval,
+  ScheduledCatalogRule,
+  ScheduledPreview,
+  ScheduledState,
+} from "./ipcScheduledTypes";
+import type {
   AppSettings,
   DeletionJobStatus,
   DriveProgressItem,
@@ -293,4 +302,34 @@ export const api = {
     }),
   listDiagnosticLogs: (limit = 300) => invoke<string[]>("cmd_list_diagnostic_logs", { limit }),
   openLogsFolder: () => invoke<void>("cmd_open_logs_folder"),
+  scheduledState: () => invoke<ScheduledState>("cmd_scheduled_state"),
+  scheduledCatalog: () => invoke<ScheduledCatalogRule[]>("cmd_scheduled_catalog"),
+  scheduledDefaultProfile: () => invoke<CleanProfile>("cmd_scheduled_default_profile"),
+  scheduledPreview: (profile: CleanProfile) =>
+    invoke<ScheduledPreview>("cmd_scheduled_preview", { profile }),
+  scheduledEnable: (profile: CleanProfile) => invoke<void>("cmd_scheduled_enable", { profile }),
+  scheduledDisable: () => invoke<void>("cmd_scheduled_disable"),
+  scheduledSaveProfile: (profile: CleanProfile) =>
+    invoke<void>("cmd_scheduled_save_profile", { profile }),
+  scheduledDeleteProfile: (profileId: string) =>
+    invoke<void>("cmd_scheduled_delete_profile", { profileId }),
+  scheduledSetPaused: (profileId: string, paused: boolean) =>
+    invoke<void>("cmd_scheduled_set_paused", { profileId, paused }),
+  scheduledRunNow: (profileId: string) => invoke<string>("cmd_scheduled_run_now", { profileId }),
+  scheduledSetPromotion: (
+    profileId: string,
+    ruleId: string,
+    promoted: boolean,
+    confirmed: boolean,
+  ) => invoke<void>("cmd_scheduled_set_promotion", { profileId, ruleId, promoted, confirmed }),
+  scheduledSetElevated: (profileId: string, enabled: boolean) =>
+    invoke<void>("cmd_scheduled_set_elevated", { profileId, enabled }),
+  cleanupHistory: () => invoke<CleanupRun[]>("cmd_cleanup_history"),
+  takePendingRun: () => invoke<string | null>("cmd_take_pending_run"),
+  openStorageSense: () => invoke<void>("cmd_open_storage_sense"),
+  preinstalledList: () => invoke<PreinstalledApp[]>("cmd_preinstalled_list"),
+  preinstalledRemove: (fullNames: string[]) =>
+    invoke<PreinstalledRemoval[]>("cmd_preinstalled_remove", { fullNames }),
+  createRestorePoint: () => invoke<void>("cmd_create_restore_point"),
+  openStore: (familyName: string) => invoke<void>("cmd_open_store", { familyName }),
 };

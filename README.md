@@ -23,6 +23,18 @@ Aplicación de escritorio ligera para Windows 10/11 construida con **Tauri v2 (R
   - Ejecución normal (`asInvoker`) con botón para reiniciar como administrador.
   - Snapshots agregados en SQLite para seguir la evolución del espacio libre/usado.
 
+## Limpieza programada
+
+Opcional y desactivada por defecto. Ejecuta solo reglas seguras desde el Programador de tareas de Windows, sin ventana y con vista previa antes de activarla. Cómo funciona, qué limpia y cómo quitarla: [docs/SCHEDULED_CLEANUP.md](docs/SCHEDULED_CLEANUP.md).
+
+## ¿Por qué no incluimos debloat automático?
+
+- **Es difícil de revertir:** los scripts de *debloat* cambian registro, políticas, servicios y paquetes aprovisionados. Deshacerlo suele exigir reinstalar Windows, y cada actualización puede romperlo.
+- **Libera poco espacio:** las apps preinstaladas ocupan mucho menos que los cachés, los temporales o los artefactos de proyecto que ScanCleaner sí limpia.
+- **Suele implicar ejecutar código remoto:** la fórmula habitual (`irm … | iex`) ejecuta como administrador un script que puede cambiar en cualquier momento. ScanCleaner no descarga ni ejecuta scripts.
+
+En su lugar, la vista **Apps preinstaladas** lista los paquetes con su tamaño y los desinstala uno a uno, a mano, solo para tu usuario y con la API de Windows. Nunca se ejecuta de forma programada.
+
 ## Desarrollo
 
 ### Prerrequisitos (Windows 10/11)

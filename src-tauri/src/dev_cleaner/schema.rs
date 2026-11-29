@@ -126,6 +126,9 @@ pub struct DevRulesCatalog {
     pub schema_version: u32,
     pub blacklist_never: BlacklistNeverSpec,
     pub rules: Vec<DevRule>,
+    /// Pruning rules that only the scheduled cleanup offers (`scheduled::rules`).
+    #[serde(default)]
+    pub scheduled_rules: Vec<DevRule>,
 }
 
 impl DevRulesCatalog {

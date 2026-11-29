@@ -1,0 +1,193 @@
+import { ChevronDown, History } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { formatBytes } from "../../lib/format";
+import type { CleanupRun } from "../../lib/ipcScheduledTypes";
+import { OUTCOME, formatDateTime } from "../../lib/scheduledFormat";
+import { Badge } from "../ui/Badge";
+import { Button } from "../ui/Button";
+import { Card } from "../ui/Card";
+import { Collapse } from "../ui/Collapse";
+import { EmptyState } from "../ui/Feedback";
+import { SegmentedControl } from "../ui/SegmentedControl";
+
+type OriginFilter = "todas" | "manual" | "programado";
+
+const PAGE_SIZE = 50;
+
+interface CleanupRunsPanelProps {
+  runs: CleanupRun[];
+  loading: boolean;
+  openRunId: string | null;
+  onReview: () => void;
+}
+
+export function CleanupRunsPanel({ runs, loading, openRunId, onReview }: CleanupRunsPanelProps) {
+  const [filter, setFilter] = useState<OriginFilter>("todas");
+  const [openId, setOpenId] = useState<string | null>(openRunId);
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const openRef = useRef<HTMLDivElement>(null);
+
+  const filtered = runs.filter((r) => filter === "todas" || r.origen === filter);
+  const targetIndex = openRunId ? filtered.findIndex((r) => r.runId === openRunId) : -1;
+  const visible = filtered.slice(0, Math.max(limit, targetIndex + 1));
+
+  useEffect(() => {
+    if (targetIndex >= 0) openRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [targetIndex]);
+
+  return (
+    <section aria-label="Historial de limpiezas" className="animate-view-in flex flex-col gap-3">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h2 className="m-0 text-[14px] font-semibold text-fg-primary">Historial de limpiezas</h2>
+        <SegmentedControl
+          ariaLabel="Filtrar por origen"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "todas", label: "Todas" },
+            { value: "manual", label: "Manuales" },
+            { value: "programado", label: "Programadas" },
+          ]}
+        />
+      </div>
+
+      {visible.length === 0 ? (
+        !loading && (
+          <EmptyState
+            icon={<History size={18} />}
+            title="Aún no hay limpiezas"
+            description="Aquí verás cada limpieza manual o programada, con el espacio estimado y el liberado."
+          />
+        )
+      ) : (
+        <Card padded={false} className="overflow-hidden divide-y divide-border-subtle">
+          {visible.map((run) => (
+            <div key={run.runId} ref={run.runId === openRunId ? openRef : undefined}>
+              <RunRow
+                run={run}
+                open={openId === run.runId}
+                onToggle={() => setOpenId((id) => (id === run.runId ? null : run.runId))}
+                onReview={onReview}
+              />
+            </div>
+          ))}
+        </Card>
+      )}
+      {filtered.length > visible.length && (
+        <Button className="self-center" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+          Mostrar más
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function RunRow({
+  run,
+  open,
+  onToggle,
+  onReview,
+}: {
+  run: CleanupRun;
+  open: boolean;
+  onToggle: () => void;
+  onReview: () => void;
+}) {
+  const outcome = OUTCOME[run.outcome];
+  const real = run.realFreedBytes ?? run.freedBytes;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="w-full text-left cursor-pointer bg-transparent border-0 px-3.5 py-2.5 grid grid-cols-[minmax(0,1fr)_auto_16px] sm:grid-cols-[minmax(0,1fr)_110px_110px_112px_16px] items-center gap-3 text-[12.5px] hover:bg-elevated/55 transition-colors"
+      >
+        <span className="min-w-0">
+          <span className="block text-fg-primary tabular truncate">{formatDateTime(run.date)}</span>
+          <span className="block text-[11.5px] text-fg-secondary truncate">
+            {run.origen === "programado" ? "Programada" : "Manual"}
+            {run.profileName ? ` · ${run.profileName}` : ""}
+            {run.elevated ? " · elevada" : ""}
+          </span>
+        </span>
+        <span className="hidden sm:block text-right">
+          <span className="block text-[11px] text-fg-secondary">Estimado</span>
+          <span className="mono text-fg-secondary">{formatBytes(run.estimatedBytes)}</span>
+        </span>
+        <span className="text-right">
+          <span className="block text-[11px] text-fg-secondary">Real</span>
+          <span className="mono font-medium text-fg-primary">{formatBytes(real)}</span>
+        </span>
+        <span className="hidden sm:flex justify-end">
+          <Badge tone={outcome.tone}>{outcome.label}</Badge>
+        </span>
+        <ChevronDown
+          size={14}
+          aria-hidden="true"
+          className={`text-fg-secondary transition-transform duration-140 ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      <Collapse open={open}>
+        {open && (
+          <div className="px-3.5 pb-3.5 flex flex-col gap-2.5 text-[12px] text-fg-secondary">
+            {run.reason && <p className="m-0 text-fg-primary">{run.reason}</p>}
+            <p className="m-0 tabular">
+              {run.items.toLocaleString("es-ES")} elementos · estimado{" "}
+              {formatBytes(run.estimatedBytes)} · borrado {formatBytes(run.freedBytes)}
+              {run.realFreedBytes !== null &&
+                ` · medido en disco ${formatBytes(run.realFreedBytes)}`}
+            </p>
+            {run.categories.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {run.categories.map((c) => (
+                  <Badge key={c.categoria}>
+                    {c.categoria}: {formatBytes(c.bytes)}
+                  </Badge>
+                ))}
+              </div>
+            )}
+            {run.skippedRules.length > 0 && (
+              <DetailList
+                title="Reglas omitidas"
+                items={run.skippedRules.map((r) => `${r.nombre}: ${r.motivo}`)}
+              />
+            )}
+            {run.errors.length > 0 && <DetailList title="Errores" items={run.errors} danger />}
+            {run.reviewBytes > 0 && (
+              <div className="flex items-center justify-between flex-wrap gap-2 rounded-[10px] bg-warning-soft border border-warning-border px-3 py-2">
+                <span className="text-fg-primary">
+                  {formatBytes(run.reviewBytes)} recuperables para revisar
+                </span>
+                <Button size="sm" onClick={onReview}>
+                  Revisar en Limpieza Dev
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </Collapse>
+    </div>
+  );
+}
+
+function DetailList({
+  title,
+  items,
+  danger = false,
+}: {
+  title: string;
+  items: string[];
+  danger?: boolean;
+}) {
+  return (
+    <div>
+      <div className="font-medium text-fg-primary">{title}</div>
+      <ul className={`m-0 mt-1 pl-4 list-disc break-words ${danger ? "text-danger-text" : ""}`}>
+        {items.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}

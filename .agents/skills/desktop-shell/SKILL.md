@@ -20,6 +20,11 @@ src-tauri/capabilities/default.json  permisos de la ventana main
 src-tauri/src/desktop.rs             arranque, instancia única, ventana, lista de comandos
 src-tauri/src/startup.rs             argumentos de arranque
 src-tauri/src/commands/mod.rs        comandos expuestos a la UI
+src-tauri/src/commands/scheduled.rs  comandos de limpieza programada e historial
+src-tauri/src/commands/preinstalled.rs  comandos de apps preinstaladas
+src-tauri/src/scheduled/session.rs   ejecución dentro de la app y autorreparación de tareas
+src-tauri/src/scheduled/delegate.rs  named pipe por usuario entre instancias de la app
+src-tauri/windows-hooks.nsh          quita las tareas programadas al desinstalar
 src-tauri/src/apps/mod.rs            apps instaladas y desinstalación nativa
 src-tauri/src/state.rs               estado compartido
 src-tauri/src/index/snapshot.rs      snapshots con magic, versión y CRC32
@@ -40,6 +45,9 @@ package.json                         scripts y packageManager
 - `pnpm tauri build` compila primero el servicio (`pnpm build:service`) y lo incrusta; la feature `gui` agrupa todo lo que usa Tauri.
 - El único gestor es pnpm (versión en `packageManager`). Los hooks de Tauri, la CI, el README y la regla del portable usan pnpm.
 - Las actions de CI van fijadas por commit con la versión en comentario.
+
+- `cmd_scheduled_*` cambia la configuración solo con `change()` (bloqueo, guardado y tareas en un paso; si las tareas fallan, se restaura). `tareaElevada` y `promovidaEn` no se aceptan desde la ventana.
+- El pipe entre instancias solo admite al mismo usuario y mensajes acotados; una app elevada no lo sirve.
 
 ## Control coverage
 

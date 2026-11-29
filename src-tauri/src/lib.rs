@@ -13,6 +13,8 @@ pub mod index;
 pub mod protection;
 pub mod reconcile;
 pub mod scanner;
+#[cfg(feature = "gui")]
+pub mod scheduled;
 pub mod service;
 pub mod settings;
 pub mod startup;

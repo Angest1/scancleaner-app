@@ -23,9 +23,11 @@ export function SyncStatusPill({
 
   const title = hasObs
     ? status.observations[status.observations.length - 1]
-    : isBusy
-      ? "Aplicando cambios incrementales en segundo plano…"
-      : "Índice sincronizado automáticamente. Haz clic para verificar ahora.";
+    : isBusy && status.lastOrigin === "scheduledclean"
+      ? "Limpieza programada en curso…"
+      : isBusy
+        ? "Aplicando cambios incrementales en segundo plano…"
+        : "Índice sincronizado automáticamente. Haz clic para verificar ahora.";
 
   const toneClass = hasObs
     ? "bg-warning-soft text-warning-text border-warning-border"

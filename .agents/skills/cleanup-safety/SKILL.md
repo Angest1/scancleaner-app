@@ -30,6 +30,12 @@ src-tauri/src/dev_cleaner/executor.rs     plan y ejecución de Limpieza Dev
 src-tauri/src/dev_cleaner/blacklist.rs    lista "nunca" y validación de reglas y comandos
 src-tauri/src/dev_cleaner/process.rs      ejecución de CLIs con timeout y salida acotada
 src-tauri/src/dev_cleaner/rules.json      catálogo de reglas
+src-tauri/src/scheduled/rules.rs          qué reglas puede ejecutar una limpieza desatendida
+src-tauri/src/scheduled/evaluate.rs       qué limpiaría un perfil (vista previa y ejecución)
+src-tauri/src/scheduled/runner.rs         ejecución desatendida sobre el pipeline existente
+src-tauri/src/scheduled/elevated.rs       tarea elevada: ubicación, plan y borrado por identificador
+src-tauri/src/scheduled/profile.rs        perfiles, validación y promociones
+src-tauri/src/apps/preinstalled.rs        apps preinstaladas: bloqueos y desinstalación por usuario
 src-tauri/src/deletion/fast_delete.rs     staging y borrado paralelo
 src-tauri/src/deletion/queue.rs           trabajos en segundo plano
 src-tauri/src/protection/mod.rs           rutas protegidas críticas y de usuario
@@ -49,6 +55,12 @@ src-tauri/tests/engine_and_sync_tests.rs  borrado rápido y protección
 - Si la Papelera falla, el elemento queda en disco y se informa como fallo. Jamás se pasa a borrado permanente.
 - No se siguen symlinks ni junctions en ningún nivel.
 - Los comandos oficiales usan lista de argumentos y timeout; `--volumes`, `-v` y `volume` están prohibidos para Docker.
+
+- Limpieza programada: toda regla pasa por `ScheduledCatalog::automatic_gate` (nivel, promoción, admin) y todo elemento por `recheck_path` o el pipeline antes de borrarse. `evaluate_profile` es la única fuente de la vista previa y de la ejecución. Detalle en `docs/SCHEDULED_CLEANUP.md`.
+- `promovidaEn` solo lo escribe `promote_rule`; guardar un perfil conserva el valor almacenado. Nunca se promueve en lote.
+- Una ejecución desatendida no mata procesos, no lanza `preCommands` y no sustituye una herramienta oficial ausente por un borrado.
+- Las reglas `scheduledRules` de `rules.json` no entran en el catálogo manual.
+- Apps preinstaladas: `remove_apps` repite los bloqueos en Rust. Solo usuario actual, nunca programado, sin paquetes aprovisionados.
 
 ## Control coverage
 

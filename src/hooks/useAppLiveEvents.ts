@@ -10,6 +10,7 @@ interface UseAppLiveEventsOptions {
   setSyncStatus: React.Dispatch<React.SetStateAction<SyncStatusDto>>;
   setBgJobs: React.Dispatch<React.SetStateAction<DeletionJobStatus[]>>;
   showToast: (msg: string) => void;
+  onOpenCleanupRun: (runId: string) => void;
 }
 
 export function useAppLiveEvents({
@@ -20,6 +21,7 @@ export function useAppLiveEvents({
   setSyncStatus,
   setBgJobs,
   showToast,
+  onOpenCleanupRun,
 }: UseAppLiveEventsOptions) {
   useEffect(() => {
     const unsubs: (() => void)[] = [];
@@ -61,6 +63,19 @@ export function useAppLiveEvents({
           }),
         );
         unsubs.push(
+          await listen("open-cleanup-run", () => {
+            api
+              .takePendingRun()
+              .then((id) => id && onOpenCleanupRun(id))
+              .catch(() => {});
+          }),
+        );
+        unsubs.push(
+          await listen("scheduled-run-finished", () => {
+            showToast("Limpieza programada terminada. Revisa el historial.");
+          }),
+        );
+        unsubs.push(
           await listen("window-focused", () => {
             api
               .triggerFocusSync()
@@ -70,6 +85,9 @@ export function useAppLiveEvents({
               .catch(() => {});
           }),
         );
+        // A toast may have opened the app before this listener existed.
+        const pending = await api.takePendingRun();
+        if (pending) onOpenCleanupRun(pending);
       } catch {
         // Non-Tauri browser preview
       }
@@ -81,6 +99,7 @@ export function useAppLiveEvents({
   }, [
     fetchDrives,
     includeNetwork,
+    onOpenCleanupRun,
     refreshSummaries,
     setBgJobs,
     setSyncRevision,

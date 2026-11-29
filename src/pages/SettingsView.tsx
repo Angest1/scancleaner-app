@@ -9,16 +9,18 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ScheduledCleanSection } from "../components/scheduled/ScheduledCleanSection";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { AlertBanner } from "../components/ui/Feedback";
-import { api } from "../lib/ipc";
+import { type DriveInfo, api } from "../lib/ipc";
 import type { AppSettings, IndexingServiceStatus } from "../lib/ipcTypes";
 
 interface SettingsViewProps {
   settings: AppSettings;
   serviceStatus: IndexingServiceStatus | null;
+  drives: DriveInfo[];
   onSettingsChange: (next: AppSettings) => void;
   onServiceStatusChange: (next: IndexingServiceStatus) => void;
   onRescanAll: () => void;
@@ -27,6 +29,7 @@ interface SettingsViewProps {
 export function SettingsView({
   settings,
   serviceStatus,
+  drives,
   onSettingsChange,
   onServiceStatusChange,
   onRescanAll,
@@ -98,8 +101,8 @@ export function SettingsView({
             Ajustes
           </h1>
           <p className="m-0 mt-1 text-[13px] text-fg-secondary text-pretty">
-            Controla el servicio opcional de indexación MFT/USN, el arranque en bandeja y el
-            comportamiento de la pantalla de inicio.
+            Controla el servicio de indexación, la limpieza programada, el arranque en bandeja y la
+            pantalla de inicio.
           </p>
         </div>
 
@@ -173,6 +176,8 @@ export function SettingsView({
           )}
         </div>
       </Card>
+
+      <ScheduledCleanSection drives={drives} />
 
       {/* Startup, Tray & Motion preferences */}
       <Card className="flex flex-col gap-4">

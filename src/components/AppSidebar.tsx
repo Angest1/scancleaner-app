@@ -4,6 +4,7 @@ import {
   FolderTree,
   History,
   Home,
+  PackageMinus,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -34,6 +35,7 @@ const NAV_GROUPS: {
       { id: "cleaner", label: "Limpieza segura", icon: Sparkles },
       { id: "dev_cleaner", label: "Limpieza Dev", icon: Code2 },
       { id: "apps", label: "Aplicaciones", icon: AppWindow },
+      { id: "preinstalled", label: "Apps preinstaladas", icon: PackageMinus },
     ],
   },
   {

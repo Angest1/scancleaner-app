@@ -916,6 +916,8 @@ fn log_dev_outcome(
             estimated_bytes: Some(item.estimated_bytes),
             real_freed_bytes,
             command: item.command.as_ref().map(|c| c.join(" ")),
+            origen: None,
+            perfil_id: None,
         },
     );
 }

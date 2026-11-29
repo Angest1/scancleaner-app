@@ -1,0 +1,181 @@
+//! Windows toasts at the end of a run. Windows itself applies Do Not Disturb / Focus Assist.
+
+use windows::core::HSTRING;
+use windows::Data::Xml::Dom::XmlDocument;
+use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+
+use super::activation::{self, AUMID};
+use super::profile::{NotifyPolicy, ScheduledConfig};
+use super::runner::{should_notify, RunOutcome, RunSummary};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToastContent {
+    pub title: String,
+    pub lines: Vec<String>,
+    pub run_id: String,
+}
+
+pub fn human_bytes(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    let digits = usize::from(unit > 0 && value < 100.0);
+    format!("{value:.digits$} {}", UNITS[unit]).replace('.', ",")
+}
+
+/// Text of the toast, or `None` if the profile asks for silence.
+pub fn build_toast(policy: &NotifyPolicy, s: &RunSummary) -> Option<ToastContent> {
+    if !should_notify(policy, s) {
+        return None;
+    }
+    let freed = human_bytes(s.real_freed_bytes);
+    let title = match s.outcome {
+        RunOutcome::Exito | RunOutcome::Omitida => format!("Liberados {freed}"),
+        RunOutcome::Parcial => format!("Limpieza parcial: liberados {freed}"),
+        RunOutcome::Error | RunOutcome::Interrumpida => "La limpieza programada falló".to_string(),
+    };
+    let mut lines = Vec::new();
+    if let Some(reason) = &s.reason {
+        lines.push(reason.clone());
+    }
+    let summary: Vec<String> = s
+        .categories
+        .iter()
+        .map(|c| format!("{}: {}", c.categoria, human_bytes(c.bytes)))
+        .collect();
+    if !summary.is_empty() {
+        lines.push(summary.join(" · "));
+    }
+    if s.review_bytes > 0 {
+        lines.push(format!("{} para revisar", human_bytes(s.review_bytes)));
+    }
+    // A toast shows the title and two more lines.
+    if lines.len() > 2 {
+        let tail = lines.split_off(1).join(" · ");
+        lines.push(tail);
+    }
+    Some(ToastContent {
+        title,
+        lines,
+        run_id: s.run_id.clone(),
+    })
+}
+
+fn escape(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_control())
+        .map(|c| match c {
+            '&' => "&amp;".to_string(),
+            '<' => "&lt;".to_string(),
+            '>' => "&gt;".to_string(),
+            '"' => "&quot;".to_string(),
+            '\'' => "&apos;".to_string(),
+            c => c.to_string(),
+        })
+        .collect()
+}
+
+pub fn toast_xml(t: &ToastContent, pause_token: &str) -> String {
+    let open = escape(&activation::run_uri(&t.run_id));
+    let pause = escape(&activation::pause_uri(pause_token));
+    let texts: String = std::iter::once(&t.title)
+        .chain(&t.lines)
+        .map(|l| format!("<text>{}</text>", escape(l)))
+        .collect();
+    format!(
+        "<toast activationType=\"protocol\" launch=\"{open}\">\
+         <visual><binding template=\"ToastGeneric\">{texts}</binding></visual>\
+         <actions>\
+         <action content=\"Ver detalle\" activationType=\"protocol\" arguments=\"{open}\"/>\
+         <action content=\"Pausar limpiezas programadas\" activationType=\"protocol\" \
+         arguments=\"{pause}\"/>\
+         </actions></toast>"
+    )
+}
+
+// TODO: verificar en Windows 11 que basta el AUMID registrado en HKCU, sin acceso directo en el
+// menú Inicio.
+fn show(xml: &str) -> windows::core::Result<()> {
+    let doc = XmlDocument::new()?;
+    doc.LoadXml(&HSTRING::from(xml))?;
+    let toast = ToastNotification::CreateToastNotification(&doc)?;
+    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?.Show(&toast)
+}
+
+pub fn notify_run(policy: &NotifyPolicy, s: &RunSummary) {
+    let Some(content) = build_toast(policy, s) else {
+        return;
+    };
+    let token = ScheduledConfig::load()
+        .map(|c| c.action_token)
+        .unwrap_or_default();
+    let _ = show(&toast_xml(&content, &token));
+}
+
+/// The toast subsystem keeps working briefly after `Show`; a process that exits at once may
+/// lose the notification.
+pub fn flush() {
+    std::thread::sleep(std::time::Duration::from_secs(2));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scheduled::profile::CleanProfile;
+    use crate::scheduled::rules::RunMode;
+    use crate::scheduled::runner::CategoryFreed;
+
+    const MB: u64 = 1024 * 1024;
+
+    fn summary(outcome: RunOutcome, real_mb: u64) -> RunSummary {
+        let mut s = RunSummary::new(&CleanProfile::default_weekly(), RunMode::User, "r1");
+        s.outcome = outcome;
+        s.real_freed_bytes = real_mb * MB;
+        s
+    }
+
+    #[test]
+    fn follows_the_profile_but_errors_always_notify() {
+        let policies = [
+            (NotifyPolicy::Siempre, true),
+            (NotifyPolicy::SiLiberaMas { mb: 100 }, false),
+            (NotifyPolicy::Nunca, false),
+        ];
+        for (policy, expected) in policies {
+            assert_eq!(
+                build_toast(&policy, &summary(RunOutcome::Exito, 50)).is_some(),
+                expected,
+                "{policy:?}"
+            );
+            for bad in [RunOutcome::Error, RunOutcome::Parcial] {
+                let mut s = summary(bad, 0);
+                s.reason = Some("motivo".to_string());
+                let t = build_toast(&policy, &s).expect("los errores siempre notifican");
+                assert_eq!(t.lines[0], "motivo");
+            }
+            assert!(build_toast(&policy, &summary(RunOutcome::Omitida, 0)).is_none());
+        }
+        let more = NotifyPolicy::SiLiberaMas { mb: 100 };
+        assert!(build_toast(&more, &summary(RunOutcome::Exito, 101)).is_some());
+    }
+
+    #[test]
+    fn shows_freed_space_categories_and_review_bytes_escaped() {
+        let mut s = summary(RunOutcome::Exito, 1536);
+        s.categories = vec![CategoryFreed {
+            categoria: "Sistema<".to_string(),
+            bytes: 10 * MB,
+        }];
+        s.review_bytes = 2048 * MB;
+        let t = build_toast(&NotifyPolicy::Siempre, &s).unwrap();
+        assert_eq!(t.title, "Liberados 1,5 GB");
+        assert_eq!(t.lines, ["Sistema<: 10,0 MB", "2,0 GB para revisar"]);
+        let xml = toast_xml(&t, "tok");
+        assert!(xml.contains("Sistema&lt;: 10,0 MB"));
+        assert!(xml.contains("Ver detalle") && xml.contains("Pausar limpiezas programadas"));
+    }
+}

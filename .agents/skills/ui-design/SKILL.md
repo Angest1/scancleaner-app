@@ -23,6 +23,9 @@ src/styles.css                       utilidades y superficies neumórficas
 src/lib/theme.ts                     tema y persistencia
 src/components/ui/                   primitivos
 src/components/home/                 launcher y Bento
+src/components/ui/FormFields.tsx     casillas, números y grupos de formulario
+src/components/scheduled/            limpieza programada (Ajustes)
+src/components/history/CleanupRunsPanel.tsx  historial de limpiezas
 src/components/TreemapCanvas.tsx     treemap en Canvas 2D
 src/components/treemapRenderer.ts    dibujo del treemap
 src/components/TopEntriesTable.tsx   tabla virtualizada
@@ -37,6 +40,7 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 - En tareas de UI no se tocan `src/lib/ipc.ts`, `src-tauri/` ni `src/lib/treemapLayout.ts`.
 - Solo se animan `transform` y `opacity`. El parallax y las entradas se apagan con `prefers-reduced-motion`.
 - Listas largas con `@tanstack/react-virtual`; miles de rectángulos en Canvas, nunca en el DOM.
+- Un `Modal` a la vez: `Escape` cierra todos los abiertos. Para confirmar dentro de otro, se sustituye su contenido (`PromoteRuleDialog`). El cierre del `Modal` no se puede vetar.
 - Fuentes empaquetadas con `@fontsource`; métricas con `tabular-nums`.
 - El launcher de `impeccable` (descarga un binario), sus hooks y su modo `live` solo se ejecutan con permiso explícito del usuario en la sesión.
 

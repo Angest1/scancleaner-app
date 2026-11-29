@@ -39,7 +39,7 @@ use crate::startup::{parse_startup_args, StartupMode};
 use crate::state::AppState;
 use crate::storage::{default_db_path, Storage};
 
-use crate::{commands, diagnostics, service};
+use crate::{commands, diagnostics, scheduled, service};
 
 const WINDOW_TITLE: &str = "ScanCleaner — Analizador y Limpiador de Discos";
 
@@ -526,10 +526,51 @@ fn start_background_sync_workers(app_handle: tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    diagnostics::install_panic_hook();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let startup = match parse_startup_args(&args) {
+    let mode = parse_startup_args(&args);
+    // Elevated actions come first: they must not write to the user's log folder.
+    match &mode {
+        StartupMode::ElevatedClean { profile_id, plan } => {
+            let outcome = scheduled::elevated::run_elevated(profile_id, plan);
+            scheduled::toast::flush();
+            std::process::exit(outcome.exit_code())
+        }
+        StartupMode::RegisterElevatedTask { user_sid, spec } => {
+            std::process::exit(scheduled::elevated::register_elevated(user_sid, spec))
+        }
+        StartupMode::DeleteElevatedTask { profile_id } => {
+            std::process::exit(scheduled::elevated::delete_elevated(profile_id))
+        }
+        StartupMode::CreateRestorePoint => {
+            std::process::exit(crate::apps::restore_point::create_elevated())
+        }
+        _ => {}
+    }
+    diagnostics::install_panic_hook();
+    let mut open_run = None;
+    let startup = match mode {
         StartupMode::App(app_args) => app_args,
+        StartupMode::ScheduledClean { profile_id } => {
+            std::process::exit(scheduled::cli::scheduled_clean(&profile_id))
+        }
+        StartupMode::RemoveScheduledTasks => {
+            std::process::exit(scheduled::activation::remove_all())
+        }
+        StartupMode::PauseScheduled { token } => {
+            std::process::exit(scheduled::activation::pause_from_toast(&token))
+        }
+        StartupMode::OpenRun { run_id } => {
+            if scheduled::session::hand_over_run(&run_id) {
+                return;
+            }
+            open_run = Some(run_id);
+            Default::default()
+        }
+        // Handled above.
+        StartupMode::ElevatedClean { .. }
+        | StartupMode::RegisterElevatedTask { .. }
+        | StartupMode::DeleteElevatedTask { .. }
+        | StartupMode::CreateRestorePoint => return,
         StartupMode::InstallService { allowed_sid } => {
             std::process::exit(service::installer::exit_code(
                 service::installer::install_service_elevated(&allowed_sid),
@@ -557,9 +598,14 @@ pub fn run() {
     let storage = Storage::open(default_db_path()).expect("No se pudo inicializar SQLite");
     let app_state = AppState::new(storage, startup.drive);
     let start_minimized = startup.minimized_tray;
+    let scheduled_state = scheduled::session::ScheduledState::default();
+    if let Ok(mut pending) = scheduled_state.pending_open.lock() {
+        *pending = open_run;
+    }
 
     let app = tauri::Builder::default()
         .manage(app_state)
+        .manage(scheduled_state)
         .setup(move |app| {
             let primary_dir = webview_data_dir(false);
             if build_main_window(app, primary_dir).is_err() {
@@ -615,6 +661,7 @@ pub fn run() {
 
             let _ = start_minimized;
             start_background_sync_workers(app.handle().clone());
+            scheduled::session::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -693,6 +740,25 @@ pub fn run() {
             commands::cmd_resolve_valid_node,
             commands::cmd_list_diagnostic_logs,
             commands::cmd_open_logs_folder,
+            commands::scheduled::cmd_scheduled_state,
+            commands::scheduled::cmd_scheduled_catalog,
+            commands::scheduled::cmd_scheduled_default_profile,
+            commands::scheduled::cmd_scheduled_preview,
+            commands::scheduled::cmd_scheduled_enable,
+            commands::scheduled::cmd_scheduled_disable,
+            commands::scheduled::cmd_scheduled_save_profile,
+            commands::scheduled::cmd_scheduled_delete_profile,
+            commands::scheduled::cmd_scheduled_set_paused,
+            commands::scheduled::cmd_scheduled_run_now,
+            commands::scheduled::cmd_scheduled_set_promotion,
+            commands::scheduled::cmd_scheduled_set_elevated,
+            commands::scheduled::cmd_cleanup_history,
+            commands::scheduled::cmd_take_pending_run,
+            commands::scheduled::cmd_open_storage_sense,
+            commands::preinstalled::cmd_preinstalled_list,
+            commands::preinstalled::cmd_preinstalled_remove,
+            commands::preinstalled::cmd_create_restore_point,
+            commands::preinstalled::cmd_open_store,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ScanCleaner");

@@ -46,6 +46,8 @@ docs/SERVICE_PROTOCOL.md                     especificación
 - Un cambio de mensajes sube `PROTOCOL_VERSION` y el nombre del pipe, y actualiza `docs/SERVICE_PROTOCOL.md` en el mismo cambio.
 - La app debe funcionar igual si el servicio no existe, no responde o es de otra versión.
 
+- La limpieza programada no pasa por el servicio. Sus argumentos (`--scheduled-clean`, `--register-elevated-task`…) se interpretan en `startup.rs` con forma exacta; los verbos elevados salen antes de cargar nada escrito por el usuario (`desktop.rs`).
+
 ## Control coverage
 
 | ID | Status | Evidence | Notes |

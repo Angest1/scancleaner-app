@@ -1,3 +1,7 @@
+pub mod preinstalled;
+#[cfg(feature = "gui")]
+pub mod restore_point;
+
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -642,6 +646,27 @@ pub fn open_windows_apps_settings() -> Result<(), String> {
     };
     if (res.0 as isize) <= 32 {
         return Err("No se pudo abrir ms-settings:appsfeatures.".to_string());
+    }
+    Ok(())
+}
+
+/// Opens a fixed `ms-settings:` or `ms-windows-store:` link built by the app.
+#[cfg(feature = "gui")]
+pub(crate) fn open_uri(uri: &str) -> Result<(), String> {
+    let target: Vec<u16> = uri.encode_utf16().chain(std::iter::once(0)).collect();
+    let verb: Vec<u16> = "open ".encode_utf16().collect();
+    let res = unsafe {
+        ShellExecuteW(
+            None,
+            PCWSTR(verb.as_ptr()),
+            PCWSTR(target.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if (res.0 as isize) <= 32 {
+        return Err(format!("No se pudo abrir {uri}."));
     }
     Ok(())
 }

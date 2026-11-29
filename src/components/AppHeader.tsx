@@ -5,6 +5,7 @@ import {
   History,
   Home,
   Menu,
+  PackageMinus,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -22,6 +23,7 @@ export type NavPage =
   | "cleaner"
   | "dev_cleaner"
   | "apps"
+  | "preinstalled"
   | "protected"
   | "history"
   | "settings";
@@ -32,6 +34,7 @@ const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
   { id: "cleaner", label: "Limpieza", icon: Sparkles },
   { id: "dev_cleaner", label: "Dev", icon: Code2 },
   { id: "apps", label: "Apps", icon: AppWindow },
+  { id: "preinstalled", label: "Preinstaladas", icon: PackageMinus },
   { id: "protected", label: "Protegidas", icon: ShieldCheck },
   { id: "history", label: "Historial", icon: History },
   { id: "settings", label: "Ajustes", icon: Settings },
@@ -115,7 +118,7 @@ export function AppHeader({
                     : "bg-transparent text-fg-secondary border-transparent hover:text-fg-primary hover:bg-panel/60"
                 }`}
               >
-                <Icon size={13} className="shrink-0" aria-hidden="true" />
+                <Icon size={13} className="shrink-0 hidden min-[1180px]:block" aria-hidden="true" />
                 <span>{item.label}</span>
               </button>
             );

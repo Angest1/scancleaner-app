@@ -17,6 +17,7 @@ import { DevCleanerView } from "./pages/DevCleanerView";
 import { ExplorerView } from "./pages/ExplorerView";
 import { HistoryView } from "./pages/HistoryView";
 import { HomeView } from "./pages/HomeView";
+import { PreinstalledAppsView } from "./pages/PreinstalledAppsView";
 import { ProtectedPathsView } from "./pages/ProtectedPathsView";
 import { SettingsView } from "./pages/SettingsView";
 
@@ -45,6 +46,12 @@ export function App() {
   const [bgJobs, setBgJobs] = useState<DeletionJobStatus[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [dismissedPartialBanner, setDismissedPartialBanner] = useState(false);
+
+  const [openRunId, setOpenRunId] = useState<string | null>(null);
+  const openCleanupRun = useCallback((runId: string) => {
+    setOpenRunId(runId);
+    setPage("history");
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -76,6 +83,7 @@ export function App() {
     setSyncStatus,
     setBgJobs,
     showToast,
+    onOpenCleanupRun: openCleanupRun,
   });
 
   const startScan = useCallback(
@@ -166,6 +174,7 @@ export function App() {
 
   const handleSelectPage = (next: NavPage) => {
     setPage(next);
+    setOpenRunId(null);
     setMobileMenuOpen(false);
   };
 
@@ -303,6 +312,8 @@ export function App() {
                     />
                   )}
 
+                  {page === "preinstalled" && <PreinstalledAppsView syncRevision={syncRevision} />}
+
                   {page === "cleaner" && (
                     <CleanerView
                       isElevated={boot.startup?.elevation.isElevated ?? false}
@@ -322,12 +333,19 @@ export function App() {
 
                   {page === "protected" && <ProtectedPathsView />}
 
-                  {page === "history" && <HistoryView />}
+                  {page === "history" && (
+                    <HistoryView
+                      key={openRunId ?? "history"}
+                      openRunId={openRunId}
+                      onReview={() => handleSelectPage("dev_cleaner")}
+                    />
+                  )}
 
                   {page === "settings" && (
                     <SettingsView
                       settings={boot.settings}
                       serviceStatus={boot.serviceStatus}
+                      drives={boot.drives}
                       onSettingsChange={boot.setSettings}
                       onServiceStatusChange={boot.setServiceStatus}
                       onRescanAll={boot.retryBootstrap}

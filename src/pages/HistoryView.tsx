@@ -2,6 +2,7 @@ import { FolderOpen, GitCompare, History, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HorizontalBarChart } from "../components/charts/HorizontalBarChart";
 import { CleanupLogsTable } from "../components/history/CleanupLogsTable";
+import { CleanupRunsPanel } from "../components/history/CleanupRunsPanel";
 import { HistoryAnalyticsBento } from "../components/history/HistoryAnalyticsBento";
 import { InlineActivityBanner } from "../components/ui/ActionMotion";
 import { Badge } from "../components/ui/Badge";
@@ -13,11 +14,19 @@ import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { DensityToggle, type TableDensity } from "../components/ui/TableToolbar";
 import { formatBytes } from "../lib/format";
 import { type CleanupLogEntry, type ScanSnapshot, type SnapshotDiff, api } from "../lib/ipc";
+import type { CleanupRun } from "../lib/ipcScheduledTypes";
 
-type HistoryTab = "snapshots" | "logs" | "diagnostics";
+type HistoryTab = "snapshots" | "runs" | "logs" | "diagnostics";
 
-export function HistoryView() {
-  const [tab, setTab] = useState<HistoryTab>("snapshots");
+interface HistoryViewProps {
+  /** Run a notification asked to open. */
+  openRunId?: string | null;
+  onReview: () => void;
+}
+
+export function HistoryView({ openRunId = null, onReview }: HistoryViewProps) {
+  const [tab, setTab] = useState<HistoryTab>(openRunId ? "runs" : "snapshots");
+  const [runs, setRuns] = useState<CleanupRun[]>([]);
   const [snapshots, setSnapshots] = useState<ScanSnapshot[]>([]);
   const [logs, setLogs] = useState<CleanupLogEntry[]>([]);
   const [diagLines, setDiagLines] = useState<string[]>([]);
@@ -40,14 +49,19 @@ export function HistoryView() {
               setOlderId((prev) => prev ?? snaps[1].id);
             }
           })
-        : target === "logs"
-          ? api.listCleanupLogs(200).then(setLogs)
-          : api
-              .listDiagnosticLogs(200)
-              .then(setDiagLines)
-              .catch(() => setDiagLines([]));
+        : target === "runs"
+          ? api.cleanupHistory().then(setRuns)
+          : target === "logs"
+            ? api.listCleanupLogs(200).then(setLogs)
+            : api
+                .listDiagnosticLogs(200)
+                .then(setDiagLines)
+                .catch(() => setDiagLines([]));
 
-    req.then(() => loadedTabsRef.current.add(target)).finally(() => setLoading(false));
+    req
+      .then(() => loadedTabsRef.current.add(target))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -104,11 +118,14 @@ export function HistoryView() {
             onChange={setTab}
             options={[
               { value: "snapshots", label: "Snapshots", count: snapshots.length || undefined },
+              { value: "runs", label: "Limpiezas", count: runs.length || undefined },
               { value: "logs", label: "Logs", count: logs.length || undefined },
               { value: "diagnostics", label: "Diagnóstico", count: diagLines.length || undefined },
             ]}
           />
-          {tab !== "diagnostics" && <DensityToggle density={density} onChange={setDensity} />}
+          {(tab === "snapshots" || tab === "logs") && (
+            <DensityToggle density={density} onChange={setDensity} />
+          )}
           <Button size="sm" onClick={() => loadTab(tab, true)} disabled={loading}>
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
             {loading ? "Cargando…" : "Actualizar"}
@@ -288,6 +305,14 @@ export function HistoryView() {
             </Card>
           )}
         </div>
+      ) : tab === "runs" ? (
+        <CleanupRunsPanel
+          key="runs"
+          runs={runs}
+          loading={loading}
+          openRunId={openRunId}
+          onReview={onReview}
+        />
       ) : tab === "logs" ? (
         <div key="logs" className="animate-view-in flex flex-col gap-4 flex-1">
           <Collapse open={freedByCategory.items.length > 0}>
