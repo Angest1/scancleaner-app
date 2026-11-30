@@ -45,18 +45,18 @@ export function SyncStatusPill({
       disabled={isBusy}
       title={title}
       aria-label={isBusy ? t("sync.syncingIndex") : t("sync.syncNow")}
-      className={`inline-flex items-center justify-center gap-1.5 h-8 ${
-        iconOnly ? "w-8 px-0" : "px-2.5"
-      } rounded-[9px] text-[12px] font-medium border transition-[background-color,color,border-color,transform] duration-140 active:scale-[0.97] ${
+      className={`inline-flex items-center justify-center gap-1.5 h-8 2xl:h-[38px] ${
+        iconOnly ? "w-8 2xl:w-[38px] px-0" : "px-2.5"
+      } rounded-[9px] text-[12px] 2xl:text-[13px] font-medium border transition-[background-color,color,border-color,transform] duration-140 active:scale-[0.97] ${
         isBusy ? "cursor-wait opacity-85" : "cursor-pointer"
       } ${toneClass} ${className}`}
     >
       {isBusy ? (
-        <RefreshCw size={13} className="animate-spin shrink-0" aria-hidden="true" />
+        <RefreshCw size={13} className="animate-spin shrink-0 2xl:size-4" aria-hidden="true" />
       ) : hasObs ? (
-        <AlertTriangle size={13} className="shrink-0" aria-hidden="true" />
+        <AlertTriangle size={13} className="shrink-0 2xl:size-4" aria-hidden="true" />
       ) : (
-        <CheckCircle2 size={13} className="text-success shrink-0" aria-hidden="true" />
+        <CheckCircle2 size={13} className="text-success shrink-0 2xl:size-4" aria-hidden="true" />
       )}
       {!iconOnly && (
         <span className="truncate">

@@ -58,6 +58,7 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 - `validate_target_path` comprueba la forma léxica y la canónica, y termina en `is_protected_default`. Es la única puerta: ningún camino nuevo puede saltársela, tampoco los de segundo plano.
 - La lista crítica está compilada. El archivo de usuario solo añade entradas; nunca anula una crítica.
 - Si la Papelera falla, el elemento queda en disco y se informa como fallo. Jamás se pasa a borrado permanente.
+- La Papelera se llena en 20 lotes como máximo, para que el avance sea real; cada lote conserva su respaldo elemento a elemento.
 - No se siguen symlinks ni junctions en ningún nivel.
 - Los comandos oficiales usan lista de argumentos y timeout; `--volumes`, `-v` y `volume` están prohibidos para Docker.
 

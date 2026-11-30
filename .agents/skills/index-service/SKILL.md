@@ -41,6 +41,7 @@ docs/SERVICE_PROTOCOL.md                     especificación
 - El protocolo solo lee metadatos. No se añaden operaciones que escriban, borren, renombren, lancen procesos ni lean contenido de archivos.
 - El binario privilegiado se compila sin `gui`. Un módulo que use Tauri va detrás de esa feature.
 - Toda operación del pipe lleva plazo. Nada bloquea sin poder cancelarse con `StopSignal`.
+- `scan_progress` lo escribe solo el hilo que vigila el escaneo: el pipe admite una operación a la vez y el escaneo nunca espera al cliente.
 - El cliente llama a `verify_server` antes de enviar nada; el servidor compara el SID del token antes de interpretar la solicitud.
 - El instalador usa carpetas conocidas, nunca variables de entorno, y no borra archivos que no puso.
 - Un cambio de mensajes sube `PROTOCOL_VERSION` y el nombre del pipe, y actualiza `docs/SERVICE_PROTOCOL.md` en el mismo cambio.
@@ -73,7 +74,7 @@ docs/SERVICE_PROTOCOL.md                     especificación
 ## Manual steps
 
 1. Instalar o desinstalar exige aceptar UAC; no se puede probar de forma automática. Tras un cambio aquí: instalar, ejecutar sin elevar `cargo test --test service_pipe_tests -- --ignored --nocapture`, desinstalar y comprobar que no queda la carpeta.
-2. Los equipos con la versión antigua deben desinstalar o reinstalar el servicio una vez desde Ajustes.
+2. Los equipos con una versión anterior del protocolo deben desinstalar o reinstalar el servicio una vez desde Ajustes.
 
 ## Tests
 

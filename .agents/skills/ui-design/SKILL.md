@@ -45,6 +45,9 @@ src/components/ui/SkeletonBlocks.tsx marcadores de carga con la forma del conten
 src/components/history/CleanupRunsPanel.tsx  historial de limpiezas
 src/components/TreemapCanvas.tsx     treemap en Canvas 2D
 src/components/treemapRenderer.ts    dibujo del treemap
+src/components/TreemapLegend.tsx     leyenda del treemap
+src/hooks/useThrottledValue.ts       ritmo de los refrescos en vivo
+src/components/ui/ScanProgressBar.tsx  avance real de un escaneo
 src/components/TopEntriesTable.tsx   tabla virtualizada
 src/components/AppSidebar.tsx        barra lateral en pantallas anchas
 src/pages/                           vistas
@@ -61,6 +64,8 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 - Solo se animan `transform` (o `translate`/`scale`/`rotate`) y `opacity`; en los gráficos, también el trazo SVG. El parallax y las entradas se apagan con `prefers-reduced-motion` y con `data-reduced-motion`.
 - La raíz de toda vista, sección, pestaña o cuadrícula de tarjetas lleva `sc-stagger`; una lista larga, `useEntrance`. `App` no anima la página: si una vista nueva no lo lleva, aparece de golpe.
 - Mientras carga se muestra un marcador de `SkeletonBlocks` o `InlineActivityBanner`, y el contenido se monta al llegar: así entra animado aunque la vista ya estuviera abierta. Releer no desmonta lo que ya se ve.
+- El índice avisa hasta 4 veces por segundo: una vista que lo sigue usa `useThrottledValue` y no atenúa ni redibuja si los datos no cambian.
+- Una barra muestra el avance medido; si no hay medida se mueve sin cifra, nunca un 0 % fijo.
 - Lo que aparece dentro de una vista usa `AlertBanner`, `Collapse` o `sc-appear`.
 - Las entradas son `@keyframes` con solo `from` y relleno `backwards`.
 - Listas largas con `@tanstack/react-virtual`; miles de rectángulos en Canvas, nunca en el DOM.
@@ -97,10 +102,13 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 
 - `DESIGN.md` dice que no hay sidebar fijo, pero `AppSidebar.tsx` se muestra a partir de `xl`. Pregunta cuál manda antes de tocar el layout.
 - La CSP no admite etiquetas `<style>` inyectadas: evita librerías CSS-in-JS.
+- La raíz mide 13px: `h-11` son 36px. Los tamaños en pantalla ancha (`2xl:`) del sidebar van en píxeles.
+- Los colores de `TreemapLegend` repiten los de `treemapRenderer`: cambian juntos.
 - `@starting-style` no vence a un `transform` en línea: una barra con `style={{ transform }}` no crecía. Usa `sc-bar-grow`.
 - Un relleno `both`/`forwards` con `transform` deja atrapado a cualquier `position: fixed` de dentro.
 - No mezcles una transición de entrada (`@starting-style`) y `sc-stagger` en el mismo elemento: la transición gana a la animación y parpadea.
 - `useExitGhost` copia el nodo: un `<canvas>` dentro de un modal saldría en blanco.
+- Un `id` de degradado SVG repetido toma el de la primera copia; si está oculta (sidebar o header), no pinta. Usa `useId`, como `BrandMark`.
 - Comprueba siempre los dos temas; las superficies translúcidas cambian el contraste.
 
 ## Upstream candidates

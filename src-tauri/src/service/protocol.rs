@@ -4,8 +4,8 @@ use crate::index::usn::{UsnEvent, UsnJournalInfo};
 
 pub const SERVICE_NAME: &str = "ScanCleanerIndexService";
 pub const SERVICE_DISPLAY_NAME: &str = "ScanCleaner MFT/USN Read-Only Indexer";
-pub const PIPE_NAME: &str = r"\\.\pipe\ScanCleanerIndexSvc_v2";
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PIPE_NAME: &str = r"\\.\pipe\ScanCleanerIndexSvc_v3";
+pub const PROTOCOL_VERSION: u32 = 3;
 pub const MAX_REQUEST_FRAME_BYTES: usize = 4096;
 pub const MAX_RESPONSE_FRAME_BYTES: usize = 128 * 1024 * 1024; // 128 MB max compressed snapshot
 
@@ -48,6 +48,12 @@ pub enum ServiceResponse {
     UsnRecords {
         events: Vec<UsnEvent>,
         next_usn: i64,
+    },
+    /// Zero or more of these precede the final answer to `ScanMft`.
+    ScanProgress {
+        processed: u64,
+        total: u64,
+        files: u64,
     },
     /// Base64 or raw binary length-prefixed snapshot bytes follow on the pipe
     MftSnapshotReady {

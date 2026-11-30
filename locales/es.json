@@ -2197,6 +2197,16 @@
     "dirHint_other": "{count} archivos · Clic para entrar",
     "fileHint": "Archivo · Clic derecho para acciones",
     "label": "Mapa de bloques de espacio en disco",
+    "legend": {
+      "cloud": "Solo en la nube",
+      "corner": "Ruta protegida",
+      "label": "Leyenda del mapa",
+      "note": "Cuantos más cuadritos claros, mayor la carpeta. Es una ilustración del tamaño: no son sectores físicos del disco y los tonos solo dan textura.",
+      "protected": "Ocupado y protegido",
+      "rest": "Resto, como referencia",
+      "share": "Porcentaje del nivel",
+      "used": "Espacio ocupado"
+    },
     "openInExplorer": "Abrir en Explorador",
     "others_one": "Otros ({count} elemento)",
     "others_other": "Otros ({count} elementos)",

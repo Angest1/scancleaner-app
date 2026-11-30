@@ -28,9 +28,9 @@ export function ElevationBanner({
     return isElevated ? (
       <div
         title={t("elevation.adminUser", { username })}
-        className="w-8 h-8 rounded-[9px] bg-warning-soft border border-warning-border text-warning grid place-items-center"
+        className="w-8 h-8 2xl:w-[38px] 2xl:h-[38px] rounded-[9px] bg-warning-soft border border-warning-border text-warning grid place-items-center"
       >
-        <ShieldCheck size={14} aria-hidden="true" />
+        <ShieldCheck size={14} className="2xl:size-[18px]" aria-hidden="true" />
       </div>
     ) : (
       <button
@@ -38,9 +38,9 @@ export function ElevationBanner({
         onClick={onRelaunch}
         title={t("elevation.standardUser", { username })}
         aria-label={t("elevation.restart")}
-        className="w-8 h-8 rounded-[9px] bg-warning-soft border border-warning-border text-warning-text hover:bg-warning/20 grid place-items-center cursor-pointer transition-[background-color,transform] duration-140 active:scale-[0.97]"
+        className="w-8 h-8 2xl:w-[38px] 2xl:h-[38px] rounded-[9px] bg-warning-soft border border-warning-border text-warning-text hover:bg-warning/20 grid place-items-center cursor-pointer transition-[background-color,transform] duration-140 active:scale-[0.97]"
       >
-        <ShieldAlert size={14} aria-hidden="true" />
+        <ShieldAlert size={14} className="2xl:size-[18px]" aria-hidden="true" />
       </button>
     );
   }
@@ -50,7 +50,7 @@ export function ElevationBanner({
       return (
         <div
           title={t("elevation.elevated")}
-          className="w-full h-9 px-2.5 rounded-[9px] bg-warning-soft border border-warning-border flex items-center gap-2 text-[12px] font-medium text-warning-text"
+          className="w-full h-9 2xl:h-[38px] px-2.5 rounded-[9px] bg-warning-soft border border-warning-border flex items-center gap-2 text-[12px] 2xl:text-[13px] font-medium text-warning-text"
         >
           <ShieldCheck size={14} className="shrink-0" aria-hidden="true" />
           <span className="truncate">Admin · {username}</span>
@@ -59,9 +59,9 @@ export function ElevationBanner({
     }
 
     return (
-      <div className="w-full h-9 pl-2.5 pr-1 rounded-[9px] bg-elevated/85 border border-border-default flex items-center justify-between gap-2">
+      <div className="w-full h-9 2xl:h-[38px] pl-2.5 pr-1 rounded-[9px] bg-elevated/85 border border-border-default flex items-center justify-between gap-2">
         <span
-          className="flex items-center gap-1.5 text-[12px] text-fg-secondary min-w-0"
+          className="flex items-center gap-1.5 text-[12px] 2xl:text-[13px] text-fg-secondary min-w-0"
           title={t("elevation.standard")}
         >
           <ShieldAlert size={13} className="text-fg-muted shrink-0" aria-hidden="true" />

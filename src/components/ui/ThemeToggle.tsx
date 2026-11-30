@@ -16,12 +16,22 @@ export function ThemeToggle({ resolved, onToggle }: ThemeToggleProps) {
       onClick={onToggle}
       title={isDark ? t("common.lightMode") : t("common.darkMode")}
       aria-label={isDark ? t("common.lightMode") : t("common.darkMode")}
-      className="w-8 h-8 rounded-[9px] bg-elevated/85 border border-border-default hover:border-border-strong hover:bg-active grid place-items-center cursor-pointer shrink-0 transition-[background-color,border-color,transform] duration-140 active:scale-[0.97]"
+      className="w-8 h-8 2xl:w-[38px] 2xl:h-[38px] rounded-[9px] bg-elevated/85 border border-border-default hover:border-border-strong hover:bg-active grid place-items-center cursor-pointer shrink-0 transition-[background-color,border-color,transform] duration-140 active:scale-[0.97]"
     >
       {isDark ? (
-        <Sun key="sun" size={14} className="sc-icon-swap text-warning" aria-hidden="true" />
+        <Sun
+          key="sun"
+          size={14}
+          className="sc-icon-swap 2xl:size-[18px] text-warning"
+          aria-hidden="true"
+        />
       ) : (
-        <Moon key="moon" size={14} className="sc-icon-swap text-accent" aria-hidden="true" />
+        <Moon
+          key="moon"
+          size={14}
+          className="sc-icon-swap 2xl:size-[18px] text-accent"
+          aria-hidden="true"
+        />
       )}
     </button>
   );

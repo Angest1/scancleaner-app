@@ -104,6 +104,25 @@ pub struct DriveProgressItem {
     pub engine_mode: ScanEngineMode,
 }
 
+/// Advance of all the drives, weighted by used space. `None` while nothing measurable has
+/// advanced: the interface then shows activity instead of a false 0 %.
+fn overall_ratio(items: &[DriveProgressItem]) -> Option<f64> {
+    let weight = |i: &DriveProgressItem| i.used_bytes.max(1024 * 1024) as f64;
+    let total: f64 = items.iter().map(weight).sum();
+    let done: f64 = items
+        .iter()
+        .map(|i| {
+            let ratio = if i.done {
+                1.0
+            } else {
+                i.progress_ratio.unwrap_or(0.0)
+            };
+            weight(i) * ratio
+        })
+        .sum();
+    (done > 0.0).then(|| (done / total).min(0.99))
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum StartupBootstrapEvent {
@@ -361,12 +380,6 @@ pub async fn cmd_bootstrap_startup(
 
     // Try loading persisted binary snapshots in parallel, emitting live per-drive progress
     // as each volume finishes decompressing (never stuck on a static "Leyendo índice... 8%").
-    let total_snap_weight: u64 = drives
-        .iter()
-        .map(|d| d.used_bytes.max(1024 * 1024))
-        .sum::<u64>()
-        .max(1);
-
     let snap_progress_state: Arc<Mutex<Vec<DriveProgressItem>>> = Arc::new(Mutex::new(
         drives
             .iter()
@@ -374,7 +387,7 @@ pub async fn cmd_bootstrap_startup(
                 drive_root: d.root_path.clone(),
                 label: d.label.clone(),
                 used_bytes: d.used_bytes,
-                progress_ratio: Some(0.15),
+                progress_ratio: None,
                 phase: "[[scan.phase.openingSnapshot]]".to_string(),
                 files: 0,
                 allocated_bytes: 0,
@@ -387,7 +400,7 @@ pub async fn cmd_bootstrap_startup(
 
     if let Ok(items) = snap_progress_state.lock() {
         let _ = on_event.send(StartupBootstrapEvent::Progress {
-            global_ratio: Some(0.12),
+            global_ratio: None,
             phase: crate::msg!("scan.phase.loadingIndexes", done = 0, total = drives.len()),
             total_files: 0,
             total_allocated_bytes: 0,
@@ -411,7 +424,6 @@ pub async fn cmd_bootstrap_startup(
                 if let Ok(mut items) = snap_state_clone.lock() {
                     if let Some(it) = items.get_mut(idx) {
                         it.phase = "[[scan.phase.decompressing]]".to_string();
-                        it.progress_ratio = Some(0.45);
                     }
                 }
 
@@ -424,9 +436,9 @@ pub async fn cmd_bootstrap_startup(
 
                 if let Ok(mut items) = snap_state_clone.lock() {
                     if let Some(it) = items.get_mut(idx) {
-                        it.done = true;
-                        it.progress_ratio = Some(1.0);
                         if let Some((ref tree, _, _)) = loaded {
+                            it.done = true;
+                            it.progress_ratio = Some(1.0);
                             it.files = tree.stats.total_files;
                             it.allocated_bytes = tree.stats.total_allocated_bytes;
                             it.phase = "[[scan.phase.ready]]".to_string();
@@ -435,21 +447,12 @@ pub async fn cmd_bootstrap_startup(
                         }
                     }
 
-                    let done_count = items.iter().filter(|i| i.done).count();
+                    let done_count = idx + 1;
                     let total_files: u64 = items.iter().map(|i| i.files).sum();
                     let total_alloc: u64 = items.iter().map(|i| i.allocated_bytes).sum();
-                    let weighted_done: f64 = items
-                        .iter()
-                        .map(|i| {
-                            let w = i.used_bytes.max(1024 * 1024) as f64;
-                            w * i.progress_ratio.unwrap_or(0.0)
-                        })
-                        .sum();
-                    let global_ratio =
-                        (0.12 + 0.84 * (weighted_done / total_snap_weight as f64)).min(0.96);
 
                     let _ = on_event_snap.send(StartupBootstrapEvent::Progress {
-                        global_ratio: Some(global_ratio),
+                        global_ratio: overall_ratio(&items),
                         phase: if done_count < total_drives_count {
                             crate::msg!(
                                 "scan.phase.loadingIndexes",
@@ -695,12 +698,6 @@ pub async fn cmd_bootstrap_startup(
         *cg = Some(cancel_flag.clone());
     }
 
-    let total_used_weight: u64 = drives
-        .iter()
-        .map(|d| d.used_bytes.max(1024 * 1024))
-        .sum::<u64>()
-        .max(1);
-
     let drive_states: Arc<Mutex<Vec<DriveProgressItem>>> = Arc::new(Mutex::new(
         drives
             .iter()
@@ -756,23 +753,10 @@ pub async fn cmd_bootstrap_startup(
                             if let Ok(mut last) = emit_inner.lock() {
                                 if last.elapsed() >= Duration::from_millis(100) {
                                     *last = Instant::now();
-                                    let weighted: f64 = list
-                                        .iter()
-                                        .map(|item| {
-                                            let w = item.used_bytes.max(1024 * 1024) as f64
-                                                / total_used_weight as f64;
-                                            let r = if item.done {
-                                                1.0
-                                            } else {
-                                                item.progress_ratio.unwrap_or(0.0)
-                                            };
-                                            w * r
-                                        })
-                                        .sum();
                                     let tf: u64 = list.iter().map(|i| i.files).sum();
                                     let tb: u64 = list.iter().map(|i| i.allocated_bytes).sum();
                                     let _ = ev_inner.send(StartupBootstrapEvent::Progress {
-                                        global_ratio: Some(weighted.clamp(0.0, 0.99)),
+                                        global_ratio: overall_ratio(&list),
                                         phase: prog.phase,
                                         total_files: tf,
                                         total_allocated_bytes: tb,
@@ -795,6 +779,15 @@ pub async fn cmd_bootstrap_startup(
                         slot.allocated_bytes = tree.stats.total_allocated_bytes;
                         slot.phase = "[[scan.phase.completed]]".to_string();
                     }
+                    // A drive may report no intermediate advance: without this the bar would not
+                    // move until the next one does.
+                    let _ = on_event_clone.send(StartupBootstrapEvent::Progress {
+                        global_ratio: overall_ratio(&list),
+                        phase: "[[scan.phase.completed]]".to_string(),
+                        total_files: list.iter().map(|i| i.files).sum(),
+                        total_allocated_bytes: list.iter().map(|i| i.allocated_bytes).sum(),
+                        drives: list.clone(),
+                    });
                 }
                 trees.push(tree);
             }
@@ -2338,4 +2331,43 @@ pub async fn cmd_resolve_valid_node(
 #[allow(dead_code)]
 fn _keep_warn() {
     log_warn("");
+}
+
+#[cfg(test)]
+mod progress_tests {
+    use super::*;
+
+    fn drive(used: u64, ratio: Option<f64>, done: bool) -> DriveProgressItem {
+        DriveProgressItem {
+            drive_root: String::new(),
+            label: String::new(),
+            used_bytes: used << 30,
+            progress_ratio: ratio,
+            phase: String::new(),
+            files: 0,
+            allocated_bytes: 0,
+            done,
+            stale: false,
+            engine_mode: ScanEngineMode::MftService,
+        }
+    }
+
+    #[test]
+    fn nothing_measurable_is_not_a_zero_percent() {
+        assert_eq!(
+            overall_ratio(&[drive(10, None, false), drive(10, Some(0.0), false)]),
+            None
+        );
+    }
+
+    #[test]
+    fn a_finished_drive_advances_the_whole_by_its_weight() {
+        let items = [drive(30, Some(1.0), true), drive(70, None, false)];
+        assert!((overall_ratio(&items).unwrap() - 0.3).abs() < 1e-9);
+    }
+
+    #[test]
+    fn it_never_reaches_one_before_the_end() {
+        assert_eq!(overall_ratio(&[drive(5, None, true)]), Some(0.99));
+    }
 }

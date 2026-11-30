@@ -81,13 +81,20 @@ pub fn exchange(
     req: &ServiceRequest,
     deadline: Instant,
 ) -> Result<ServiceResponse, String> {
+    send(stream, req, deadline)?;
+    read_response(stream, deadline)
+}
+
+fn send(stream: &PipeStream, req: &ServiceRequest, deadline: Instant) -> Result<(), String> {
     validate_request(req)?;
     let body = serde_json::to_vec(req).map_err(|e| e.to_string())?;
     let frame = encode_frame(&body)?;
     stream
         .write_all(&frame, deadline.min(Instant::now() + SEND_TIMEOUT))
-        .map_err(|e| crate::msg!("errors.service.send", e = e))?;
+        .map_err(|e| crate::msg!("errors.service.send", e = e))
+}
 
+fn read_response(stream: &PipeStream, deadline: Instant) -> Result<ServiceResponse, String> {
     let read_err = |e: super::pipe::PipeError| crate::msg!("errors.service.read", e = e);
     let mut len_buf = [0u8; 4];
     stream
@@ -112,6 +119,27 @@ fn send_request(
     let deadline = Instant::now() + response_timeout(req);
     let resp = exchange(&stream, req, deadline)?;
     Ok((stream, resp, deadline))
+}
+
+/// Sends a scan request over an already trusted connection, reports each progress frame
+/// `(processed, total, files)` and returns the final answer.
+pub fn exchange_scan(
+    stream: &PipeStream,
+    req: &ServiceRequest,
+    deadline: Instant,
+    on_progress: impl Fn(u64, u64, u64),
+) -> Result<ServiceResponse, String> {
+    send(stream, req, deadline)?;
+    loop {
+        match read_response(stream, deadline)? {
+            ServiceResponse::ScanProgress {
+                processed,
+                total,
+                files,
+            } => on_progress(processed, total, files),
+            answer => return Ok(answer),
+        }
+    }
 }
 
 /// True only for a reachable, verified, read-only service speaking this protocol version.
@@ -152,26 +180,44 @@ where
         return Err("[[errors.service.unavailable]]".to_string());
     }
 
-    on_progress(ScanProgress {
-        drive_root: drive_root.to_string(),
-        phase: crate::msg!("scan.phase.scanningService", driveRoot = drive_root),
-        engine_mode: ScanEngineMode::MftService,
-        scanned_files: 0,
-        scanned_dirs: 0,
-        total_allocated_bytes: 0,
-        current_path: "[[scan.phase.serviceReadOnly]]".to_string(),
-        elapsed_ms: 0,
-        mft_processed: None,
-        mft_total: None,
-        volume_used_bytes: None,
-        usn_processed: None,
-        usn_total: None,
-        progress_ratio: None,
-    });
+    let start = Instant::now();
+    let report = |phase: String, files: u64, read: Option<(u64, u64)>, ratio: Option<f64>| {
+        on_progress(ScanProgress {
+            drive_root: drive_root.to_string(),
+            phase,
+            engine_mode: ScanEngineMode::MftService,
+            scanned_files: files,
+            scanned_dirs: 0,
+            total_allocated_bytes: 0,
+            current_path: "[[scan.phase.serviceReadOnly]]".to_string(),
+            elapsed_ms: start.elapsed().as_millis() as u64,
+            mft_processed: read.map(|r| r.0),
+            mft_total: read.map(|r| r.1),
+            volume_used_bytes: None,
+            usn_processed: None,
+            usn_total: None,
+            progress_ratio: ratio,
+        });
+    };
+    let reading = || crate::msg!("scan.phase.scanningService", driveRoot = drive_root);
+    report(reading(), 0, None, None);
 
-    let (stream, resp, deadline) = send_request(&ServiceRequest::ScanMft {
+    let req = ServiceRequest::ScanMft {
         drive_letter,
         include_ads,
+    };
+    let stream = connect_client(PIPE_NAME, CONNECT_TIMEOUT)?;
+    verify_server(&stream)?;
+    let deadline = Instant::now() + response_timeout(&req);
+    let resp = exchange_scan(&stream, &req, deadline, |processed, total, files| {
+        // Same figures as the direct MFT scan: the read ends at 95 %, then the tree is built.
+        let (phase, ratio) = if processed >= total {
+            ("[[scan.phase.categories]]".to_string(), 0.97)
+        } else {
+            let read = processed as f64 / total as f64;
+            (reading(), read.min(0.95))
+        };
+        report(phase, files, Some((processed, total)), Some(ratio));
     })?;
     let payload_bytes = match resp {
         ServiceResponse::MftSnapshotReady { payload_bytes, .. } => payload_bytes,

@@ -66,6 +66,8 @@ export function ActionProgressStage({
   const ratio = Math.max(0.06, Math.min(1, completed / total));
   const isCommand = progress?.phase === "command";
   const isFinalizing = progress?.phase === "finalizing";
+  // One single step has no intermediate advance to show.
+  const isIndeterminate = total === 1 && completed === 0;
 
   return (
     <output
@@ -138,10 +140,14 @@ export function ActionProgressStage({
       {/* Determinate GPU-composited progress bar */}
       <div className="w-full max-w-[440px] flex flex-col gap-1.5">
         <div className="h-2 w-full rounded-full bg-elevated overflow-hidden relative">
-          <div
-            className="h-full w-full rounded-full bg-accent sc-progress-fill"
-            style={{ transform: `scaleX(${ratio})` }}
-          />
+          {isIndeterminate ? (
+            <div className="h-full w-2/5 rounded-full bg-accent animate-scan-bar" />
+          ) : (
+            <div
+              className="h-full w-full rounded-full bg-accent sc-progress-fill"
+              style={{ transform: `scaleX(${ratio})` }}
+            />
+          )}
           <div
             aria-hidden="true"
             className="absolute inset-y-0 left-0 w-1/3 bg-white/30 sc-shimmer-track"

@@ -8,13 +8,13 @@ use scancleaner_lib::index::snapshot::{
     encode_volume_snapshot, load_volume_snapshot_from_bytes, save_volume_snapshot,
 };
 use scancleaner_lib::scanner::model::{FileSystemType, ScanTree};
-use scancleaner_lib::service::client::{exchange, verify_server};
+use scancleaner_lib::service::client::{exchange, exchange_scan, verify_server};
 use scancleaner_lib::service::pipe::{
     connect_client, create_server_instance, PipeError, PipeStream, StopSignal,
 };
 use scancleaner_lib::service::protocol::{
-    build_pipe_sddl, ServiceRequest, ServiceResponse, MAX_REQUEST_FRAME_BYTES, PIPE_CLIENT_ACCESS,
-    PROTOCOL_VERSION,
+    build_pipe_sddl, encode_frame, ServiceRequest, ServiceResponse, MAX_REQUEST_FRAME_BYTES,
+    PIPE_CLIENT_ACCESS, PROTOCOL_VERSION,
 };
 use scancleaner_lib::service::security::current_user_sid_string;
 use scancleaner_lib::service::server::{
@@ -213,6 +213,44 @@ fn client_gives_up_on_a_server_that_never_answers() {
 }
 
 #[test]
+fn scan_progress_frames_are_reported_in_order_before_the_answer() {
+    let cfg = test_config(&current_user_sid_string().unwrap());
+    let stop = StopSignal::new().unwrap();
+    let server = create_server_instance(&cfg.pipe_name, &cfg.sddl, true, 1, &stop).unwrap();
+    let frame = |r: &ServiceResponse| encode_frame(&serde_json::to_vec(r).unwrap()).unwrap();
+    let mut sent = Vec::new();
+    for processed in [10, 60, 100] {
+        sent.extend(frame(&ServiceResponse::ScanProgress {
+            processed,
+            total: 100,
+            files: processed * 2,
+        }));
+    }
+    sent.extend(frame(&ServiceResponse::Error {
+        code: "cancelled".to_string(),
+        message: String::new(),
+    }));
+
+    let client = connect(&cfg);
+    server.accept().unwrap();
+    server.write_all(&sent, soon()).unwrap();
+    let seen = Mutex::new(Vec::new());
+    let req = ServiceRequest::ScanMft {
+        drive_letter: 'C',
+        include_ads: false,
+    };
+    let answer = exchange_scan(&client, &req, soon(), |p, t, f| {
+        seen.lock().unwrap().push((p, t, f));
+    })
+    .unwrap();
+    assert_eq!(
+        seen.into_inner().unwrap(),
+        [(10, 100, 20), (60, 100, 120), (100, 100, 200)]
+    );
+    assert!(matches!(answer, ServiceResponse::Error { .. }));
+}
+
+#[test]
 fn production_access_list_lets_the_user_connect_but_not_serve_the_name() {
     let me = current_user_sid_string().unwrap();
     // The production list minus its SYSTEM owner, which only SYSTEM may assign.
@@ -294,8 +332,14 @@ fn manual_installed_service_works_end_to_end() {
             Err(e) => println!("{root} usn: {e}"),
         }
         let started = Instant::now();
-        let tree =
-            try_scan_volume_via_service(root, drive.volume_serial, false, &ctx, |_| {}).unwrap();
+        let ratios = Mutex::new(Vec::new());
+        let tree = try_scan_volume_via_service(root, drive.volume_serial, false, &ctx, |p| {
+            ratios.lock().unwrap().extend(p.progress_ratio);
+        })
+        .unwrap();
+        let ratios = ratios.into_inner().unwrap();
+        println!("{root} progress: {ratios:.2?}");
+        assert!(ratios.windows(2).all(|w| w[0] <= w[1]));
         println!(
             "{root} mft: {} nodes, engine {:?}, {:?}",
             tree.len(),

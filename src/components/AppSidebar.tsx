@@ -70,7 +70,7 @@ interface AppSidebarProps {
 
 /**
  * Wide-screen (`xl:`) desktop navigation sidebar with unified 9px radius geometry,
- * subtle active left indicator, collapsible 68px icon rail, and flush utility footer.
+ * subtle active left indicator, collapsible icon rail (larger from `2xl:`), and flush utility footer.
  */
 export function AppSidebar({
   page,
@@ -94,7 +94,7 @@ export function AppSidebar({
     <aside
       aria-label={t("nav.sidebar")}
       className={`hidden xl:flex relative z-30 shrink-0 h-full flex-col justify-between bg-shell backdrop-blur-md border-r border-border-subtle transition-[width] duration-200 ease-out ${
-        collapsed ? "w-[68px] px-2.5" : "w-[232px] px-3"
+        collapsed ? "w-[68px] 2xl:w-[84px] px-2.5" : "w-[232px] 2xl:w-[272px] px-3"
       } py-3.5`}
     >
       {/* Top brand + collapse control */}
@@ -114,12 +114,12 @@ export function AppSidebar({
             {!collapsed && (
               <div className="sc-appear text-left leading-tight min-w-0">
                 <div
-                  className="text-[14px] font-bold tracking-[-0.02em] text-fg-primary truncate"
+                  className="text-[14px] 2xl:text-[16px] font-bold tracking-[-0.02em] text-fg-primary truncate"
                   translate="no"
                 >
                   ScanCleaner
                 </div>
-                <div className="text-[10.5px] text-fg-muted truncate">
+                <div className="text-[10.5px] 2xl:text-[12px] text-fg-muted truncate">
                   {scanningDrive
                     ? t("nav.scanning", { scanningDrive })
                     : activeDriveRoot
@@ -135,9 +135,13 @@ export function AppSidebar({
             onClick={onToggleCollapse}
             title={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
             aria-label={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
-            className="w-8 h-8 rounded-[9px] bg-transparent hover:bg-elevated border border-transparent hover:border-border-default grid place-items-center text-fg-muted hover:text-fg-primary cursor-pointer shrink-0 transition-[background-color,color,border-color,transform] duration-140 active:scale-[0.97]"
+            className="w-8 h-8 2xl:w-[38px] 2xl:h-[38px] rounded-[9px] bg-transparent hover:bg-elevated border border-transparent hover:border-border-default grid place-items-center text-fg-muted hover:text-fg-primary cursor-pointer shrink-0 transition-[background-color,color,border-color,transform] duration-140 active:scale-[0.97]"
           >
-            {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+            {collapsed ? (
+              <PanelLeftOpen size={15} className="2xl:size-[22px]" />
+            ) : (
+              <PanelLeftClose size={15} className="2xl:size-[18px]" />
+            )}
           </button>
         </div>
 
@@ -153,7 +157,7 @@ export function AppSidebar({
             className="sc-thumb rounded-[9px] bg-tile border border-accent-border shadow-[0_1px_6px_-2px_rgba(59,110,245,0.22)]"
           >
             {!collapsed && (
-              <span className="absolute -left-px top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r-full bg-accent" />
+              <span className="absolute -left-px top-1/2 -translate-y-1/2 w-[3px] h-4 2xl:h-5 rounded-r-full bg-accent" />
             )}
           </span>
           {NAV_GROUPS.map((group) => (
@@ -162,7 +166,7 @@ export function AppSidebar({
               className={`flex flex-col gap-1 ${collapsed ? "items-center" : ""}`}
             >
               {!collapsed && (
-                <div className="sc-appear px-2.5 pb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-fg-muted">
+                <div className="sc-appear px-2.5 pb-0.5 text-[10.5px] 2xl:text-[11.5px] font-semibold uppercase tracking-[0.06em] text-fg-muted">
                   {t(group.title)}
                 </div>
               )}
@@ -178,14 +182,20 @@ export function AppSidebar({
                     title={collapsed ? t(item.label) : undefined}
                     onClick={() => onSelectPage(item.id)}
                     className={`relative flex items-center ${
-                      collapsed ? "w-9 h-9 justify-center px-0" : "w-full h-9 gap-2.5 px-2.5"
-                    } rounded-[9px] text-[12.5px] font-medium border border-transparent bg-transparent cursor-pointer transition-[background-color,color,transform] duration-140 active:scale-[0.97] ${
+                      collapsed
+                        ? "w-9 h-9 2xl:w-[48px] 2xl:h-[48px] justify-center px-0"
+                        : "w-full h-9 2xl:h-[42px] gap-2.5 2xl:gap-3 px-2.5 2xl:px-3"
+                    } rounded-[9px] text-[12.5px] 2xl:text-[14px] font-medium border border-transparent bg-transparent cursor-pointer transition-[background-color,color,transform] duration-140 active:scale-[0.97] ${
                       active
                         ? "text-accent"
                         : "text-fg-secondary hover:text-fg-primary hover:bg-elevated/80"
                     }`}
                   >
-                    <Icon size={15} className="shrink-0" aria-hidden="true" />
+                    <Icon
+                      size={15}
+                      className={`shrink-0 ${collapsed ? "2xl:size-[22px]" : "2xl:size-[18px]"}`}
+                      aria-hidden="true"
+                    />
                     {!collapsed && <span className="sc-appear truncate">{t(item.label)}</span>}
                   </button>
                 );
@@ -195,7 +205,7 @@ export function AppSidebar({
         </nav>
       </div>
 
-      {/* Uniform flush bottom utility footer (every control is 32px / 9px radius) */}
+      {/* Uniform flush bottom utility footer (32px controls, 38px from `2xl:`) */}
       <div
         className={`pt-3 mt-3 border-t border-border-subtle flex flex-col gap-2 ${
           collapsed ? "items-center" : ""

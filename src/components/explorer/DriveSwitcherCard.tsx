@@ -1,16 +1,20 @@
 import { AlertTriangle, HardDrive, Plus, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { formatBytes, formatDurationMs } from "../../lib/format";
-import type { DriveInfo, ScanSummary } from "../../lib/ipc";
+import type { DriveInfo, ScanProgress, ScanSummary } from "../../lib/ipc";
+import { tx } from "../../lib/messages";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { Collapse } from "../ui/Collapse";
+import { ScanProgressBar } from "../ui/ScanProgressBar";
 
 interface DriveSwitcherCardProps {
   scanSummary: ScanSummary;
   availableDrives: DriveInfo[];
   indexedSet: Set<string>;
   scanningDrive: string | null;
+  progress: ScanProgress | null;
   skippedLinks: number;
   onSelectDrive: (rootPath: string) => void;
   onRescanDrive: (rootPath: string) => void;
@@ -22,6 +26,7 @@ export function DriveSwitcherCard({
   availableDrives,
   indexedSet,
   scanningDrive,
+  progress,
   skippedLinks,
   onSelectDrive,
   onRescanDrive,
@@ -107,6 +112,13 @@ export function DriveSwitcherCard({
           )}
         </div>
       </div>
+
+      <Collapse open={Boolean(scanningDrive)}>
+        <ScanProgressBar progress={progress} />
+        <div className="mt-1.5 text-[11.5px] text-fg-muted truncate">
+          {tx(progress?.phase) || t("drives.starting")}
+        </div>
+      </Collapse>
 
       <div className="flex items-center gap-4 flex-wrap text-[13px] tabular pt-2 border-t border-border-subtle">
         <span className="text-[12px] text-fg-muted">

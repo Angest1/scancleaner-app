@@ -298,6 +298,7 @@ export function App() {
                       summaries={boot.summaries}
                       drives={boot.drives}
                       scanningDrive={scanningDrive}
+                      progress={progress}
                       rulesPath={boot.startup?.rulesPath ?? ""}
                       isElevated={boot.startup?.elevation.isElevated ?? false}
                       syncRevision={syncRevision}

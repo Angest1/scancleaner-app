@@ -66,6 +66,12 @@ export function StartupSplash({
     }
   }, [phaseText, livePhase]);
 
+  // A retry is a new start.
+  useEffect(() => {
+    void visibleSinceMs;
+    setMonotonicPct(0);
+  }, [visibleSinceMs]);
+
   useEffect(() => {
     if (state.status === "success" || state.status === "partial") {
       setMonotonicPct(100);

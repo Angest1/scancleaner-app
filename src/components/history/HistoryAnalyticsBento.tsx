@@ -52,14 +52,14 @@ export function HistoryAnalyticsBento({ snapshots }: HistoryAnalyticsBentoProps)
         ];
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
       {/* Left: Chronological Snapshot Trend Chart */}
-      <Card className="xl:col-span-6 flex flex-col justify-between gap-2">
+      <Card className="flex flex-col justify-between gap-2">
         <SnapshotTrendChart snapshots={snapshots} />
       </Card>
 
-      {/* Center/Right: Latest Snapshot Category Donut */}
-      <Card className="xl:col-span-3 flex flex-col justify-between gap-3">
+      {/* Right: Latest Snapshot Category Donut */}
+      <Card className="flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-fg-primary">
             <Layers size={14} className="text-accent shrink-0" />
@@ -77,8 +77,8 @@ export function HistoryAnalyticsBento({ snapshots }: HistoryAnalyticsBentoProps)
         </div>
       </Card>
 
-      {/* Far Right: Top Directories or Scan Duration Trend */}
-      <Card className="xl:col-span-3 flex flex-col justify-between gap-3">
+      {/* Full width: Top Directories or Scan Duration Trend */}
+      <Card className="md:col-span-2 flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-fg-primary">
             {rightMode === "dirs" ? (

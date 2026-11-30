@@ -4,7 +4,7 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Security::{RevertToSelf, TOKEN_QUERY};
@@ -30,6 +30,8 @@ use super::security::{token_user_sid, OwnedHandle};
 /// is never free while the server runs.
 pub const MAX_CLIENTS: u32 = 4;
 const SCAN_TIME_LIMIT: Duration = Duration::from_secs(600);
+/// A client that does not read its progress in this time has its scan cancelled.
+const PROGRESS_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AuditEvent {
@@ -269,7 +271,7 @@ fn drive_root(letter: char) -> String {
     format!("{}:\\", letter.to_ascii_uppercase())
 }
 
-/// Scans the MFT; cancelled when the client leaves, the service stops or time runs out.
+/// Scans the MFT, telling the client how far it is; cancelled when the client leaves, the service stops or time runs out.
 fn scan(
     drive_letter: char,
     include_ads: bool,
@@ -277,12 +279,15 @@ fn scan(
     stop: &StopSignal,
 ) -> Result<ScanTree, ServiceResponse> {
     struct Watched<'a, 'b>(&'a PipeStream<'b>);
-    // SAFETY: while the scan runs no other operation uses the stream, and probing it only
-    // needs the kernel handle.
+    // SAFETY: while the scan runs only the watching thread uses the stream.
     unsafe impl Sync for Watched<'_, '_> {}
     impl Watched<'_, '_> {
         fn alive(&self) -> bool {
             self.0.peer_alive()
+        }
+        fn send(&self, progress: &ServiceResponse) -> bool {
+            let deadline = Instant::now() + PROGRESS_WRITE_TIMEOUT;
+            send_json(self.0, progress, deadline).is_ok()
         }
     }
 
@@ -291,17 +296,25 @@ fn scan(
     let ctx = DerivedBuildContext::load_default();
     let cancel = Arc::new(AtomicBool::new(false));
     let finished = AtomicBool::new(false);
+    let latest: Mutex<Option<ServiceResponse>> = Mutex::new(None);
     let watched = Watched(stream);
     let deadline = Instant::now() + SCAN_TIME_LIMIT;
 
     let scanned = std::thread::scope(|s| {
-        let (watched, finished, watch_cancel) = (&watched, &finished, cancel.clone());
+        let (watched, finished, latest) = (&watched, &finished, &latest);
+        let watch_cancel = cancel.clone();
         s.spawn(move || {
             while !finished.load(Ordering::SeqCst) {
                 if stop.wait(Duration::from_millis(200))
                     || !watched.alive()
                     || Instant::now() >= deadline
                 {
+                    watch_cancel.store(true, Ordering::SeqCst);
+                    return;
+                }
+                // Taken before writing: the scan never waits for a slow client.
+                let next = latest.lock().ok().and_then(|mut l| l.take());
+                if next.is_some_and(|p| !watched.send(&p)) {
                     watch_cancel.store(true, Ordering::SeqCst);
                     return;
                 }
@@ -315,7 +328,17 @@ fn scan(
             cancel.clone(),
             &ctx,
             ScanEngineMode::MftService,
-            |_| {},
+            |p| {
+                if let (Some(processed), Some(total), Ok(mut l)) =
+                    (p.mft_processed, p.mft_total, latest.lock())
+                {
+                    *l = Some(ServiceResponse::ScanProgress {
+                        processed,
+                        total,
+                        files: p.scanned_files,
+                    });
+                }
+            },
         )
     });
 

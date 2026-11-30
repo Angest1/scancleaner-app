@@ -2197,6 +2197,16 @@
     "dirHint_other": "{count} files · Click to enter",
     "fileHint": "File · Right-click for actions",
     "label": "Disk space block map",
+    "legend": {
+      "cloud": "Cloud only",
+      "corner": "Protected path",
+      "label": "Map legend",
+      "note": "More light squares mean a larger folder. It illustrates size: these are not physical disk sectors, and the shades are only texture.",
+      "protected": "Used and protected",
+      "rest": "Rest, for reference",
+      "share": "Share of this level",
+      "used": "Used space"
+    },
     "openInExplorer": "Open in File Explorer",
     "others_one": "Others ({count} item)",
     "others_other": "Others ({count} items)",

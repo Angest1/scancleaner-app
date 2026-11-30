@@ -6,6 +6,7 @@ import { CategoryCharts } from "../components/CategoryCharts";
 import { SystemFilesPanel } from "../components/SystemFilesPanel";
 import { TopEntriesTable } from "../components/TopEntriesTable";
 import { TreemapCanvas } from "../components/TreemapCanvas";
+import { TreemapLegend } from "../components/TreemapLegend";
 import { HorizontalBarChart } from "../components/charts/HorizontalBarChart";
 import { DriveSwitcherCard } from "../components/explorer/DriveSwitcherCard";
 import { Button } from "../components/ui/Button";
@@ -13,11 +14,13 @@ import { Card } from "../components/ui/Card";
 import { Collapse } from "../components/ui/Collapse";
 import { EmptyState } from "../components/ui/Feedback";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
+import { useThrottledValue } from "../hooks/useThrottledValue";
 import { colorForCategory, formatBytes } from "../lib/format";
 import i18n from "../lib/i18n";
 import {
   type CategoryBreakdown,
   type DriveInfo,
+  type ScanProgress,
   type ScanSummary,
   type TopEntryDto,
   type TreemapLayoutDto,
@@ -26,11 +29,21 @@ import {
 } from "../lib/ipc";
 import { tx } from "../lib/messages";
 
+/** The live index may change several times per second; the view follows it at this pace. */
+const SYNC_REFRESH_MS = 2000;
+
+/** Keeps the previous value when a refresh brings nothing new, so nothing is redrawn. */
+const keepIfSame =
+  <T,>(next: T) =>
+  (prev: T): T =>
+    JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+
 interface ExplorerViewProps {
   scanSummary: ScanSummary | null;
   summaries: ScanSummary[];
   drives: DriveInfo[];
   scanningDrive: string | null;
+  progress: ScanProgress | null;
   rulesPath: string;
   isElevated: boolean;
   syncRevision: number;
@@ -47,9 +60,10 @@ export function ExplorerView({
   summaries,
   drives,
   scanningDrive,
+  progress,
   rulesPath,
   isElevated,
-  syncRevision,
+  syncRevision: liveRevision,
   onSelectDrive,
   onRescanDrive,
   onGoHome,
@@ -71,9 +85,11 @@ export function ExplorerView({
   const [showDenied, setShowDenied] = useState(false);
   const [protectionRevision, setProtectionRevision] = useState(0);
 
+  const syncRevision = useThrottledValue(liveRevision, SYNC_REFRESH_MS);
   const activeRoot = scanSummary?.rootPath ?? null;
   const currentPathRef = useRef<string | undefined>(undefined);
   currentPathRef.current = treemapLayout?.fullPath;
+  const shownKeyRef = useRef("");
   const onToastRef = useRef(onToast);
   onToastRef.current = onToast;
 
@@ -89,6 +105,7 @@ export function ExplorerView({
     if (!activeRoot) return;
     setNodeId(0);
     setTreemapLayout(null);
+    shownKeyRef.current = "";
     setLoadingTreemap(true);
   }, [activeRoot]);
 
@@ -97,11 +114,11 @@ export function ExplorerView({
     void syncRevision;
     api
       .getCategoryBreakdown(activeRoot)
-      .then(setBreakdown)
+      .then((b) => setBreakdown(keepIfSame<CategoryBreakdown | null>(b)))
       .catch(() => {});
     api
       .getAccessDenied(200, activeRoot)
-      .then(setDeniedPaths)
+      .then((p) => setDeniedPaths(keepIfSame(p)))
       .catch(() => {});
   }, [activeRoot, syncRevision]);
 
@@ -109,6 +126,7 @@ export function ExplorerView({
     if (!activeRoot) return;
     void protectionRevision;
     void syncRevision;
+    let current = true;
 
     // If current folder disappeared externally during auto-sync, navigate to nearest ancestor + toast
     const currentPath = currentPathRef.current;
@@ -116,7 +134,7 @@ export function ExplorerView({
       api
         .resolveValidNode(currentPath, activeRoot)
         .then(([resolvedId, stillExists, resolvedPath]) => {
-          if (!stillExists) {
+          if (current && !stillExists) {
             setNodeId(resolvedId);
             onToastRef.current(i18n.t("explorer.folderGone", { path: resolvedPath }));
           }
@@ -125,17 +143,26 @@ export function ExplorerView({
     }
 
     if (viewport.width > 0 && viewport.height > 0) {
-      setLoadingTreemap(true);
+      // Dim only while opening another folder: a background refresh swaps the map in place.
+      const key = `${activeRoot}|${nodeId}`;
+      if (shownKeyRef.current !== key) setLoadingTreemap(true);
       api
         .getTreemapLayout(nodeId, viewport.width, viewport.height, activeRoot, 3, 140)
-        .then(setTreemapLayout)
+        .then((layout) => {
+          if (!current) return;
+          shownKeyRef.current = key;
+          setTreemapLayout(keepIfSame<TreemapLayoutDto | null>(layout));
+        })
         .catch(() => {})
-        .finally(() => setLoadingTreemap(false));
+        .finally(() => current && setLoadingTreemap(false));
     }
     api
       .getTopEntries(nodeId, rankingKind, 100, activeRoot)
-      .then(setTopEntries)
+      .then((entries) => current && setTopEntries(keepIfSame(entries)))
       .catch(() => {});
+    return () => {
+      current = false;
+    };
   }, [
     activeRoot,
     nodeId,
@@ -202,6 +229,7 @@ export function ExplorerView({
         availableDrives={availableDrives}
         indexedSet={indexedSet}
         scanningDrive={scanningDrive}
+        progress={progress}
         skippedLinks={skippedLinks}
         onSelectDrive={onSelectDrive}
         onRescanDrive={onRescanDrive}
@@ -262,6 +290,7 @@ export function ExplorerView({
           onSendToCleanup={(n: TreemapNodeDto) => onQueueCleanup(n.fullPath, n.originCat)}
           onProtectPath={(n: TreemapNodeDto) => handleProtectPath(n.fullPath, n.kind === "dir")}
         />
+        <TreemapLegend />
       </Card>
 
       {/* Bottom analysis tabs */}

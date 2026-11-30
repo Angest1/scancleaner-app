@@ -612,7 +612,16 @@ pub fn execute_cleanup_plan_with_progress(
             0,
         );
         let paths: Vec<PathBuf> = valid_items.iter().map(|i| PathBuf::from(&i.path)).collect();
-        let results = delete_to_recycle_bin_sta(&paths);
+        // At most 20 batches: each one is a real advance for the progress bar.
+        let batch = paths.len().div_ceil(20).max(1);
+        let results = paths.chunks(batch).flat_map(|chunk| {
+            let mut res = delete_to_recycle_bin_sta(chunk);
+            // A failed thread answers once for its whole batch.
+            while res.len() < chunk.len() {
+                res.push(Err("[[errors.cleanup.staThread]]".to_string()));
+            }
+            res
+        });
 
         for (idx, (item, res)) in valid_items.into_iter().zip(results).enumerate() {
             let (status, detail, bytes) = match res {
@@ -632,7 +641,7 @@ pub fn execute_cleanup_plan_with_progress(
                 status: status.to_string(),
                 detail,
             });
-            if idx % 10 == 0 || idx + 1 == paths.len() {
+            if (idx + 1) % batch == 0 || idx + 1 == paths.len() {
                 emit(
                     "deleting",
                     "[[cleanup.phase.registering]]",

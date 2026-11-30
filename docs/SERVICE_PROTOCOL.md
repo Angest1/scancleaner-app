@@ -25,7 +25,7 @@ Si el servicio **no** está instalado, no responde, no se puede verificar o es d
 
 ## 2. Seguridad del Named Pipe y garantías de solo lectura
 
-- **Nombre del pipe:** `\\.\pipe\ScanCleanerIndexSvc_v2`. La primera instancia se crea en exclusiva (`FILE_FLAG_FIRST_PIPE_INSTANCE`) y siempre hay una instancia a la escucha, así que el nombre nunca queda libre mientras el servicio corre.
+- **Nombre del pipe:** `\\.\pipe\ScanCleanerIndexSvc_v3`. La primera instancia se crea en exclusiva (`FILE_FLAG_FIRST_PIPE_INSTANCE`) y siempre hay una instancia a la escucha, así que el nombre nunca queda libre mientras el servicio corre.
 - **ACL estricta (SDDL):**
   ```text
   O:SYG:SYD:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;0x0012019b;;;<USER_SID>)
@@ -33,7 +33,7 @@ Si el servicio **no** está instalado, no responde, no se puede verificar o es d
   El usuario puede leer y escribir, pero no crear instancias, cambiar permisos ni tomar posesión. Se deniegan los inicios de sesión de red y se rechazan clientes remotos (`PIPE_REJECT_REMOTE_CLIENTS`). Solo se acepta el SID de **una cuenta de usuario**; los grupos se rechazan.
 - **Cliente autenticado por Windows:** el servidor compara el SID del token del cliente con el autorizado. El cliente solo permite que lo identifiquen (`SECURITY_IDENTIFICATION`).
 - **Servidor verificado:** antes de enviar nada, la app comprueba que el pipe es propiedad de SYSTEM y que lo sirve el proceso que el SCM declara para el servicio.
-- **Límites:** 4 clientes a la vez y un solo escaneo MFT. Plazos: 5 s para la solicitud, 60 s para la respuesta y 10 min para un escaneo, que se cancela si el cliente se va o el servicio se detiene.
+- **Límites:** 4 clientes a la vez y un solo escaneo MFT. Plazos: 5 s para la solicitud, 60 s para la respuesta y 10 min para un escaneo, que se cancela si el cliente se va, deja de leer su avance durante 5 s o el servicio se detiene.
 - **Solo lectura:** `ServiceRequest` (`src-tauri/src/service/protocol.rs`) **no contiene ninguna operación de escritura, borrado, renombrado ni ejecución**. El servicio solo abre volúmenes con `FILE_READ_DATA | FILE_READ_ATTRIBUTES` y no crea archivos temporales.
 - **Validación de frames:**
   - Framing: longitud `u32` little-endian (4 bytes) + payload JSON UTF-8.
@@ -44,7 +44,7 @@ Si el servicio **no** está instalado, no responde, no se puede verificar o es d
 
 ---
 
-## 3. Especificación de mensajes (`PROTOCOL_VERSION = 2`)
+## 3. Especificación de mensajes (`PROTOCOL_VERSION = 3`)
 
 ### Solicitudes (`ServiceRequest`)
 
@@ -62,6 +62,7 @@ Si el servicio **no** está instalado, no responde, no se puede verificar o es d
 | `pong` | `protocol_version`, `read_only` | Confirmación de salud del servicio |
 | `usn_journal` | `info: UsnJournalInfo` | Metadatos actuales del USN Change Journal |
 | `usn_records` | `events: Vec<UsnEvent>`, `next_usn: i64` | Deltas USN desde `start_usn` |
+| `scan_progress` | `processed`, `total`, `files` | Avance de `scan_mft`: registros de la `$MFT` leídos, total y archivos. Llegan cero o más, como mucho uno cada 200 ms, antes de la respuesta final |
 | `mft_snapshot_ready` | `payload_bytes`, `usn_journal_id`, `last_usn` | Precede a un frame binario de `payload_bytes` con el snapshot `SCIDX001` |
 | `error` | `code`, `message` | Error estructurado sin cierre abrupto del servidor |
 

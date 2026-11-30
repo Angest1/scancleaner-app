@@ -8,6 +8,7 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Collapse } from "../ui/Collapse";
 import { EmptyState, Skeleton } from "../ui/Feedback";
+import { ScanProgressBar } from "../ui/ScanProgressBar";
 import { GlobalStorageCard } from "./GlobalStorageCard";
 
 interface DrivesBentoProps {
@@ -109,9 +110,7 @@ export function DrivesBento({
               </Button>
             </div>
 
-            <div className="w-full h-2 rounded-full bg-elevated overflow-hidden relative">
-              <div className="h-full w-2/5 rounded-full bg-accent sc-shimmer-track" />
-            </div>
+            <ScanProgressBar progress={progress} />
 
             {progress?.currentPath && (
               <div
