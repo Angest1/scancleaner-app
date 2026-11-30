@@ -20,3 +20,9 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 
 ## Registro
 <!-- El orquestador agrega aquí una entrada por fase: fecha, resultado de build/tests, hallazgos del revisor y resueltos, métricas. -->
+
+### 2026-11-30 — Línea base (`3da398e`)
+- Pasan: lint (Biome), typecheck, Vitest (79/79), `check-translations`, `cargo fmt`, clippy del servicio, build del frontend, build del servicio y `cargo check --release`.
+- **Falla** `cargo clippy --all-targets -- -D warnings`: `type_complexity` en `src-tauri/src/commands/mod.rs:415`.
+- **Inestable** `cargo test`: `silent_clients_neither_block_others_nor_hold_their_slot` (`src-tauri/tests/service_pipe_tests.rs:150`, límite de 400 ms) falló en la ejecución completa inicial; después pasó 3 veces con su archivo, 3 veces aislado y en una repetición completa con `--no-fail-fast` (todas las suites en verde).
+- Orquestación detenida a la espera del usuario.
