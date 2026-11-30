@@ -44,7 +44,7 @@ fn set_value(key: &str, name: Option<&str>, value: &str) -> Result<(), String> {
         )
     }
     .ok()
-    .map_err(|e| format!("No se pudo registrar la notificación: {}", e.message()))
+    .map_err(|e| crate::msg!("errors.notificationRegister", e = e.message()))
 }
 
 pub fn register() -> Result<(), String> {
@@ -64,7 +64,7 @@ pub fn unregister() -> Result<(), String> {
         let w = wide(key);
         let code = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(w.as_ptr())) };
         if code.is_err() && code != ERROR_FILE_NOT_FOUND {
-            return Err(format!("No se pudo eliminar HKCU\\{key}: {code:?}"));
+            return Err(format!("Could not delete HKCU\\{key}: {code:?}"));
         }
     }
     Ok(())

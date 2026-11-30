@@ -1,6 +1,8 @@
 import { ChevronDown, FolderTree } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
+import { Collapse } from "./Collapse";
 
 export interface CategoryTreeNode {
   id: string;
@@ -24,7 +26,7 @@ interface CategoryTreeSidebarProps {
 
 export function CategoryTreeSidebar({
   title,
-  rootLabel = "Todas las categorías",
+  rootLabel,
   totalCount,
   totalBytes,
   nodes,
@@ -32,6 +34,7 @@ export function CategoryTreeSidebar({
   onSelect,
   footer,
 }: CategoryTreeSidebarProps) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set(nodes.filter((n) => n.children?.length).map((n) => n.id)),
   );
@@ -70,7 +73,7 @@ export function CategoryTreeSidebar({
             : "bg-transparent text-fg-primary border-transparent hover:bg-elevated"
         }`}
       >
-        <span className="truncate">{rootLabel}</span>
+        <span className="truncate">{rootLabel ?? t("categories.all")}</span>
         <span className="mono text-[11px] shrink-0">
           {totalBytes !== undefined ? `${formatBytes(totalBytes)} · ` : ""}
           {totalCount}
@@ -78,7 +81,7 @@ export function CategoryTreeSidebar({
       </button>
 
       {/* Tree branches */}
-      <nav className="flex flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-x-visible pb-1 lg:pb-0">
+      <nav className="sc-stagger flex flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-x-visible pb-1 lg:pb-0">
         {nodes.map((node) => {
           const isSelected = selectedId === node.id;
           const hasChildren = Boolean(node.children && node.children.length > 0);
@@ -92,7 +95,11 @@ export function CategoryTreeSidebar({
                 {hasChildren && (
                   <button
                     type="button"
-                    aria-label={isOpen ? `Contraer ${node.label}` : `Expandir ${node.label}`}
+                    aria-label={
+                      isOpen
+                        ? t("categories.collapse", { label: node.label })
+                        : t("categories.expand", { label: node.label })
+                    }
                     onClick={() => toggleExpand(node.id)}
                     className="w-5 h-7 grid place-items-center text-fg-muted hover:text-fg-primary bg-transparent border-0 p-0 cursor-pointer shrink-0"
                   >
@@ -128,7 +135,7 @@ export function CategoryTreeSidebar({
                     <div className="flex items-center justify-between gap-2 w-full">
                       <div className="flex-1 h-1 rounded-full bg-canvas overflow-hidden">
                         <div
-                          className="h-full w-full rounded-full origin-left"
+                          className="h-full w-full rounded-full sc-bar-grow"
                           style={{
                             backgroundColor: node.color ?? "var(--accent)",
                             transform: `scaleX(${Math.max(0.04, byteRatio)})`,
@@ -143,34 +150,38 @@ export function CategoryTreeSidebar({
                 </button>
               </div>
 
-              {hasChildren && isOpen && (
-                <div className="hidden lg:flex flex-col gap-0.5 pl-5 ml-2.5 border-l border-border-subtle">
-                  {node.children?.map((child) => {
-                    const childSel = selectedId === child.id;
-                    return (
-                      <button
-                        key={child.id}
-                        type="button"
-                        onClick={() => onSelect(child.id)}
-                        aria-current={childSel ? "true" : undefined}
-                        className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[7px] text-[12px] border cursor-pointer transition-colors ${
-                          childSel
-                            ? "bg-accent-soft text-accent border-accent-border font-medium"
-                            : "bg-transparent text-fg-secondary border-transparent hover:bg-elevated hover:text-fg-primary"
-                        }`}
-                      >
-                        <span className="flex items-center gap-1.5 min-w-0">
-                          <span
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                            style={{ backgroundColor: child.color ?? "var(--text-muted)" }}
-                          />
-                          <span className="truncate">{child.label}</span>
-                        </span>
-                        <span className="mono text-[11px] shrink-0 opacity-80">{child.count}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+              {hasChildren && (
+                <Collapse open={isOpen} className="max-lg:hidden">
+                  <div className="flex flex-col gap-0.5 pl-5 ml-2.5 border-l border-border-subtle">
+                    {node.children?.map((child) => {
+                      const childSel = selectedId === child.id;
+                      return (
+                        <button
+                          key={child.id}
+                          type="button"
+                          onClick={() => onSelect(child.id)}
+                          aria-current={childSel ? "true" : undefined}
+                          className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[7px] text-[12px] border cursor-pointer transition-colors ${
+                            childSel
+                              ? "bg-accent-soft text-accent border-accent-border font-medium"
+                              : "bg-transparent text-fg-secondary border-transparent hover:bg-elevated hover:text-fg-primary"
+                          }`}
+                        >
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{ backgroundColor: child.color ?? "var(--text-muted)" }}
+                            />
+                            <span className="truncate">{child.label}</span>
+                          </span>
+                          <span className="mono text-[11px] shrink-0 opacity-80">
+                            {child.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Collapse>
               )}
             </div>
           );

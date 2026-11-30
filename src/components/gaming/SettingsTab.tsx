@@ -1,20 +1,24 @@
 import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useOnWindowFocus } from "../../hooks/useOnWindowFocus";
 import { api } from "../../lib/ipc";
 import type { GamingAction, GamingCard, GamingSettingsReport } from "../../lib/ipcGamingTypes";
+import { tx } from "../../lib/messages";
 import { Button } from "../ui/Button";
-import { AlertBanner, Skeleton } from "../ui/Feedback";
+import { AlertBanner } from "../ui/Feedback";
 import { Modal } from "../ui/Modal";
+import { SkeletonCards } from "../ui/SkeletonBlocks";
 import { Disclosure } from "./Disclosure";
 import { SettingCard } from "./SettingCard";
 
 const GROUPS = [
-  { id: "esenciales", title: "Esenciales" },
-  { id: "hardware", title: "Según tu hardware y uso" },
+  { id: "esenciales", title: "gaming.settingsTab.essential" },
+  { id: "hardware", title: "gaming.settingsTab.byHardware" },
 ] as const;
 
 export function SettingsTab() {
+  const { t } = useTranslation();
   const [report, setReport] = useState<GamingSettingsReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,7 +51,7 @@ export function SettingsTab() {
   };
 
   const grid = (group: GamingCard["grupo"]) => (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <div className="sc-stagger grid grid-cols-1 lg:grid-cols-2 gap-3">
       {(report?.tarjetas ?? [])
         .filter((c) => c.grupo === group)
         .map((c) => (
@@ -57,30 +61,30 @@ export function SettingsTab() {
   );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="sc-stagger flex flex-col gap-5">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <p className="m-0 text-[12.5px] text-fg-secondary text-pretty max-w-[72ch]">
-          ScanCleaner solo lee el estado y abre la página de Windows. Los cambios los haces tú.
+          {t("gaming.settingsTab.intro")}
         </p>
         <Button size="sm" onClick={() => void load()} disabled={loading}>
           <RefreshCw size={12} aria-hidden="true" className={loading ? "animate-spin" : ""} />
-          Releer estados
+          {t("gaming.settingsTab.reload")}
         </Button>
       </div>
-      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
-      {!report && loading && <Skeleton className="h-[320px]" />}
+      {error && <AlertBanner tone="danger">{tx(error)}</AlertBanner>}
+      {!report && loading && <SkeletonCards count={6} />}
 
       {report && (
         <>
           {GROUPS.map((g) => (
-            <section key={g.id} className="flex flex-col gap-2.5">
-              <h2 className="m-0 text-[15px] font-semibold text-fg-primary">{g.title}</h2>
+            <section key={g.id} className="sc-stagger flex flex-col gap-2.5">
+              <h2 className="m-0 text-[15px] font-semibold text-fg-primary">{t(g.title)}</h2>
               {grid(g.id)}
             </section>
           ))}
           <Disclosure
             heading
-            label="Avanzado (con riesgo)"
+            label={t("gaming.settingsTab.advanced")}
             className="text-[15px] font-semibold text-fg-primary"
           >
             {grid("avanzado")}
@@ -90,12 +94,12 @@ export function SettingsTab() {
 
       {confirming && (
         <Modal
-          title={`${confirming.card.titulo}: confirma antes de abrir`}
+          title={t("gaming.settingsTab.confirmTitle", { setting: tx(confirming.card.titulo) })}
           maxWidthClass="max-w-[520px]"
           onClose={() => setConfirming(null)}
           footer={
             <>
-              <Button onClick={() => setConfirming(null)}>Cancelar</Button>
+              <Button onClick={() => setConfirming(null)}>{t("common.cancel")}</Button>
               <Button
                 variant="danger"
                 onClick={() => {
@@ -103,15 +107,15 @@ export function SettingsTab() {
                   setConfirming(null);
                 }}
               >
-                Entiendo el riesgo, abrir
+                {t("gaming.settingsTab.openRisky")}
               </Button>
             </>
           }
         >
-          <AlertBanner tone="danger">{confirming.card.confirmar}</AlertBanner>
+          <AlertBanner tone="danger">{tx(confirming.card.confirmar)}</AlertBanner>
           {confirming.card.avisos.map((a) => (
             <p key={a.texto} className="m-0 text-[12.5px] text-danger-text">
-              {a.texto}
+              {tx(a.texto)}
             </p>
           ))}
         </Modal>

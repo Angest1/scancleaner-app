@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { formatBytes } from "../../lib/format";
+import { useTranslation } from "react-i18next";
+import { formatBytes, formatDate, formatDay, formatTimestamp } from "../../lib/format";
 import type { ScanSnapshot } from "../../lib/ipc";
 
 interface SnapshotTrendChartProps {
@@ -7,15 +8,14 @@ interface SnapshotTrendChartProps {
 }
 
 export function SnapshotTrendChart({ snapshots }: SnapshotTrendChartProps) {
+  const { t } = useTranslation();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   // Order oldest -> newest for chronological chart
   const ordered = [...snapshots].reverse().slice(-14);
   if (ordered.length < 2) {
     return (
-      <div className="py-5 text-center text-[12px] text-fg-muted">
-        Se necesitan al menos 2 snapshots para trazar la tendencia histórica de espacio.
-      </div>
+      <div className="py-5 text-center text-[12px] text-fg-muted">{t("history.trend.empty")}</div>
     );
   }
 
@@ -53,15 +53,13 @@ export function SnapshotTrendChart({ snapshots }: SnapshotTrendChartProps) {
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between flex-wrap gap-2 text-[12px]">
         <span className="text-fg-secondary">
-          Evolución de espacio medido ({ordered.length} snapshots)
+          {t("history.trend.title", { count: ordered.length })}
         </span>
         {active && (
           <span className="mono text-[11.5px] text-fg-primary">
             <strong>{active.snap.driveRoot}</strong> ·{" "}
             {formatBytes(active.snap.scannedAllocatedBytes)}{" "}
-            <span className="text-fg-muted">
-              ({new Date(active.snap.scannedAt).toLocaleDateString("es-ES")})
-            </span>
+            <span className="text-fg-muted">({formatDate(active.snap.scannedAt)})</span>
           </span>
         )}
       </div>
@@ -70,7 +68,7 @@ export function SnapshotTrendChart({ snapshots }: SnapshotTrendChartProps) {
         viewBox={`0 0 ${width} ${height}`}
         className="w-full h-auto max-h-[195px] overflow-visible"
         role="img"
-        aria-label="Gráfico de evolución de espacio en snapshots"
+        aria-label={t("history.trend.label")}
       >
         <defs>
           <linearGradient id="sc-snap-area" x1="0" y1="0" x2="0" y2="1">
@@ -80,11 +78,11 @@ export function SnapshotTrendChart({ snapshots }: SnapshotTrendChartProps) {
         </defs>
 
         {/* Horizontal gridlines */}
-        {[0, 0.5, 1].map((t) => {
-          const y = padT + plotH * (1 - t);
-          const v = yMin + yRange * t;
+        {[0, 0.5, 1].map((level) => {
+          const y = padT + plotH * (1 - level);
+          const v = yMin + yRange * level;
           return (
-            <g key={t}>
+            <g key={level}>
               <line
                 x1={padL}
                 y1={y}
@@ -107,9 +105,11 @@ export function SnapshotTrendChart({ snapshots }: SnapshotTrendChartProps) {
           );
         })}
 
-        <path d={areaPath} fill="url(#sc-snap-area)" />
+        <path d={areaPath} fill="url(#sc-snap-area)" className="sc-area-in" />
         <path
           d={linePath}
+          pathLength={1}
+          className="sc-line-draw"
           fill="none"
           stroke="var(--accent)"
           strokeWidth="2.2"
@@ -120,7 +120,7 @@ export function SnapshotTrendChart({ snapshots }: SnapshotTrendChartProps) {
         {pts.map((p, idx) => {
           const isHot = hoveredIdx === idx;
           return (
-            <g key={p.snap.id}>
+            <g key={p.snap.id} className="sc-area-in">
               <circle
                 cx={p.x}
                 cy={p.y}
@@ -134,7 +134,7 @@ export function SnapshotTrendChart({ snapshots }: SnapshotTrendChartProps) {
               >
                 <title>
                   {p.snap.driveRoot} — {formatBytes(p.snap.scannedAllocatedBytes)} (
-                  {new Date(p.snap.scannedAt).toLocaleString("es-ES")})
+                  {formatTimestamp(p.snap.scannedAt)})
                 </title>
               </circle>
               {(idx === 0 || idx === pts.length - 1 || idx === Math.floor(pts.length / 2)) && (
@@ -145,10 +145,7 @@ export function SnapshotTrendChart({ snapshots }: SnapshotTrendChartProps) {
                   fill="var(--text-muted)"
                   fontSize="10"
                 >
-                  {new Date(p.snap.scannedAt).toLocaleDateString("es-ES", {
-                    day: "2-digit",
-                    month: "short",
-                  })}
+                  {formatDay(p.snap.scannedAt)}
                 </text>
               )}
             </g>

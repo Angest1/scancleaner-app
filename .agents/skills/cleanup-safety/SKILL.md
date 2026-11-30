@@ -64,8 +64,9 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 - Limpieza programada: toda regla pasa por `ScheduledCatalog::automatic_gate` (nivel, promoción, admin) y todo elemento por `recheck_path` o el pipeline antes de borrarse. `evaluate_profile` es la única fuente de la vista previa y de la ejecución. Detalle en `docs/SCHEDULED_CLEANUP.md`.
 - `promovidaEn` solo lo escribe `promote_rule`; guardar un perfil conserva el valor almacenado. Nunca se promueve en lote.
 - Una ejecución desatendida no mata procesos, no lanza `preCommands` y no sustituye una herramienta oficial ausente por un borrado.
+- Los textos de `rules.json` y del catálogo son claves `[[rules.<id>.…]]` de `locales/`; ninguna decisión de borrado depende del texto traducido.
 - Las reglas `scheduledRules` de `rules.json` no entran en el catálogo manual.
-- Las `gamingRules` tampoco. Las `enabled` entran en `ScheduledCatalog`, `automatic_gate` exige además un build probado de esta familia de Windows (`tried_here`) y ningún perfil por defecto las incluye. En Gaming se cargan solo con `enabled`, fuente oficial legible y un build probado de la misma familia de Windows. Todas listan `juego en curso` en `blockingProcesses` y nunca se preseleccionan.
+- Las `gamingRules` tampoco. Las `enabled` entran en `ScheduledCatalog`, `automatic_gate` exige además un build probado de esta familia de Windows (`tried_here`) y ningún perfil por defecto las incluye. En Gaming se cargan solo con `enabled`, fuente oficial legible y un build probado de la misma familia de Windows. Todas listan `[[gaming.running]]` (`GAME_RUNNING`) en `blockingProcesses` y nunca se preseleccionan.
 - Gaming reutiliza `pending_dev_plans` y `cmd_dev_execute`; no tiene ejecutor propio. Un juego nunca es un candidato: solo se lista.
 - `stop_signal::request()` es del proceso entero y no se deshace: se pide al salir. Los ejecutores lo miran entre ítems y dejan los restantes intactos.
 - Toda ejecución dentro de la app se anuncia con `begin_cleaning`; si no, «Salir» no sabría que hay una en curso.

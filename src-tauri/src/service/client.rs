@@ -67,11 +67,11 @@ pub fn verify_server(stream: &PipeStream) -> Result<(), String> {
     let owner = kernel_object_owner_sid(stream.handle())?;
     let mut server_pid = 0u32;
     unsafe { GetNamedPipeServerProcessId(stream.handle(), &mut server_pid) }
-        .map_err(|e| format!("GetNamedPipeServerProcessId falló: {e}"))?;
+        .map_err(|e| format!("GetNamedPipeServerProcessId failed: {e}"))?;
     if is_trusted_server(&owner, server_pid, registered_service_pid()) {
         Ok(())
     } else {
-        Err("El servidor del pipe no es el servicio de indexación.".to_string())
+        Err("[[errors.service.notService]]".to_string())
     }
 }
 
@@ -86,22 +86,22 @@ pub fn exchange(
     let frame = encode_frame(&body)?;
     stream
         .write_all(&frame, deadline.min(Instant::now() + SEND_TIMEOUT))
-        .map_err(|e| format!("Error enviando solicitud al servicio: {e}"))?;
+        .map_err(|e| crate::msg!("errors.service.send", e = e))?;
 
-    let read_err = |e| format!("Error leyendo respuesta del servicio: {e}");
+    let read_err = |e: super::pipe::PipeError| crate::msg!("errors.service.read", e = e);
     let mut len_buf = [0u8; 4];
     stream
         .read_exact(&mut len_buf, deadline)
         .map_err(read_err)?;
     let resp_len = u32::from_le_bytes(len_buf) as usize;
     if resp_len == 0 || resp_len > MAX_RESPONSE_FRAME_BYTES {
-        return Err("Frame de respuesta inválido.".to_string());
+        return Err("[[errors.service.badFrame]]".to_string());
     }
     let mut resp_buf = vec![0u8; resp_len];
     stream
         .read_exact(&mut resp_buf, deadline)
         .map_err(read_err)?;
-    serde_json::from_slice(&resp_buf).map_err(|e| format!("Respuesta JSON inválida: {e}"))
+    serde_json::from_slice(&resp_buf).map_err(|e| crate::msg!("errors.service.badJson", e = e))
 }
 
 fn send_request(
@@ -134,7 +134,7 @@ fn drive_letter_of(drive_root: &str) -> Result<char, String> {
         .chars()
         .next()
         .filter(char::is_ascii_alphabetic)
-        .ok_or_else(|| "Letra de unidad inválida.".to_string())
+        .ok_or_else(|| "[[errors.service.badDrive]]".to_string())
 }
 
 pub fn try_scan_volume_via_service<F>(
@@ -149,17 +149,17 @@ where
 {
     let drive_letter = drive_letter_of(drive_root)?;
     if !ping_service() {
-        return Err("Servicio de indexación no disponible o de otra versión.".to_string());
+        return Err("[[errors.service.unavailable]]".to_string());
     }
 
     on_progress(ScanProgress {
         drive_root: drive_root.to_string(),
-        phase: format!("Escaneando {drive_root} (Servicio MFT)…"),
+        phase: crate::msg!("scan.phase.scanningService", driveRoot = drive_root),
         engine_mode: ScanEngineMode::MftService,
         scanned_files: 0,
         scanned_dirs: 0,
         total_allocated_bytes: 0,
-        current_path: "$MFT (servicio solo-lectura)".to_string(),
+        current_path: "[[scan.phase.serviceReadOnly]]".to_string(),
         elapsed_ms: 0,
         mft_processed: None,
         mft_total: None,
@@ -176,16 +176,16 @@ where
     let payload_bytes = match resp {
         ServiceResponse::MftSnapshotReady { payload_bytes, .. } => payload_bytes,
         ServiceResponse::Error { message, .. } => return Err(message),
-        _ => return Err("Respuesta inesperada del servicio MFT.".to_string()),
+        _ => return Err("[[errors.service.unexpectedScan]]".to_string()),
     };
     if payload_bytes > MAX_RESPONSE_FRAME_BYTES as u64 {
-        return Err("Snapshot del servicio excede el límite máximo.".to_string());
+        return Err("[[errors.service.snapshotTooLarge]]".to_string());
     }
 
     let mut raw = vec![0u8; payload_bytes as usize];
     stream
         .read_exact(&mut raw, deadline)
-        .map_err(|e| format!("Error leyendo snapshot del servicio: {e}"))?;
+        .map_err(|e| crate::msg!("errors.service.readSnapshot", e = e))?;
     drop(stream);
 
     let (mut tree, _) = load_volume_snapshot_from_bytes(raw, Some(expected_serial))?;
@@ -202,7 +202,7 @@ impl UsnJournalReader for ServiceUsnJournalReader {
         match send_request(&ServiceRequest::QueryUsnJournal { drive_letter })?.1 {
             ServiceResponse::UsnJournal { info } => Ok(info),
             ServiceResponse::Error { message, .. } => Err(message),
-            _ => Err("Respuesta inesperada en QueryUsnJournal.".to_string()),
+            _ => Err("Unexpected answer in QueryUsnJournal.".to_string()),
         }
     }
 
@@ -221,7 +221,7 @@ impl UsnJournalReader for ServiceUsnJournalReader {
         match send_request(&req)?.1 {
             ServiceResponse::UsnRecords { events, next_usn } => Ok((events, next_usn)),
             ServiceResponse::Error { message, .. } => Err(message),
-            _ => Err("Respuesta inesperada en ReadUsnRecords.".to_string()),
+            _ => Err("Unexpected answer in ReadUsnRecords.".to_string()),
         }
     }
 }

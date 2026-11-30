@@ -85,7 +85,7 @@ impl SecurityDescriptor {
                 None,
             )
         }
-        .map_err(|e| format!("SDDL inválido: {e}"))?;
+        .map_err(|e| format!("Invalid SDDL: {e}"))?;
         Ok(Self(sd))
     }
 
@@ -113,7 +113,7 @@ fn sid_to_string(sid: PSID) -> Result<String, String> {
     let mut text = PWSTR::null();
     unsafe {
         ConvertSidToStringSidW(sid, &mut text)
-            .map_err(|e| format!("ConvertSidToStringSidW falló: {e}"))?;
+            .map_err(|e| format!("ConvertSidToStringSidW failed: {e}"))?;
         let out = text.to_string().map_err(|e| e.to_string());
         let _ = LocalFree(HLOCAL(text.0.cast()));
         out
@@ -126,7 +126,7 @@ pub fn token_user_sid(token: HANDLE) -> Result<String, String> {
         let mut needed = 0u32;
         let _ = GetTokenInformation(token, TokenUser, None, 0, &mut needed);
         if needed == 0 {
-            return Err("No se pudo obtener tamaño de TokenUser.".to_string());
+            return Err("Could not get the size of TokenUser.".to_string());
         }
         // u64 storage keeps TOKEN_USER correctly aligned.
         let mut buf = vec![0u64; (needed as usize).div_ceil(8)];
@@ -137,7 +137,7 @@ pub fn token_user_sid(token: HANDLE) -> Result<String, String> {
             needed,
             &mut needed,
         )
-        .map_err(|e| format!("GetTokenInformation(TokenUser) falló: {e}"))?;
+        .map_err(|e| format!("GetTokenInformation(TokenUser) failed: {e}"))?;
         sid_to_string((*buf.as_ptr().cast::<TOKEN_USER>()).User.Sid)
     }
 }
@@ -146,7 +146,7 @@ pub fn token_user_sid(token: HANDLE) -> Result<String, String> {
 pub fn current_user_sid_string() -> Result<String, String> {
     let mut token = HANDLE::default();
     unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }
-        .map_err(|e| format!("OpenProcessToken falló: {e}"))?;
+        .map_err(|e| format!("OpenProcessToken failed: {e}"))?;
     let token = OwnedHandle(token);
     token_user_sid(token.0)
 }
@@ -168,7 +168,7 @@ pub fn kernel_object_owner_sid(handle: HANDLE) -> Result<String, String> {
         )
     }
     .ok()
-    .map_err(|e| format!("GetSecurityInfo falló: {e}"))?;
+    .map_err(|e| format!("GetSecurityInfo failed: {e}"))?;
     let _sd = SecurityDescriptor(sd);
     sid_to_string(owner)
 }
@@ -199,7 +199,7 @@ pub fn verify_admin_only(path: &Path) -> Result<(), String> {
     let shown = path.display();
     let meta = std::fs::symlink_metadata(path).map_err(|e| format!("{shown}: {e}"))?;
     if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
-        return Err(format!("{shown} es un punto de reanálisis."));
+        return Err(format!("{shown} is a reparse point."));
     }
 
     let path_w = wide_path(path);
@@ -219,12 +219,12 @@ pub fn verify_admin_only(path: &Path) -> Result<(), String> {
         )
     }
     .ok()
-    .map_err(|e| format!("No se pudieron leer los permisos de {shown}: {e}"))?;
+    .map_err(|e| format!("Could not read the permissions of {shown}: {e}"))?;
     let _sd = SecurityDescriptor(sd);
 
     let owner = sid_to_string(owner)?;
     if dacl.is_null() {
-        return Err(format!("{shown} no tiene lista de acceso."));
+        return Err(format!("{shown} has no access list."));
     }
 
     let mut info = ACL_SIZE_INFORMATION::default();
@@ -236,17 +236,17 @@ pub fn verify_admin_only(path: &Path) -> Result<(), String> {
             AclSizeInformation,
         )
     }
-    .map_err(|e| format!("GetAclInformation falló: {e}"))?;
+    .map_err(|e| format!("GetAclInformation failed: {e}"))?;
 
     let mut entries = Vec::new();
     for i in 0..info.AceCount {
         let mut raw: *mut c_void = std::ptr::null_mut();
-        unsafe { GetAce(dacl, i, &mut raw) }.map_err(|e| format!("GetAce falló: {e}"))?;
+        unsafe { GetAce(dacl, i, &mut raw) }.map_err(|e| format!("GetAce failed: {e}"))?;
         let header = unsafe { &*raw.cast::<ACE_HEADER>() };
         match header.AceType {
             ACCESS_DENIED_ACE_KIND => continue,
             ACCESS_ALLOWED_ACE_KIND => {}
-            other => return Err(format!("{shown}: tipo de permiso no admitido ({other}).")),
+            other => return Err(format!("{shown}: unsupported permission type ({other}).")),
         }
         let ace = unsafe { &*raw.cast::<ACCESS_ALLOWED_ACE>() };
         let sid = sid_to_string(PSID(
@@ -261,9 +261,7 @@ pub fn verify_admin_only(path: &Path) -> Result<(), String> {
     if only_admins_can_modify(&owner, &entries) {
         Ok(())
     } else {
-        Err(format!(
-            "{shown}: usuarios no administradores pueden modificarlo."
-        ))
+        Err(format!("{shown}: non-administrator users can modify it."))
     }
 }
 
@@ -278,7 +276,7 @@ pub fn create_dir_with_sddl(path: &Path, sddl: &str) -> Result<bool, String> {
     match unsafe { CreateDirectoryW(PCWSTR(path_w.as_ptr()), Some(&sa)) } {
         Ok(()) => Ok(true),
         Err(e) if e.code() == ERROR_ALREADY_EXISTS.to_hresult() => Ok(false),
-        Err(e) => Err(format!("No se pudo crear {}: {e}", path.display())),
+        Err(e) => Err(format!("Could not create {}: {e}", path.display())),
     }
 }
 

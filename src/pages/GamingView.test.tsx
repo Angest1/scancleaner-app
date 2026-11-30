@@ -196,7 +196,7 @@ describe("Limpieza gaming", () => {
     render(<GamingView onToast={() => {}} />);
     await screen.findByText("Caché de shaders de DirectX");
     expect(screen.getByText(SHADERS)).toBeTruthy();
-    expect(screen.getByText("4.00 KB")).toBeTruthy();
+    expect(screen.getByText("4,00 KB")).toBeTruthy();
     fireEvent.click(screen.getByText("Abrir Liberador de espacio"));
     expect(api.gamingOpen).toHaveBeenCalledWith("directx-shader-cache", 0);
   });

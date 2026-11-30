@@ -12,6 +12,9 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { useSlidingThumb } from "../hooks/useSlidingThumb";
 import type { ElevationStatus, SyncStatusDto } from "../lib/ipc";
 import type { NavPage } from "./AppHeader";
 import { ElevationBanner } from "./ElevationBanner";
@@ -24,28 +27,28 @@ const NAV_GROUPS: {
   items: { id: NavPage; label: string; icon: typeof Home }[];
 }[] = [
   {
-    title: "Análisis",
+    title: "nav.analysis",
     items: [
-      { id: "home", label: "Inicio", icon: Home },
-      { id: "explorer", label: "Explorador", icon: FolderTree },
+      { id: "home", label: "nav.home", icon: Home },
+      { id: "explorer", label: "nav.explorer", icon: FolderTree },
     ],
   },
   {
-    title: "Limpieza",
+    title: "nav.cleanup",
     items: [
-      { id: "cleaner", label: "Limpieza segura", icon: Sparkles },
-      { id: "dev_cleaner", label: "Limpieza Dev", icon: Code2 },
-      { id: "gaming", label: "Gaming", icon: Gamepad2 },
-      { id: "apps", label: "Aplicaciones", icon: AppWindow },
-      { id: "preinstalled", label: "Apps preinstaladas", icon: PackageMinus },
+      { id: "cleaner", label: "nav.cleaner", icon: Sparkles },
+      { id: "dev_cleaner", label: "nav.dev", icon: Code2 },
+      { id: "gaming", label: "nav.gaming", icon: Gamepad2 },
+      { id: "apps", label: "nav.apps", icon: AppWindow },
+      { id: "preinstalled", label: "nav.preinstalled", icon: PackageMinus },
     ],
   },
   {
-    title: "Sistema",
+    title: "nav.system",
     items: [
-      { id: "protected", label: "Rutas protegidas", icon: ShieldCheck },
-      { id: "history", label: "Historial", icon: History },
-      { id: "settings", label: "Ajustes", icon: Settings },
+      { id: "protected", label: "nav.protected", icon: ShieldCheck },
+      { id: "history", label: "nav.history", icon: History },
+      { id: "settings", label: "nav.settings", icon: Settings },
     ],
   },
 ];
@@ -83,9 +86,13 @@ export function AppSidebar({
   onRelaunchAdmin,
   onToggleTheme,
 }: AppSidebarProps) {
+  const { t } = useTranslation();
+  const navRef = useRef<HTMLElement>(null);
+  const thumbRef = useRef<HTMLSpanElement>(null);
+  useSlidingThumb(navRef, thumbRef, page);
   return (
     <aside
-      aria-label="Barra lateral de navegación"
+      aria-label={t("nav.sidebar")}
       className={`hidden xl:flex relative z-30 shrink-0 h-full flex-col justify-between bg-shell backdrop-blur-md border-r border-border-subtle transition-[width] duration-200 ease-out ${
         collapsed ? "w-[68px] px-2.5" : "w-[232px] px-3"
       } py-3.5`}
@@ -101,11 +108,11 @@ export function AppSidebar({
             type="button"
             onClick={() => onSelectPage("home")}
             className="flex items-center gap-2.5 bg-transparent border-0 p-0.5 rounded-[9px] cursor-pointer hover:opacity-90 transition-opacity min-w-0"
-            title="Ir a Inicio"
+            title={t("nav.goHome")}
           >
             <BrandMark size={28} />
             {!collapsed && (
-              <div className="text-left leading-tight min-w-0">
+              <div className="sc-appear text-left leading-tight min-w-0">
                 <div
                   className="text-[14px] font-bold tracking-[-0.02em] text-fg-primary truncate"
                   translate="no"
@@ -114,9 +121,9 @@ export function AppSidebar({
                 </div>
                 <div className="text-[10.5px] text-fg-muted truncate">
                   {scanningDrive
-                    ? `Escaneando ${scanningDrive}`
+                    ? t("nav.scanning", { scanningDrive })
                     : activeDriveRoot
-                      ? `Unidad: ${activeDriveRoot}`
+                      ? t("nav.drive", { activeDriveRoot })
                       : "Windows Disk Suite"}
                 </div>
               </div>
@@ -126,8 +133,8 @@ export function AppSidebar({
           <button
             type="button"
             onClick={onToggleCollapse}
-            title={collapsed ? "Expandir barra lateral" : "Contraer barra lateral"}
-            aria-label={collapsed ? "Expandir barra lateral" : "Contraer barra lateral"}
+            title={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
+            aria-label={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
             className="w-8 h-8 rounded-[9px] bg-transparent hover:bg-elevated border border-transparent hover:border-border-default grid place-items-center text-fg-muted hover:text-fg-primary cursor-pointer shrink-0 transition-[background-color,color,border-color,transform] duration-140 active:scale-[0.97]"
           >
             {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
@@ -136,17 +143,27 @@ export function AppSidebar({
 
         {/* Grouped navigation links */}
         <nav
-          aria-label="Navegación principal"
-          className="flex flex-col gap-4 overflow-y-auto pr-0.5"
+          ref={navRef}
+          aria-label={t("nav.main")}
+          className="relative flex flex-col gap-4 overflow-y-auto pr-0.5"
         >
+          <span
+            ref={thumbRef}
+            aria-hidden="true"
+            className="sc-thumb rounded-[9px] bg-tile border border-accent-border shadow-[0_1px_6px_-2px_rgba(59,110,245,0.22)]"
+          >
+            {!collapsed && (
+              <span className="absolute -left-px top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r-full bg-accent" />
+            )}
+          </span>
           {NAV_GROUPS.map((group) => (
             <div
               key={group.title}
               className={`flex flex-col gap-1 ${collapsed ? "items-center" : ""}`}
             >
               {!collapsed && (
-                <div className="px-2.5 pb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-fg-muted">
-                  {group.title}
+                <div className="sc-appear px-2.5 pb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-fg-muted">
+                  {t(group.title)}
                 </div>
               )}
               {group.items.map((item) => {
@@ -157,24 +174,19 @@ export function AppSidebar({
                     key={item.id}
                     type="button"
                     aria-current={active ? "page" : undefined}
-                    title={collapsed ? item.label : undefined}
+                    data-active={active}
+                    title={collapsed ? t(item.label) : undefined}
                     onClick={() => onSelectPage(item.id)}
                     className={`relative flex items-center ${
                       collapsed ? "w-9 h-9 justify-center px-0" : "w-full h-9 gap-2.5 px-2.5"
-                    } rounded-[9px] text-[12.5px] font-medium border cursor-pointer transition-[background-color,color,border-color,transform] duration-140 active:scale-[0.97] ${
+                    } rounded-[9px] text-[12.5px] font-medium border border-transparent bg-transparent cursor-pointer transition-[background-color,color,transform] duration-140 active:scale-[0.97] ${
                       active
-                        ? "bg-tile text-accent border-accent-border shadow-[0_1px_6px_-2px_rgba(59,110,245,0.22)]"
-                        : "bg-transparent text-fg-secondary border-transparent hover:text-fg-primary hover:bg-elevated/80"
+                        ? "text-accent"
+                        : "text-fg-secondary hover:text-fg-primary hover:bg-elevated/80"
                     }`}
                   >
-                    {active && !collapsed && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r-full bg-accent"
-                      />
-                    )}
                     <Icon size={15} className="shrink-0" aria-hidden="true" />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
+                    {!collapsed && <span className="sc-appear truncate">{t(item.label)}</span>}
                   </button>
                 );
               })}

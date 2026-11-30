@@ -1,76 +1,83 @@
 # ScanCleaner
 
-Aplicación de escritorio ligera para Windows 10/11 construida con **Tauri v2 (Rust + React/TypeScript)** para analizar el espacio en disco, visualizar jerarquías y categorías, inspeccionar aplicaciones instaladas y liberar espacio de forma segura.
+**English** · [Español](README.es.md)
 
-## Características principales
+Lightweight desktop app for Windows 10/11, built with **Tauri v2 (Rust + React/TypeScript)**, to analyze disk space, explore folders and categories, inspect installed apps and free up space safely.
 
-- **Escaneo rápido y seguro de unidades**:
-  - Unidades fijas y removibles al instante; unidades de red bajo demanda.
-  - Enumeración paralela NTFS con `NtQueryDirectoryFile` (`FileIdBothDirectoryInformation`) y fallback automático a `FindFirstFileExW` en FAT32/exFAT/red.
-  - Deduplicación de hardlinks por `FileId`, exclusión de ciclos en symlinks/junctions, reporte de rutas sin acceso (`AccessDenied`) y contabilidad por tamaño asignado en disco (compatible con archivos *sparse*, comprimidos y placeholders de OneDrive).
-- **Visualización interactiva**:
-  - **Treemap squarified** en Canvas 2D con drill-down, breadcrumb, tooltips y menú contextual.
-  - **Ranking** virtualizado de carpetas y archivos más grandes.
-  - **Categorización** por tipo de archivo y por origen, personalizable mediante `%APPDATA%\ScanCleaner\rules.json`.
-- **Aplicaciones instaladas**:
-  - Listado unificado Win32 (Registro `HKLM` / `WOW6432Node` / `HKCU`) y Microsoft Store / MSIX (`PackageManager`).
-  - Medición conservadora de tamaño real vs estimado.
-  - Desinstalación **exclusivamente nativa** (`UninstallString` o `ms-settings:appsfeatures`).
-- **Limpieza con salvaguardas**:
-  - Temporales de usuario y sistema, Papelera, cachés de navegadores (con detección de procesos activos), artefactos de desarrollo (`node_modules`, `vendor`, `.venv`, `target`, `bin`/`obj`, cachés) y archivos grandes/antiguos.
-  - *Dry-run* obligatorio, confirmación explícita, envío a la Papelera por defecto (`IFileOperation`, sin degradación silenciosa a borrado permanente), lista negra inmutable de rutas del sistema y log auditable JSONL.
-- **Elevación UAC bajo demanda e historial**:
-  - Ejecución normal (`asInvoker`) con botón para reiniciar como administrador.
-  - Snapshots agregados en SQLite para seguir la evolución del espacio libre/usado.
+## Main features
 
-## Limpieza programada
+- **Fast and safe drive scanning**:
+  - Fixed and removable drives right away; network drives on demand.
+  - Parallel NTFS enumeration with `NtQueryDirectoryFile` (`FileIdBothDirectoryInformation`) and automatic fallback to `FindFirstFileExW` on FAT32/exFAT/network.
+  - Hard link deduplication by `FileId`, no cycles through symlinks/junctions, report of paths without access (`AccessDenied`) and accounting by size allocated on disk (it understands *sparse* and compressed files and OneDrive placeholders).
+- **Interactive views**:
+  - **Squarified treemap** on Canvas 2D with drill-down, breadcrumb, tooltips and context menu.
+  - Virtualized **ranking** of the largest folders and files.
+  - **Categories** by file type and by origin, customizable in `%APPDATA%\ScanCleaner\rules.json`.
+- **Installed apps**:
+  - Single list of Win32 apps (registry `HKLM` / `WOW6432Node` / `HKCU`) and Microsoft Store / MSIX apps (`PackageManager`).
+  - Conservative measurement of the real size against the estimated one.
+  - **Native uninstallation only** (`UninstallString` or `ms-settings:appsfeatures`).
+- **Cleanup with safeguards**:
+  - User and system temporary files, Recycle Bin, browser caches (with detection of running processes), development artifacts (`node_modules`, `vendor`, `.venv`, `target`, `bin`/`obj`, caches) and large/old files.
+  - Mandatory *dry run*, explicit confirmation, Recycle Bin by default (`IFileOperation`, never a silent downgrade to permanent deletion), immutable denylist of system paths and auditable JSONL log.
+- **UAC elevation on demand and history**:
+  - Runs as a normal user (`asInvoker`), with a button to restart as administrator.
+  - Aggregated snapshots in SQLite to follow free and used space over time.
 
-Opcional y desactivada por defecto. Ejecuta solo reglas seguras desde el Programador de tareas de Windows, sin ventana y con vista previa antes de activarla. Cómo funciona, qué limpia y cómo quitarla: [docs/SCHEDULED_CLEANUP.md](docs/SCHEDULED_CLEANUP.md).
+## Scheduled cleanup
 
-## Segundo plano y bandeja del sistema
+Optional and off by default. It runs only safe rules from the Windows Task Scheduler, without a window and with a preview before you turn it on. How it works, what it cleans and how to remove it: [docs/SCHEDULED_CLEANUP.md](docs/SCHEDULED_CLEANUP.md) (in Spanish).
 
-Al cerrar la ventana, ScanCleaner pregunta si quieres dejarla en la bandeja o salir. En la bandeja mantiene el índice al día, avisa si queda poco espacio y ofrece una limpieza rápida. Puede iniciar con Windows; viene desactivado. Modos, salida y cómo desactivar cada cosa: [docs/BACKGROUND_MODE.md](docs/BACKGROUND_MODE.md).
+## Background mode and system tray
+
+When you close the window, ScanCleaner asks whether to stay in the tray or exit. In the tray it keeps the index up to date, warns you when space is low and offers a quick cleanup. It can start with Windows; this is off by default. Modes, exit and how to turn each thing off: [docs/BACKGROUND_MODE.md](docs/BACKGROUND_MODE.md) (in Spanish).
 
 ## Gaming
 
-Reúne cachés de juegos, ajustes recomendados y una guía de instalación fresca, cada uno con sus fuentes. ScanCleaner lee el estado y abre la página de Windows; no cambia ajustes. Qué hace, qué no y qué falta verificar: [docs/GAMING.md](docs/GAMING.md).
+It gathers game caches, recommended settings and a fresh installation guide, each one with its sources. ScanCleaner reads the state and opens the Windows page; it does not change settings. What it does, what it does not and what is still to be verified: [docs/GAMING.md](docs/GAMING.md) (in Spanish).
 
-## ¿Por qué no incluimos debloat automático?
+## Why is there no automatic debloat?
 
-- **Es difícil de revertir:** los scripts de *debloat* cambian registro, políticas, servicios y paquetes aprovisionados. Deshacerlo suele exigir reinstalar Windows, y cada actualización puede romperlo.
-- **Libera poco espacio:** las apps preinstaladas ocupan mucho menos que los cachés, los temporales o los artefactos de proyecto que ScanCleaner sí limpia.
-- **Suele implicar ejecutar código remoto:** la fórmula habitual (`irm … | iex`) ejecuta como administrador un script que puede cambiar en cualquier momento. ScanCleaner no descarga ni ejecuta scripts.
+- **It is hard to undo:** *debloat* scripts change the registry, policies, services and provisioned packages. Undoing them usually means reinstalling Windows, and any update can break it.
+- **It frees little space:** preinstalled apps take up much less than the caches, temporary files or project artifacts that ScanCleaner does clean.
+- **It usually means running remote code:** the usual recipe (`irm … | iex`) runs, as administrator, a script that can change at any time. ScanCleaner does not download or run scripts.
 
-En su lugar, la vista **Apps preinstaladas** lista los paquetes con su tamaño y los desinstala uno a uno, a mano, solo para tu usuario y con la API de Windows. Nunca se ejecuta de forma programada.
+Instead, the **Preinstalled apps** view lists the packages with their size and uninstalls them one by one, by hand, only for your user and with the Windows API. It never runs on a schedule.
 
-## Desarrollo
+## Translations
 
-### Prerrequisitos (Windows 10/11)
-- Node.js 22+ y pnpm (versión fijada en `packageManager` de `package.json`)
-- Rust (`stable-x86_64-pc-windows-msvc`, con `rustfmt` y `clippy`)
-- Visual Studio Build Tools 2022 (`VCTools` + Windows 10/11 SDK) para toolchain MSVC, o bien toolchain GNU (`stable-x86_64-pc-windows-gnu` + `BrechtSanders.WinLibs.POSIX.MSVCRT`) en espacio de usuario sin elevación UAC
-- Microsoft Edge WebView2 Runtime (incluido en Windows 11 y Windows 10 actualizado)
+ScanCleaner is available in English and Spanish. It uses the Windows language, and you can change it in **Settings → Language**. To add a language or fix a text, follow [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-translation).
 
-### Comandos
+## Development
+
+### Prerequisites (Windows 10/11)
+- Node.js 22+ and pnpm (version pinned in `packageManager` of `package.json`)
+- Rust (`stable-x86_64-pc-windows-msvc`, with `rustfmt` and `clippy`)
+- Visual Studio Build Tools 2022 (`VCTools` + Windows 10/11 SDK) for the MSVC toolchain, or the GNU toolchain (`stable-x86_64-pc-windows-gnu` + `BrechtSanders.WinLibs.POSIX.MSVCRT`) in user space without UAC elevation
+- Microsoft Edge WebView2 Runtime (included in Windows 11 and in an up-to-date Windows 10)
+
+### Commands
 ```powershell
 pnpm install
-pnpm dev              # Frontend Vite
-pnpm tauri dev        # App completa Tauri
-pnpm lint             # Biome check
-pnpm typecheck        # TypeScript
-pnpm test             # Vitest
+pnpm dev                 # Vite frontend
+pnpm tauri dev           # Full Tauri app
+pnpm lint                # Biome check
+pnpm typecheck           # TypeScript
+pnpm test                # Vitest
+pnpm check-translations  # Compares the languages with en.json
 ```
 
-### Verificación completa y tests en sandbox
+### Full verification and sandboxed tests
 ```powershell
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Los tests de integración de escaneo y limpieza (`src-tauri/tests/sandbox_fixtures.rs`) crean fixtures temporales aislados (`TempDir`) con hardlinks, archivos *sparse* y junctions cíclicos protegidos por `SandboxGuard`, sin tocar archivos reales ni la Papelera del sistema.
+The scanning and cleanup integration tests (`src-tauri/tests/sandbox_fixtures.rs`) create isolated temporary fixtures (`TempDir`) with hard links, *sparse* files and cyclic junctions protected by `SandboxGuard`, without touching real files or the system Recycle Bin.
 
-## Distribución, SmartScreen y firma de código
+## Distribution, SmartScreen and code signing
 
-- **Instalador NSIS y build Portable**: `pnpm tauri build` genera el instalador NSIS en `src-tauri/target/release/bundle/nsis/` y el ejecutable autocontenido en `src-tauri/target/release/scancleaner.exe` (empaquetable en `.zip` portable).
-- **Windows Defender SmartScreen**: las compilaciones locales o sin firma de código mostrarán la advertencia estándar de SmartScreen (*"Windows protegió su PC"*). Para distribución pública se recomienda firmar el binario y el instalador mediante **Azure Trusted Signing** en el workflow de release.
+- **NSIS installer and portable build**: `pnpm tauri build` creates the NSIS installer in `src-tauri/target/release/bundle/nsis/` and the self-contained executable in `src-tauri/target/release/scancleaner.exe` (it can be packed as a portable `.zip`).
+- **Windows Defender SmartScreen**: local or unsigned builds show the standard SmartScreen warning (*"Windows protected your PC"*). For public distribution, sign the binary and the installer with **Azure Trusted Signing** in the release workflow.

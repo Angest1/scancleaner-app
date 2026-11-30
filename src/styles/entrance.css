@@ -1,0 +1,228 @@
+/* Entrances. One rule set for every view: the container says "my children enter in order".
+   Keyframes only declare `from`, so they end on whatever the element already is, and they use
+   `translate`/`scale`/`rotate` so they never fight a `transform` that positions or hovers. They fill
+   backwards only: a forwards fill would trap `position: fixed` children. */
+
+@keyframes sc-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+@keyframes sc-appear {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@keyframes sc-row-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes sc-icon-swap {
+  from {
+    opacity: 0;
+    scale: 0.8;
+    rotate: -40deg;
+  }
+}
+
+@keyframes sc-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes sc-ring-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    rotate: -180deg;
+  }
+}
+
+@keyframes sc-line-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes sc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A single element that shows up on its own: alerts, chips, badges, panels. */
+.sc-appear {
+  animation: sc-appear var(--enter-fast) var(--ease-out) backwards;
+}
+
+/* A block whose content was replaced. */
+.sc-reveal {
+  animation: sc-rise var(--enter) var(--ease-out) backwards;
+}
+
+/* A placeholder waits a little: a fast load never flashes it. */
+.sc-skeleton-in,
+.sc-stagger > .sc-skeleton-in {
+  animation: sc-fade-in var(--enter-fast) var(--ease-out) 120ms backwards;
+}
+
+.sc-icon-swap {
+  animation: sc-icon-swap var(--enter-fast) var(--ease-out) backwards;
+}
+
+/* Views, sections and card grids. Excluded: elements that animate their own presence. */
+.sc-stagger > :where(:not(.sc-presence-bar, .sc-centered-activity, .sc-skeleton-in)) {
+  animation: sc-rise var(--enter) var(--ease-out) calc(var(--sc-base, 0ms) + var(--sc-n, 0ms))
+    backwards;
+}
+
+.sc-stagger > * {
+  --sc-n: 0ms;
+}
+
+.sc-stagger > :nth-child(2) {
+  --sc-n: calc(var(--stagger) * 1);
+}
+
+.sc-stagger > :nth-child(3) {
+  --sc-n: calc(var(--stagger) * 2);
+}
+
+.sc-stagger > :nth-child(4) {
+  --sc-n: calc(var(--stagger) * 3);
+}
+
+.sc-stagger > :nth-child(5) {
+  --sc-n: calc(var(--stagger) * 4);
+}
+
+.sc-stagger > :nth-child(n + 6) {
+  --sc-n: calc(var(--stagger) * 5);
+}
+
+/* Nested groups: only the leaves move, slightly after their parent's siblings. */
+.sc-stagger > .sc-stagger {
+  --sc-base: calc(var(--stagger) * 2);
+  animation: none;
+}
+
+.sc-stagger > .sc-stagger > .sc-stagger {
+  --sc-base: calc(var(--stagger) * 3);
+}
+
+/* Long lists: only the first rows, and only while the list is entering (useEntrance). */
+.sc-rows-enter > :nth-child(-n + 18) {
+  animation: sc-row-in var(--enter) var(--ease-out) backwards;
+}
+
+.sc-rows-enter > :nth-child(2) {
+  animation-delay: 22ms;
+}
+
+.sc-rows-enter > :nth-child(3) {
+  animation-delay: 44ms;
+}
+
+.sc-rows-enter > :nth-child(4) {
+  animation-delay: 66ms;
+}
+
+.sc-rows-enter > :nth-child(5) {
+  animation-delay: 88ms;
+}
+
+.sc-rows-enter > :nth-child(6) {
+  animation-delay: 110ms;
+}
+
+.sc-rows-enter > :nth-child(7) {
+  animation-delay: 132ms;
+}
+
+.sc-rows-enter > :nth-child(n + 8) {
+  animation-delay: 154ms;
+}
+
+/* Charts: a longer entrance because it shows magnitude, once per mount. */
+.sc-bar-grow {
+  transform-origin: left center;
+  transition: transform 280ms var(--ease-out);
+  animation: sc-bar-grow var(--enter-chart) var(--ease-out) backwards;
+}
+
+.sc-ring-in {
+  animation: sc-ring-in var(--enter-chart) var(--ease-out) backwards;
+}
+
+.sc-line-draw {
+  stroke-dasharray: 1;
+  animation: sc-line-draw var(--enter-chart) var(--ease-out) backwards;
+}
+
+.sc-area-in {
+  animation: sc-fade-in var(--enter-chart) var(--ease-out) 120ms backwards;
+}
+
+/* Sliding marker behind the active option (useSlidingThumb). */
+.sc-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* Panels that open and close from a trigger. */
+.sc-popover {
+  transform-origin: top right;
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.sc-popover[data-open="false"] {
+  opacity: 0;
+  transform: scale(0.97) translateY(-4px);
+  transition-duration: 120ms;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-appear,
+  .sc-reveal,
+  .sc-skeleton-in,
+  .sc-icon-swap,
+  .sc-stagger > *,
+  .sc-rows-enter > *,
+  .sc-bar-grow,
+  .sc-ring-in,
+  .sc-line-draw,
+  .sc-area-in {
+    animation: none !important;
+  }
+
+  .sc-bar-grow,
+  .sc-popover {
+    transition: none;
+  }
+}
+
+/* Windows "show animations" turned off: the web view does not always report it. */
+[data-reduced-motion="true"] .sc-appear,
+[data-reduced-motion="true"] .sc-reveal,
+[data-reduced-motion="true"] .sc-skeleton-in,
+[data-reduced-motion="true"] .sc-icon-swap,
+[data-reduced-motion="true"] .sc-stagger > *,
+[data-reduced-motion="true"] .sc-rows-enter > *,
+[data-reduced-motion="true"] .sc-bar-grow,
+[data-reduced-motion="true"] .sc-ring-in,
+[data-reduced-motion="true"] .sc-line-draw,
+[data-reduced-motion="true"] .sc-area-in {
+  animation: none !important;
+}

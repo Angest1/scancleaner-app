@@ -98,14 +98,14 @@ impl TypeCategory {
 
     pub fn label(self) -> &'static str {
         match self {
-            TypeCategory::Video => "Videos",
-            TypeCategory::Image => "Imágenes",
-            TypeCategory::Audio => "Audio",
-            TypeCategory::Documents => "Documentos",
-            TypeCategory::Archives => "Comprimidos",
-            TypeCategory::Executables => "Ejecutables e instaladores",
-            TypeCategory::Code => "Código y datos",
-            TypeCategory::Other => "Otros",
+            TypeCategory::Video => "[[categories.type.video]]",
+            TypeCategory::Image => "[[categories.type.image]]",
+            TypeCategory::Audio => "[[categories.type.audio]]",
+            TypeCategory::Documents => "[[categories.type.documents]]",
+            TypeCategory::Archives => "[[categories.type.archives]]",
+            TypeCategory::Executables => "[[categories.type.executables]]",
+            TypeCategory::Code => "[[categories.type.code]]",
+            TypeCategory::Other => "[[categories.type.other]]",
         }
     }
 }
@@ -151,14 +151,14 @@ impl OriginCategory {
 
     pub fn label(self) -> &'static str {
         match self {
-            OriginCategory::InstalledApps => "Aplicaciones instaladas",
-            OriginCategory::System => "Sistema Windows",
-            OriginCategory::Temp => "Temporales",
-            OriginCategory::BrowserCache => "Cachés de navegadores",
-            OriginCategory::DevArtifact => "Artefactos de desarrollo",
-            OriginCategory::RecycleBin => "Papelera de reciclaje",
-            OriginCategory::Downloads => "Descargas",
-            OriginCategory::UserOther => "Archivos de usuario",
+            OriginCategory::InstalledApps => "[[categories.origin.installedApps]]",
+            OriginCategory::System => "[[categories.origin.system]]",
+            OriginCategory::Temp => "[[categories.origin.temp]]",
+            OriginCategory::BrowserCache => "[[categories.origin.browserCache]]",
+            OriginCategory::DevArtifact => "[[categories.origin.devArtifact]]",
+            OriginCategory::RecycleBin => "[[categories.origin.recycleBin]]",
+            OriginCategory::Downloads => "[[categories.origin.downloads]]",
+            OriginCategory::UserOther => "[[categories.origin.userOther]]",
         }
     }
 }
@@ -591,9 +591,7 @@ impl ScanTree {
             .file_ref
             .iter()
             .enumerate()
-            .filter(|&(idx, &frn)| {
-                frn != 0 && (self.flags[idx] & NodeFlags::TOMBSTONE.bits()) == 0
-            })
+            .filter(|&(idx, &frn)| frn != 0 && (self.flags[idx] & NodeFlags::TOMBSTONE.bits()) == 0)
             .count();
         self.frn_to_node.reserve(live_frns);
         for (idx, &frn) in self.file_ref.iter().enumerate() {
@@ -829,7 +827,8 @@ impl ScanTree {
             let flags_ref = &self.flags;
             let n_len = flags_ref.len();
             let tomb_bits = NodeFlags::TOMBSTONE.bits();
-            let is_live = |id: NodeId| (id as usize) < n_len && (flags_ref[id as usize] & tomb_bits) == 0;
+            let is_live =
+                |id: NodeId| (id as usize) < n_len && (flags_ref[id as usize] & tomb_bits) == 0;
             self.derived.top_files.retain(|&id| is_live(id));
             self.derived.top_dirs.retain(|&id| is_live(id));
             if removed_dirs > 0 {
@@ -891,7 +890,8 @@ impl ScanTree {
     /// WITHOUT changing any `NodeId`!
     pub fn compact_name_pool(&mut self) {
         let n = self.len();
-        let mut new_pool: Vec<u8> = Vec::with_capacity(self.name_pool.len().min(n.saturating_mul(14)));
+        let mut new_pool: Vec<u8> =
+            Vec::with_capacity(self.name_pool.len().min(n.saturating_mul(14)));
         let mut tmp_intern: HashMap<u64, Vec<(u32, u16)>> = HashMap::new();
         let tomb_bits = NodeFlags::TOMBSTONE.bits();
 

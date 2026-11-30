@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::msg;
+
 use super::catalog::{GamingCatalog, Step};
 use super::hardware::SystemProbe;
 use super::settings::{state_of, OfferedAction, Readings, SettingsReport, StateValue};
@@ -48,9 +50,9 @@ impl GamingStore {
     pub fn load(path: &Path) -> Result<Self, String> {
         match fs::read_to_string(path) {
             Ok(text) => serde_json::from_str(&text)
-                .map_err(|e| format!("No se pudo leer el progreso guardado: {e}")),
+                .map_err(|e| crate::msg!("errors.gaming.progressRead", e = e)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(e) => Err(format!("No se pudo leer el progreso guardado: {e}")),
+            Err(e) => Err(crate::msg!("errors.gaming.progressRead", e = e)),
         }
     }
 
@@ -66,7 +68,7 @@ impl GamingStore {
 
     pub fn set_days(&mut self, days: u32) -> Result<(), String> {
         if !(1..=3650).contains(&days) {
-            return Err("El número de días no es válido.".into());
+            return Err("[[errors.gaming.invalidDays]]".into());
         }
         self.dias_sin_jugar = days;
         Ok(())
@@ -80,7 +82,7 @@ impl GamingStore {
         now: i64,
     ) -> Result<(), String> {
         if !catalog.checklist.iter().any(|s| s.id == step && s.enabled) {
-            return Err("Ese paso no existe.".into());
+            return Err("[[errors.gaming.noStep]]".into());
         }
         if done {
             self.marcados.entry(step.to_string()).or_insert(now);
@@ -179,32 +181,49 @@ pub fn view(
 
 pub fn to_markdown(view: &ChecklistView, date: &str) -> String {
     let mut out = format!(
-        "# Instalación fresca para gaming\n\nExportado por ScanCleaner el {date}. Progreso: {} de {} pasos.\n",
-        view.hechos, view.total
+        "# [[gaming.export.title]]\n\n{}\n",
+        msg!(
+            "gaming.export.intro",
+            date = date,
+            done = view.hechos,
+            total = view.total
+        )
     );
     for (i, p) in view.pasos.iter().enumerate() {
-        let (mark, note) = match p.estado {
-            StepStatus::Hecho => ("x", ""),
-            StepStatus::Detectado => ("x", " — detectado por la aplicación"),
-            StepStatus::PendienteReinicio => (" ", " — pendiente de reinicio"),
-            StepStatus::Pendiente => (" ", ""),
+        let text = &p.step.explicacion;
+        let (mark, text) = match p.estado {
+            StepStatus::Hecho => ("x", text.clone()),
+            StepStatus::Detectado => ("x", msg!("gaming.export.detected", text = text)),
+            StepStatus::PendienteReinicio => (" ", msg!("gaming.export.restart", text = text)),
+            StepStatus::Pendiente => (" ", text.clone()),
         };
-        let optional = if p.step.opcional { " (opcional)" } else { "" };
-        out.push_str(&format!(
-            "\n## {}. {}{optional}\n\n- [{mark}] {}{note}\n",
-            i + 1,
-            p.step.titulo,
-            p.step.explicacion
-        ));
+        let title = if p.step.opcional {
+            msg!("gaming.export.optional", title = p.step.titulo)
+        } else {
+            p.step.titulo.clone()
+        };
+        out.push_str(&format!("\n## {}. {title}\n\n- [{mark}] {text}\n", i + 1));
         for s in &p.fuentes_detalle {
-            let kind = match s.tipo {
-                SourceKind::Oficial => "oficial",
-                SourceKind::Contraste => "contraste",
+            let source = match s.tipo {
+                SourceKind::Oficial => {
+                    msg!(
+                        "gaming.export.sourceOfficial",
+                        title = s.titulo,
+                        url = s.url
+                    )
+                }
+                SourceKind::Contraste => {
+                    msg!(
+                        "gaming.export.sourceCrossCheck",
+                        title = s.titulo,
+                        url = s.url
+                    )
+                }
             };
-            out.push_str(&format!("- Fuente ({kind}): [{}]({})\n", s.titulo, s.url));
+            out.push_str(&format!("- {source}\n"));
         }
     }
-    out
+    crate::i18n::resolve(&out)
 }
 
 /// Writes a new file; never overwrites one that is already there.
@@ -229,10 +248,10 @@ pub fn export_to(dir: &Path, text: &str, date: &str) -> Result<PathBuf, String> 
                     .map_err(|e| e.to_string())
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(format!("No se pudo guardar el archivo: {e}")),
+            Err(e) => return Err(crate::msg!("errors.gaming.exportFailed", e = e)),
         }
     }
-    Err("Ya hay demasiadas exportaciones de hoy en esa carpeta.".into())
+    Err("[[errors.gaming.tooManyExports]]".into())
 }
 
 #[cfg(test)]
@@ -352,10 +371,11 @@ mod tests {
         let v = show(&marked("driver-gpu"), &booted(0));
         let md = to_markdown(&v, "2026-11-30");
         for p in &v.pasos {
-            assert!(md.contains(&p.step.titulo));
+            assert!(md.contains(&crate::i18n::resolve(&p.step.titulo)));
         }
-        assert!(md.contains("pendiente de reinicio"));
-        assert!(md.contains("Fuente (oficial): [NVIDIA: descarga de drivers]"));
+        assert!(md.contains("restart pending"));
+        assert!(md.contains("Source (official): [NVIDIA: driver downloads]"));
+        assert!(!md.contains("[["));
     }
 
     #[test]

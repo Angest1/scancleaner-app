@@ -84,9 +84,7 @@ pub fn check_location(
     protected_roots: &[PathBuf],
     verify: &dyn Fn(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
-    let why = "No disponible: la app no está instalada en una carpeta protegida (Archivos de \
-               programa). Un ejecutable que otro proceso pueda reemplazar no debe correr con \
-               privilegios de administrador.";
+    let why = "[[errors.elevated.unsafeLocation]]";
     let root = protected_roots
         .iter()
         .find(|r| exe.starts_with(r) && exe != r.as_path())
@@ -140,7 +138,7 @@ fn to_hex(bytes: &[u8]) -> String {
 
 fn from_hex(text: &str) -> Result<Vec<u8>, String> {
     if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("Argumento no válido.".to_string());
+        return Err("[[errors.elevated.invalidArgument]]".to_string());
     }
     (0..text.len())
         .step_by(2)
@@ -174,7 +172,7 @@ pub fn task_arguments(
         unidades: profile.unidades.clone(),
     };
     if plan.reglas.is_empty() {
-        return Err("El perfil no incluye ninguna regla de administrador.".to_string());
+        return Err("[[errors.elevated.noAdminRules]]".to_string());
     }
     let json = serde_json::to_vec(&plan).map_err(|e| e.to_string())?;
     Ok(format!(
@@ -221,10 +219,10 @@ pub fn run_elevated_verb(params: &str) -> Result<i32, String> {
         ..Default::default()
     };
     unsafe { ShellExecuteExW(&mut sei) }
-        .map_err(|e| format!("Elevación UAC cancelada o rechazada: {}", e.message()))?;
+        .map_err(|e| crate::msg!("errors.elevation.rejected", e = e.message()))?;
     let process = OwnedHandle(sei.hProcess);
     if unsafe { WaitForSingleObject(process.0, UAC_TIMEOUT_MS) } != WAIT_OBJECT_0 {
-        return Err("La acción elevada sigue en curso; compruébalo en unos segundos.".to_string());
+        return Err("[[errors.elevated.stillRunning]]".to_string());
     }
     let mut code = 1u32;
     unsafe { GetExitCodeProcess(process.0, &mut code) }.map_err(|e| e.message())?;
@@ -242,19 +240,15 @@ pub fn request_register(profile: &CleanProfile, catalog: &ScheduledCatalog) -> R
     ))?;
     match code {
         EXIT_OK => Ok(()),
-        EXIT_REJECTED => Err(
-            "La tarea elevada se rechazó: debe crearla la misma cuenta, con un perfil válido y la \
-             app instalada en una carpeta protegida."
-                .to_string(),
-        ),
-        _ => Err("No se pudo crear la tarea elevada.".to_string()),
+        EXIT_REJECTED => Err("[[errors.elevated.rejectedTask]]".to_string()),
+        _ => Err("[[errors.elevated.createTask]]".to_string()),
     }
 }
 
 pub fn request_delete(profile_id: &str) -> Result<(), String> {
     match run_elevated_verb(&format!("--delete-elevated-task --profile {profile_id}"))? {
         EXIT_OK => Ok(()),
-        _ => Err("No se pudo eliminar la tarea elevada.".to_string()),
+        _ => Err("[[errors.elevated.deleteTask]]".to_string()),
     }
 }
 
@@ -262,12 +256,12 @@ pub fn request_delete(profile_id: &str) -> Result<(), String> {
 pub fn register_elevated(user_sid: &str, spec_hex: &str) -> i32 {
     let checked = || -> Result<_, String> {
         if !is_elevated() {
-            return Err("Sin privilegios.".to_string());
+            return Err("[[errors.elevated.noPrivileges]]".to_string());
         }
         eligibility()?;
         // With another administrator's credentials the task would run as someone else.
         if current_user_sid_string()? != user_sid {
-            return Err("Otra cuenta.".to_string());
+            return Err("[[errors.elevated.otherAccount]]".to_string());
         }
         let profile: CleanProfile =
             serde_json::from_slice(&from_hex(spec_hex)?).map_err(|e| e.to_string())?;
@@ -325,7 +319,7 @@ fn final_path(h: &OwnedHandle) -> Result<PathBuf, String> {
     let mut buf = vec![0u16; 32 * 1024];
     let n = unsafe { GetFinalPathNameByHandleW(h.0, &mut buf, FILE_NAME_NORMALIZED) } as usize;
     if n == 0 || n >= buf.len() {
-        return Err("No se pudo resolver la ruta real.".to_string());
+        return Err("[[errors.elevated.realPath]]".to_string());
     }
     let full = OsString::from_wide(&buf[..n]);
     let text = full.to_string_lossy();
@@ -342,20 +336,26 @@ pub fn delete_verified(path: &Path) -> Result<u64, String> {
 
 fn delete_at(path: &Path, depth: usize) -> Result<u64, String> {
     if depth > MAX_DEPTH {
-        return Err("Carpeta demasiado profunda.".to_string());
+        return Err("[[errors.elevated.tooDeep]]".to_string());
     }
     let handle = open_no_follow(path)?;
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     unsafe { GetFileInformationByHandle(handle.0, &mut info) }.map_err(|e| e.message())?;
     if info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
-        return Err(format!("Enlace omitido: {}", path.display()));
+        return Err(crate::msg!(
+            "errors.elevated.linkSkipped",
+            path = path.display()
+        ));
     }
     let real = final_path(&handle)?;
     if !real
         .to_string_lossy()
         .eq_ignore_ascii_case(&path.to_string_lossy())
     {
-        return Err(format!("La ruta cambió de sitio: {}", path.display()));
+        return Err(crate::msg!(
+            "errors.elevated.pathMoved",
+            path = path.display()
+        ));
     }
     let mut freed = 0;
     if info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0 {
@@ -416,7 +416,7 @@ impl CleanupExecutor for HandleExecutor<'_> {
     }
 
     fn drain_trash(&self, _path: &Path) -> Result<(), String> {
-        Err("No disponible en la tarea elevada.".to_string())
+        Err("[[errors.elevated.notAvailable]]".to_string())
     }
 }
 
@@ -507,7 +507,7 @@ fn run_with(
             catalog: &catalog,
             view: &DiskView,
             dev_config: DevCleanerConfig::default(),
-            report: &|_| Err("No se usa en la tarea elevada.".to_string()),
+            report: &|_| Err("[[errors.elevated.notUsed]]".to_string()),
             runner: &runner,
             recycle: &ShellRecycleBin,
             expand: &expand,

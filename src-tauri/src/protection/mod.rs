@@ -96,7 +96,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "pagefile.sys".to_string(),
             tipo: ProtectionType::Archivo,
             origen: ProtectionOrigin::Critica,
-            motivo: "Archivo de paginación de Windows (memoria virtual).".to_string(),
+            motivo: "[[protection.critical.pagefile]]".to_string(),
             todas_las_unidades: true,
         },
         ProtectedEntry {
@@ -104,7 +104,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "swapfile.sys".to_string(),
             tipo: ProtectionType::Archivo,
             origen: ProtectionOrigin::Critica,
-            motivo: "Archivo de intercambio administrado por Windows para apps Store/UWP.".to_string(),
+            motivo: "[[protection.critical.swapfile]]".to_string(),
             todas_las_unidades: true,
         },
         ProtectedEntry {
@@ -112,7 +112,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "hiberfil.sys".to_string(),
             tipo: ProtectionType::Archivo,
             origen: ProtectionOrigin::Critica,
-            motivo: "Archivo de hibernación e inicio rápido de Windows.".to_string(),
+            motivo: "[[protection.critical.hiberfil]]".to_string(),
             todas_las_unidades: true,
         },
         // System folders
@@ -121,7 +121,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "%SystemRoot%".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Directorio principal del sistema operativo Windows.".to_string(),
+            motivo: "[[protection.critical.windows]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -129,7 +129,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "%ProgramFiles%".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Carpeta de aplicaciones instaladas (64 bits); desinstalar solo desde Windows.".to_string(),
+            motivo: "[[protection.critical.programFiles]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -137,7 +137,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "%ProgramFiles(x86)%".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Carpeta de aplicaciones instaladas (32 bits); desinstalar solo desde Windows.".to_string(),
+            motivo: "[[protection.critical.programFilesX86]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -145,7 +145,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "%ProgramData%".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Datos compartidos del sistema y aplicaciones instaladas.".to_string(),
+            motivo: "[[protection.critical.programData]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -153,7 +153,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "System Volume Information".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Puntos de restauración y metadatos NTFS reservados por Windows.".to_string(),
+            motivo: "[[protection.critical.systemVolumeInformation]]".to_string(),
             todas_las_unidades: true,
         },
         ProtectedEntry {
@@ -161,7 +161,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "$Recycle.Bin".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Estructura de la Papelera de reciclaje (vaciar solo con API oficial).".to_string(),
+            motivo: "[[protection.critical.recycleBin]]".to_string(),
             todas_las_unidades: true,
         },
         ProtectedEntry {
@@ -169,7 +169,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "Recovery".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Entorno de recuperación de Windows (WinRE).".to_string(),
+            motivo: "[[protection.critical.recovery]]".to_string(),
             todas_las_unidades: true,
         },
         ProtectedEntry {
@@ -177,7 +177,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "Boot".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Archivos de arranque del sistema (BCD).".to_string(),
+            motivo: "[[protection.critical.boot]]".to_string(),
             todas_las_unidades: true,
         },
         ProtectedEntry {
@@ -185,7 +185,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "$WinREAgent".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Carpeta temporal de mantenimiento de WinRE.".to_string(),
+            motivo: "[[protection.critical.winreAgent]]".to_string(),
             todas_las_unidades: true,
         },
         ProtectedEntry {
@@ -193,7 +193,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "Windows.old".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Instalación previa de Windows: limpiar solo con Sensor de almacenamiento / Liberador de espacio.".to_string(),
+            motivo: "[[protection.critical.windowsOld]]".to_string(),
             todas_las_unidades: true,
         },
         ProtectedEntry {
@@ -201,7 +201,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "$Windows.~BT".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Archivos de actualización de Windows: limpiar solo con herramientas nativas.".to_string(),
+            motivo: "[[protection.critical.windowsUpdate]]".to_string(),
             todas_las_unidades: true,
         },
         // Boot files on system drive root
@@ -210,7 +210,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "%SystemDrive%\\bootmgr".to_string(),
             tipo: ProtectionType::Archivo,
             origen: ProtectionOrigin::Critica,
-            motivo: "Gestor de arranque crítico de Windows.".to_string(),
+            motivo: "[[protection.critical.bootmgr]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -218,7 +218,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "%SystemDrive%\\BOOTNXT".to_string(),
             tipo: ProtectionType::Archivo,
             origen: ProtectionOrigin::Critica,
-            motivo: "Archivo crítico de arranque de Windows.".to_string(),
+            motivo: "[[protection.critical.bootFile]]".to_string(),
             todas_las_unidades: false,
         },
         // User sensitive data
@@ -227,7 +227,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "%USERPROFILE%\\.ssh".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Claves privadas SSH del usuario.".to_string(),
+            motivo: "[[protection.critical.ssh]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -235,7 +235,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "%USERPROFILE%\\.gnupg".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Claves privadas GPG/PGP del usuario.".to_string(),
+            motivo: "[[protection.critical.gpg]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -243,7 +243,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "%APPDATA%\\Microsoft\\Credentials".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Almacén de credenciales de Windows (Roaming).".to_string(),
+            motivo: "[[protection.critical.credentialsRoaming]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -251,7 +251,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: "%LOCALAPPDATA%\\Microsoft\\Credentials".to_string(),
             tipo: ProtectionType::CarpetaRecursiva,
             origen: ProtectionOrigin::Critica,
-            motivo: "Almacén de credenciales de Windows (Local).".to_string(),
+            motivo: "[[protection.critical.credentialsLocal]]".to_string(),
             todas_las_unidades: false,
         },
         // Glob patterns
@@ -260,7 +260,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: r"**\.git".to_string(),
             tipo: ProtectionType::Glob,
             origen: ProtectionOrigin::Critica,
-            motivo: "Historial y objetos de repositorio Git.".to_string(),
+            motivo: "[[protection.critical.git]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -268,7 +268,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: r"**\.env*".to_string(),
             tipo: ProtectionType::Glob,
             origen: ProtectionOrigin::Critica,
-            motivo: "Variables de entorno y secretos locales (.env).".to_string(),
+            motivo: "[[protection.critical.env]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -276,7 +276,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: r"**\*.jks".to_string(),
             tipo: ProtectionType::Glob,
             origen: ProtectionOrigin::Critica,
-            motivo: "Almacén de claves de firma Java/Android (.jks).".to_string(),
+            motivo: "[[protection.critical.jks]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -284,7 +284,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: r"**\*.keystore".to_string(),
             tipo: ProtectionType::Glob,
             origen: ProtectionOrigin::Critica,
-            motivo: "Almacén de claves de firma (.keystore).".to_string(),
+            motivo: "[[protection.critical.keystore]]".to_string(),
             todas_las_unidades: false,
         },
         ProtectedEntry {
@@ -292,7 +292,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
             patron: r"**\local.properties".to_string(),
             tipo: ProtectionType::Glob,
             origen: ProtectionOrigin::Critica,
-            motivo: "Configuración local de SDK Android (local.properties).".to_string(),
+            motivo: "[[protection.critical.localProperties]]".to_string(),
             todas_las_unidades: false,
         },
     ];
@@ -308,8 +308,7 @@ pub fn factory_critical_entries() -> Vec<ProtectedEntry> {
                 patron: pf.0,
                 tipo: ProtectionType::Archivo,
                 origen: ProtectionOrigin::Critica,
-                motivo: "Ubicación real de paginación registrada en Windows (Memory Management)."
-                    .to_string(),
+                motivo: "[[protection.critical.pagingRegistry]]".to_string(),
                 todas_las_unidades: pf.1,
             });
         }
@@ -447,22 +446,22 @@ pub fn factory_system_exceptions() -> Vec<SystemException> {
         (
             "exc-win-temp",
             r"%SystemRoot%\Temp",
-            "Temporales de Windows",
+            "[[protection.exception.windowsTemp]]",
         ),
         (
             "exc-wer-archive",
             r"%ProgramData%\Microsoft\Windows\WER\ReportArchive",
-            "Reportes WER archivados",
+            "[[protection.exception.werArchive]]",
         ),
         (
             "exc-wer-queue",
             r"%ProgramData%\Microsoft\Windows\WER\ReportQueue",
-            "Cola de reportes WER",
+            "[[protection.exception.werQueue]]",
         ),
         (
             "exc-wer-temp",
             r"%ProgramData%\Microsoft\Windows\WER\Temp",
-            "Temporales WER",
+            "[[protection.exception.werTemp]]",
         ),
     ];
     for (id, tmpl, desc) in templates {
@@ -620,7 +619,7 @@ impl ProtectionEngine {
         if let Some(entry) = self.match_entries(&form, &self.user_entries) {
             return ProtectionResult::blocked(
                 entry.clone(),
-                format!("Protegida por usuario: {}", entry.motivo),
+                crate::msg!("guard.userProtected", reason = entry.motivo),
             );
         }
 
@@ -630,22 +629,23 @@ impl ProtectionEngine {
             if let Some(entry) = self.match_entries(&form, &self.critical_entries) {
                 return ProtectionResult::blocked(
                     entry.clone(),
-                    format!("Ruta crítica protegida: {}", entry.motivo),
+                    crate::msg!("guard.criticalPath", reason = entry.motivo),
                 );
             }
         } else if let Some(entry) = self.match_glob_entries(&form, &self.critical_entries) {
             return ProtectionResult::blocked(
                 entry.clone(),
-                format!("Patrón crítico protegido: {}", entry.motivo),
+                crate::msg!("guard.criticalPattern", reason = entry.motivo),
             );
         }
 
         if let Some(entry) = self.find_protected_concrete_descendant(&form, &self.user_entries) {
             return ProtectionResult::blocked(
                 entry.clone(),
-                format!(
-                    "Contiene una ruta protegida por usuario ({}): {}",
-                    entry.patron, entry.motivo
+                crate::msg!(
+                    "guard.containsUser",
+                    pattern = entry.patron,
+                    reason = entry.motivo
                 ),
             );
         }
@@ -655,9 +655,10 @@ impl ProtectionEngine {
             {
                 return ProtectionResult::blocked(
                     entry.clone(),
-                    format!(
-                        "Contiene una ruta crítica protegida ({}): {}",
-                        entry.patron, entry.motivo
+                    crate::msg!(
+                        "guard.containsCritical",
+                        pattern = entry.patron,
+                        reason = entry.motivo
                     ),
                 );
             }
@@ -680,7 +681,7 @@ impl ProtectionEngine {
             if let Some(entry) = self.match_entries(form, &self.user_entries) {
                 return ProtectionResult::blocked(
                     entry.clone(),
-                    format!("Protegida por usuario: {}", entry.motivo),
+                    crate::msg!("guard.userProtected", reason = entry.motivo),
                 );
             }
         }
@@ -697,7 +698,7 @@ impl ProtectionEngine {
                 if let Some(entry) = self.match_entries(form, &self.critical_entries) {
                     return ProtectionResult::blocked(
                         entry.clone(),
-                        format!("Ruta crítica protegida: {}", entry.motivo),
+                        crate::msg!("guard.criticalPath", reason = entry.motivo),
                     );
                 }
             }
@@ -708,7 +709,7 @@ impl ProtectionEngine {
                 if let Some(entry) = self.match_glob_entries(form, &self.critical_entries) {
                     return ProtectionResult::blocked(
                         entry.clone(),
-                        format!("Patrón crítico protegido: {}", entry.motivo),
+                        crate::msg!("guard.criticalPattern", reason = entry.motivo),
                     );
                 }
             }
@@ -719,9 +720,10 @@ impl ProtectionEngine {
             if let Some(entry) = self.find_protected_concrete_descendant(form, &self.user_entries) {
                 return ProtectionResult::blocked(
                     entry.clone(),
-                    format!(
-                        "Contiene una ruta protegida por usuario ({}): {}",
-                        entry.patron, entry.motivo
+                    crate::msg!(
+                        "guard.containsUser",
+                        pattern = entry.patron,
+                        reason = entry.motivo
                     ),
                 );
             }
@@ -731,9 +733,10 @@ impl ProtectionEngine {
                 {
                     return ProtectionResult::blocked(
                         entry.clone(),
-                        format!(
-                            "Contiene una ruta crítica protegida ({}): {}",
-                            entry.patron, entry.motivo
+                        crate::msg!(
+                            "guard.containsCritical",
+                            pattern = entry.patron,
+                            reason = entry.motivo
                         ),
                     );
                 }
@@ -745,11 +748,11 @@ impl ProtectionEngine {
             if let Some((entry, found_path)) = self.find_protected_glob_in_dir(path) {
                 return ProtectionResult::blocked(
                     entry.clone(),
-                    format!(
-                        "Contiene elemento protegido '{}' ({}): {}",
-                        found_path.display(),
-                        entry.patron,
-                        entry.motivo
+                    crate::msg!(
+                        "guard.containsItem",
+                        path = found_path.display(),
+                        pattern = entry.patron,
+                        reason = entry.motivo
                     ),
                 );
             }

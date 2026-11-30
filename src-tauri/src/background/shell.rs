@@ -42,7 +42,7 @@ impl Shell for WinShell {
 
     fn save_settings(&self, settings: &AppSettings) {
         if let Err(e) = settings.save() {
-            diagnostics::log_warn(&format!("No se pudo guardar la configuración: {e}"));
+            diagnostics::log_warn(&format!("Could not save the settings: {e}"));
         }
         if let Ok(mut s) = self.0.state::<AppState>().settings.write() {
             *s = settings.clone();
@@ -80,7 +80,7 @@ impl Shell for WinShell {
             *t = Some(Instant::now());
         }
         if let Err(e) = crate::desktop::open_main_window(&self.0) {
-            diagnostics::log_error(&format!("No se pudo crear la ventana: {e}"));
+            diagnostics::log_error(&format!("Could not create the window: {e}"));
         }
     }
 

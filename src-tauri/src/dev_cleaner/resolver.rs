@@ -138,14 +138,13 @@ pub fn build_docker_wsl_info(runner: &dyn CommandRunner) -> DockerWslInfo {
     DockerWslInfo {
         docker_available,
         daemon_running,
-        vhdx_notice: "El disco virtual de Docker/WSL (ext4.vhdx) NO reduce su tamaño automáticamente tras ejecutar `docker prune`. Para recuperar el espacio físico en Windows, compacta el VHDX aparte."
-            .to_string(),
+        vhdx_notice: "[[dev.docker.vhdxNotice]]".to_string(),
         compact_instructions: vec![
-            "1. Cierra Docker Desktop completamente.".to_string(),
-            "2. En PowerShell (Administrador), detén WSL: `wsl --shutdown`".to_string(),
-            "3. Localiza tu disco virtual (usualmente `%LOCALAPPDATA%\\Docker\\wsl\\disk\\docker_data.vhdx` o `...\\wsl\\data\\ext4.vhdx`).".to_string(),
-            "4. Si tienes Hyper-V: `Optimize-VHD -Path \"<ruta.vhdx>\" -Mode Full`".to_string(),
-            "5. Sin Hyper-V (usando diskpart): `diskpart` → `select vdisk file=\"<ruta.vhdx>\"` → `attach vdisk readonly` → `compact vdisk` → `detach vdisk` → `exit`.".to_string(),
+            "[[dev.docker.step1]]".to_string(),
+            "[[dev.docker.step2]]".to_string(),
+            "[[dev.docker.step3]]".to_string(),
+            "[[dev.docker.step4]]".to_string(),
+            "[[dev.docker.step5]]".to_string(),
         ],
     }
 }
@@ -248,13 +247,13 @@ fn make_base_candidate(
 
     let mut warn_parts = Vec::new();
     if !blocking_running.is_empty() {
-        warn_parts.push(format!(
-            "Proceso bloqueante activo ({}); ciérralo o se omitirá al ejecutar.",
-            blocking_running.join(", ")
+        warn_parts.push(crate::msg!(
+            "dev.warning.blockingProcess",
+            processes = blocking_running.join(", ")
         ));
     }
     if admin_locked {
-        warn_parts.push("Requiere permisos de administrador.".to_string());
+        warn_parts.push("[[cleanup.warning.needsAdmin]]".to_string());
     }
     let warning = if warn_parts.is_empty() {
         None
@@ -390,8 +389,7 @@ fn resolve_standard_global_cache(
                 cand.method = CleanMethodKind::BorradoPermanente;
                 cand.command = None;
                 cand.allow_recycle_bin_option = true;
-                let note =
-                    "CLI oficial no encontrado en PATH; se usará borrado directo de la caché.";
+                let note = "[[dev.warning.noCli]]";
                 cand.warning = Some(match cand.warning {
                     Some(w) => format!("{w} {note}"),
                     None => note.to_string(),
@@ -471,7 +469,11 @@ fn resolve_recycle_bin(rule: &DevRule, out: &mut Vec<DevCandidate>) {
     let cand = make_base_candidate(
         rule,
         rule.id.clone(),
-        format!("{} ({} elementos)", rule.nombre, items),
+        crate::msg!(
+            "dev.candidate.items",
+            name = rule.nombre,
+            count = crate::i18n::count(items)
+        ),
         "$Recycle.Bin".to_string(),
         bytes,
         items,
@@ -481,13 +483,17 @@ fn resolve_recycle_bin(rule: &DevRule, out: &mut Vec<DevCandidate>) {
     out.push(cand);
 }
 
+/// Takes the place of a path, like `Docker (…)`: the executor recognizes it by its start, so it is
+/// not translated.
+pub const WINSXS_TARGET: &str = "WinSxS (DISM)";
+
 fn resolve_dism(rule: &DevRule, elevated: bool, out: &mut Vec<DevCandidate>) {
     let empty_procs = HashSet::new();
     let mut cand = make_base_candidate(
         rule,
         rule.id.clone(),
         rule.nombre.clone(),
-        "WinSxS (vía DISM oficial)".to_string(),
+        WINSXS_TARGET.to_string(),
         0,
         1,
         0,
@@ -495,8 +501,7 @@ fn resolve_dism(rule: &DevRule, elevated: bool, out: &mut Vec<DevCandidate>) {
     );
     cand.preselected = false;
     if !elevated {
-        cand.warning =
-            Some("Requiere reiniciar como administrador para ejecutar DISM.".to_string());
+        cand.warning = Some("[[dev.warning.dismAdmin]]".to_string());
     }
     out.push(cand);
 }
@@ -557,7 +562,11 @@ fn resolve_gradle_daemon_logs(
     let mut cand = make_base_candidate(
         rule,
         rule.id.clone(),
-        format!("{} ({} archivos .log)", rule.nombre, log_files.len()),
+        crate::msg!(
+            "dev.candidate.logs",
+            name = rule.nombre,
+            count = crate::i18n::count(log_files.len())
+        ),
         first,
         total_bytes,
         log_files.len() as u64,
@@ -615,7 +624,7 @@ fn resolve_gradle_old_dists(
         out.push(make_base_candidate(
             rule,
             format!("{}:{idx}", rule.id),
-            format!("Gradle Wrapper antiguo — {name}"),
+            crate::msg!("dev.candidate.gradleWrapper", name = name),
             path.to_string_lossy().into_owned(),
             bytes,
             count,
@@ -711,7 +720,11 @@ fn resolve_vscode_orphan_workspaces(
     let mut cand = make_base_candidate(
         rule,
         rule.id.clone(),
-        format!("{} ({} carpetas huérfanas)", rule.nombre, orphan_dirs.len()),
+        crate::msg!(
+            "dev.candidate.orphanFolders",
+            name = rule.nombre,
+            count = crate::i18n::count(orphan_dirs.len())
+        ),
         first,
         total_bytes,
         total_items,
@@ -812,7 +825,11 @@ fn resolve_vscode_old_extensions(
     let mut cand = make_base_candidate(
         rule,
         rule.id.clone(),
-        format!("{} ({} versiones antiguas)", rule.nombre, stale_paths.len()),
+        crate::msg!(
+            "dev.candidate.oldVersions",
+            name = rule.nombre,
+            count = crate::i18n::count(stale_paths.len())
+        ),
         first,
         total_bytes,
         total_items,
@@ -956,7 +973,7 @@ fn resolve_android_studio_old_versions(
             out.push(make_base_candidate(
                 rule,
                 format!("{}:{name}", rule.id),
-                format!("Versión antigua de IDE — {name}"),
+                crate::msg!("dev.candidate.oldIde", name = name),
                 p.to_string_lossy().into_owned(),
                 bytes,
                 count,
@@ -1052,10 +1069,7 @@ fn resolve_android_sdk_unused(
                 cand.command = Some(vec![bin.clone(), "--uninstall".to_string(), pkg_id]);
             } else {
                 cand.command = None;
-                cand.blocked_reason = Some(
-                    "Requiere Android SDK Command-line Tools (`sdkmanager`). Nunca se borra manualmente."
-                        .to_string(),
-                );
+                cand.blocked_reason = Some("[[dev.blocked.sdkmanager]]".to_string());
                 cand.warning = cand.blocked_reason.clone();
             }
             out.push(cand);
@@ -1063,10 +1077,7 @@ fn resolve_android_sdk_unused(
     }
 
     if sdkmanager_bin.is_none() {
-        warnings.push(
-            "Android SDK detectado sin `cmdline-tools` (`sdkmanager`). Los componentes antiguos del SDK solo pueden desinstalarse mediante `sdkmanager --uninstall`."
-                .to_string(),
-        );
+        warnings.push("[[dev.warning.sdkNoTools]]".to_string());
     }
 }
 
@@ -1106,7 +1117,7 @@ fn resolve_android_avds(
         let mut cand = make_base_candidate(
             rule,
             format!("{}:{avd_name}", rule.id),
-            format!("Emulador Android (AVD) — {avd_name}"),
+            crate::msg!("dev.candidate.avd", avdName = avd_name),
             p.to_string_lossy().into_owned(),
             bytes,
             count,
@@ -1163,9 +1174,7 @@ fn resolve_docker_rule(
             &empty_procs,
         );
         cand.preselected = false;
-        cand.blocked_reason = Some(
-            "Docker Desktop / daemon no está iniciado; ábrelo para analizar y limpiar.".to_string(),
-        );
+        cand.blocked_reason = Some("[[dev.warning.dockerOff]]".to_string());
         cand.warning = cand.blocked_reason.clone();
         out.push(cand);
         return;

@@ -109,11 +109,11 @@ pub enum StopReason {
 impl StopReason {
     pub fn message(self) -> &'static str {
         match self {
-            Self::TimeLimit => "Se alcanzó el límite de duración.",
-            Self::IdleEnded => "El equipo volvió a usarse.",
-            Self::Battery => "El equipo pasó a batería.",
-            Self::AppExit => "Se detuvo al salir de la app.",
-            Self::Game => "Hay un juego o una app en pantalla completa.",
+            Self::TimeLimit => "[[scheduled.stop.limit]]",
+            Self::IdleEnded => "[[scheduled.stop.userBack]]",
+            Self::Battery => "[[scheduled.stop.battery]]",
+            Self::AppExit => "[[scheduled.stop.exit]]",
+            Self::Game => "[[scheduled.stop.game]]",
         }
     }
 }

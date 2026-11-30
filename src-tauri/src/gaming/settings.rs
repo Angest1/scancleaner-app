@@ -32,7 +32,10 @@ impl CardState {
     }
 
     fn unknown() -> Self {
-        Self::new(StateValue::Desconocido, "Revisa en Configuración")
+        Self::new(
+            StateValue::Desconocido,
+            "[[gaming.settings.checkInSettings]]",
+        )
     }
 }
 
@@ -109,7 +112,14 @@ pub fn state_of(method: StateMethod, probe: &dyn SystemProbe, readings: &Reading
             Ok(list) => {
                 let text = list
                     .iter()
-                    .map(|d| format!("{}: {} Hz de {} Hz", d.nombre, d.actual_hz, d.maxima_hz))
+                    .map(|d| {
+                        crate::msg!(
+                            "gaming.settings.displayState",
+                            name = d.nombre,
+                            current = d.actual_hz,
+                            maximum = d.maxima_hz
+                        )
+                    })
                     .collect::<Vec<_>>()
                     .join(" · ");
                 let below = list.iter().any(below_maximum);
@@ -117,23 +127,33 @@ pub fn state_of(method: StateMethod, probe: &dyn SystemProbe, readings: &Reading
             }
         },
         StateMethod::Energia => match probe.power_mode() {
-            Ok(PowerMode::MaxPerformance) => CardState::new(Activado, "Mejor rendimiento"),
-            Ok(PowerMode::HighPerformance) => CardState::new(Desactivado, "Alto rendimiento"),
-            Ok(PowerMode::Balanced) => CardState::new(Desactivado, "Equilibrado"),
-            Ok(PowerMode::BetterBattery) => CardState::new(Desactivado, "Mejor batería"),
-            Ok(PowerMode::BatterySaver) => CardState::new(Desactivado, "Ahorro de batería"),
+            Ok(PowerMode::MaxPerformance) => {
+                CardState::new(Activado, "[[gaming.settings.power.best]]")
+            }
+            Ok(PowerMode::HighPerformance) => {
+                CardState::new(Desactivado, "[[gaming.settings.power.high]]")
+            }
+            Ok(PowerMode::Balanced) => {
+                CardState::new(Desactivado, "[[gaming.settings.power.balanced]]")
+            }
+            Ok(PowerMode::BetterBattery) => {
+                CardState::new(Desactivado, "[[gaming.settings.power.battery]]")
+            }
+            Ok(PowerMode::BatterySaver) => {
+                CardState::new(Desactivado, "[[gaming.settings.power.saver]]")
+            }
             // While a game runs Windows reports its own mode, not the chosen one.
             Ok(PowerMode::GameMode | PowerMode::Other) | Err(_) => CardState::unknown(),
         },
         StateMethod::IntegridadMemoria => match probe.memory_integrity() {
-            Ok(true) => CardState::new(Activado, "En ejecución"),
-            Ok(false) => CardState::new(Desactivado, "No está en ejecución"),
+            Ok(true) => CardState::new(Activado, "[[gaming.settings.running]]"),
+            Ok(false) => CardState::new(Desactivado, "[[gaming.settings.notRunning]]"),
             Err(_) => CardState::unknown(),
         },
         StateMethod::Vmp => match probe.vmp_state() {
-            Ok(1) => CardState::new(Activado, "Instalada"),
-            Ok(2) => CardState::new(Desactivado, "Sin instalar"),
-            Ok(3) => CardState::new(NoDisponible, "No disponible en este Windows"),
+            Ok(1) => CardState::new(Activado, "[[gaming.settings.installed]]"),
+            Ok(2) => CardState::new(Desactivado, "[[gaming.settings.notInstalled]]"),
+            Ok(3) => CardState::new(NoDisponible, "[[gaming.settings.notAvailable]]"),
             Ok(_) | Err(_) => CardState::unknown(),
         },
     }
@@ -157,29 +177,23 @@ fn notices(card: &Card, readings: &Readings, conflicts: &VmpConflicts) -> Vec<No
             {
                 add(
                     NoticeLevel::Aviso,
-                    format!(
-                        "{} está a {} Hz y admite {} Hz a esta resolución.",
-                        d.nombre, d.actual_hz, d.maxima_hz
+                    crate::msg!(
+                        "gaming.settings.belowMaximum",
+                        name = d.nombre,
+                        current = d.actual_hz,
+                        maximum = d.maxima_hz
                     ),
                 );
             }
         }
         "graficos" => {
             if hybrid(readings) {
-                add(
-                    NoticeLevel::Info,
-                    "Este equipo tiene más de una GPU: revisa la preferencia por aplicación."
-                        .into(),
-                );
+                add(NoticeLevel::Info, "[[gaming.settings.hybridGpu]]".into());
             }
         }
         "modo-energia" => {
             if readings.battery == Some(true) {
-                add(
-                    NoticeLevel::Aviso,
-                    "Portátil detectado: úsalo solo enchufado. Sube el consumo y la temperatura."
-                        .into(),
-                );
+                add(NoticeLevel::Aviso, "[[gaming.settings.laptop]]".into());
             }
         }
         "driver-gpu" => match &readings.gpus {
@@ -188,36 +202,35 @@ fn notices(card: &Card, readings: &Readings, conflicts: &VmpConflicts) -> Vec<No
                     add(NoticeLevel::Info, gpu.nombre.clone());
                 }
             }
-            Err(_) => add(
-                NoticeLevel::Info,
-                "No se pudo detectar la GPU: elige el fabricante en su página.".into(),
-            ),
+            Err(_) => add(NoticeLevel::Info, "[[gaming.settings.gpuUnknown]]".into()),
         },
         "integridad-memoria" => add(
             NoticeLevel::Peligro,
-            "Desactivarla deja tu equipo vulnerable. Actívala de nuevo al terminar de jugar."
-                .into(),
+            "[[gaming.settings.memoryIntegrityRisk]]".into(),
         ),
         "vmp" => {
             if !conflicts.detectados.is_empty() {
                 add(
                     NoticeLevel::Peligro,
-                    format!("Desactivarla romperá: {}", conflicts.detectados.join(", ")),
+                    crate::msg!(
+                        "gaming.settings.willBreak",
+                        items = conflicts.detectados.join(", ")
+                    ),
                 );
             }
             if !conflicts.sin_comprobar.is_empty() {
                 add(
                     NoticeLevel::Aviso,
-                    format!(
-                        "No se pudo comprobar: {}. Asume que puede depender de ella.",
-                        conflicts.sin_comprobar.join(", ")
+                    crate::msg!(
+                        "gaming.settings.unchecked",
+                        items = conflicts.sin_comprobar.join(", ")
                     ),
                 );
             }
             if conflicts.detectados.is_empty() {
                 add(
                     NoticeLevel::Aviso,
-                    "Otras herramientas de virtualización pueden depender de ella.".into(),
+                    "[[gaming.settings.otherVirtualization]]".into(),
                 );
             }
         }
@@ -356,7 +369,8 @@ mod tests {
         );
         assert_eq!(card(&r, "vmp").estado.valor, StateValue::Desactivado);
         assert_eq!(card(&r, "pantalla").estado.valor, StateValue::Desactivado);
-        assert!(card(&r, "pantalla").avisos[0].texto.contains("144 Hz"));
+        let notice = crate::i18n::resolve_in("es", &card(&r, "pantalla").avisos[0].texto);
+        assert!(notice.contains("144 Hz"));
         assert_eq!(card(&r, "modo-juego").estado.valor, StateValue::Desconocido);
     }
 
@@ -395,12 +409,12 @@ mod tests {
             sin_comprobar: vec![],
         };
         let r = run(&FakeProbe::default(), &conflicts);
+        let avisos = &card(&r, "vmp").avisos;
+        assert_eq!(avisos.len(), 1);
+        assert_eq!(avisos[0].nivel, NoticeLevel::Peligro);
         assert_eq!(
-            card(&r, "vmp").avisos,
-            [Notice {
-                nivel: NoticeLevel::Peligro,
-                texto: "Desactivarla romperá: WSL2 (Ubuntu), Docker Desktop".into()
-            }]
+            crate::i18n::resolve_in("es", &avisos[0].texto),
+            "Desactivarla romperá: WSL2 (Ubuntu), Docker Desktop"
         );
     }
 
@@ -414,7 +428,7 @@ mod tests {
             card(&run(&probe, &VmpConflicts::default()), "driver-gpu")
                 .acciones_activas
                 .iter()
-                .map(|a| a.etiqueta.clone())
+                .map(|a| crate::i18n::resolve_in("es", &a.etiqueta))
                 .collect::<Vec<_>>()
         };
         assert_eq!(labels(Ok(vec![gpu("amd")])), ["Drivers de AMD"]);

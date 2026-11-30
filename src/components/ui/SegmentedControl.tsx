@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
+import { useSlidingThumb } from "../../hooks/useSlidingThumb";
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -22,12 +23,22 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   className = "",
 }: SegmentedControlProps<T>) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLSpanElement>(null);
+  useSlidingThumb(trackRef, thumbRef, value);
+
   return (
     <div
+      ref={trackRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex items-center gap-0.5 p-1 rounded-[10px] bg-elevated border border-border-default ${className}`}
+      className={`relative inline-flex items-center gap-0.5 p-1 rounded-[10px] bg-elevated border border-border-default ${className}`}
     >
+      <span
+        ref={thumbRef}
+        aria-hidden="true"
+        className="sc-thumb rounded-[7px] bg-tile border border-border-default shadow-[0_2px_6px_-2px_rgba(32,28,76,0.16)]"
+      />
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -36,11 +47,10 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
+            data-active={active}
             onClick={() => onChange(opt.value)}
-            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] text-[12px] font-medium cursor-pointer transition-[background-color,color,border-color,box-shadow] duration-140 border ${
-              active
-                ? "bg-tile text-fg-primary border-border-default shadow-[0_2px_6px_-2px_rgba(32,28,76,0.16)]"
-                : "bg-transparent text-fg-secondary border-transparent hover:text-fg-primary"
+            className={`relative inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] text-[12px] font-medium cursor-pointer transition-[color,transform] duration-140 active:scale-[0.97] bg-transparent border border-transparent ${
+              active ? "text-fg-primary" : "text-fg-secondary hover:text-fg-primary"
             }`}
           >
             {opt.icon}

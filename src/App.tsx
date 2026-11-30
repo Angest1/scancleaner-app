@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AppHeader, type NavPage } from "./components/AppHeader";
 import { AppSidebar } from "./components/AppSidebar";
 import { AppStatusBanners } from "./components/AppStatusBanners";
@@ -11,6 +12,7 @@ import { useAppLiveEvents } from "./hooks/useAppLiveEvents";
 import { useBackgroundRequests } from "./hooks/useBackgroundRequests";
 import { useGlobalCleanupModal } from "./hooks/useGlobalCleanupModal";
 import { useStartupBootstrap } from "./hooks/useStartupBootstrap";
+import i18n from "./lib/i18n";
 import { type DeletionJobStatus, type ScanProgress, type SyncStatusDto, api } from "./lib/ipc";
 import { useTheme } from "./lib/theme";
 import { AppsView } from "./pages/AppsView";
@@ -25,6 +27,8 @@ import { ProtectedPathsView } from "./pages/ProtectedPathsView";
 import { SettingsView } from "./pages/SettingsView";
 
 export function App() {
+  // Paints everything again when the language changes.
+  useTranslation();
   const { resolved: theme, toggleTheme } = useTheme();
   const boot = useStartupBootstrap();
 
@@ -62,8 +66,8 @@ export function App() {
 
   useEffect(() => {
     if (!toastMsg) return;
-    const t = window.setTimeout(() => setToastMsg(null), 5000);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setToastMsg(null), 5000);
+    return () => window.clearTimeout(timer);
   }, [toastMsg]);
 
   const fetchDrives = useCallback(
@@ -160,7 +164,7 @@ export function App() {
         if (res?.systemFileNotice) {
           showToast(res.systemFileNotice);
         } else {
-          showToast("Unidades e índice actualizados.");
+          showToast(i18n.t("app.synced"));
         }
       })
       .finally(() => {
@@ -256,7 +260,7 @@ export function App() {
               onToggleTheme={toggleTheme}
             />
 
-            <main className="relative z-10 flex-1 overflow-auto px-4 py-5 sm:px-6 lg:px-8">
+            <main className="relative z-10 flex-1 overflow-auto [scrollbar-gutter:stable] px-4 py-5 sm:px-6 lg:px-8">
               <div className="w-full max-w-[1400px] mx-auto flex flex-col gap-4">
                 <AppStatusBanners
                   showPartial={!dismissedPartialBanner}
@@ -266,7 +270,7 @@ export function App() {
                   onDismissPartial={() => setDismissedPartialBanner(true)}
                 />
 
-                <div key={page} className="w-full animate-view-in">
+                <div key={page} className="w-full">
                   {page === "home" && (
                     <HomeView
                       username={boot.startup?.elevation.username ?? null}

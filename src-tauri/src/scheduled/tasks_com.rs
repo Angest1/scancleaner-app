@@ -27,7 +27,7 @@ const TASK_ENUM_HIDDEN: i32 = 1;
 pub struct ComTaskBackend;
 
 fn text(e: windows::core::Error) -> String {
-    format!("Programador de tareas: {}", e.message())
+    crate::msg!("errors.taskScheduler", e = e.message())
 }
 
 fn missing(e: &windows::core::Error) -> bool {
@@ -64,7 +64,7 @@ fn with_service<T: Send>(
                 out.map_err(text)
             })
             .join()
-            .unwrap_or_else(|_| Err("El hilo del Programador de tareas falló.".to_string()))
+            .unwrap_or_else(|_| Err("[[errors.taskSchedulerThread]]".to_string()))
     })
 }
 

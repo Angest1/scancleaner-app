@@ -1,12 +1,14 @@
 import { listen } from "@tauri-apps/api/event";
 import { CalendarClock, ExternalLink, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { type DriveInfo, api } from "../../lib/ipc";
 import type {
   CleanProfile,
   ScheduledCatalogRule,
   ScheduledState,
 } from "../../lib/ipcScheduledTypes";
+import { tx } from "../../lib/messages";
 import { newProfileFrom } from "../../lib/scheduledFormat";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
@@ -22,6 +24,7 @@ type Dialog =
   | { kind: "edit"; profile: CleanProfile; enabling: boolean };
 
 export function ScheduledCleanSection({ drives }: { drives: DriveInfo[] }) {
+  const { t } = useTranslation();
   const [state, setState] = useState<ScheduledState | null>(null);
   const [catalog, setCatalog] = useState<ScheduledCatalogRule[]>([]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -73,10 +76,7 @@ export function ScheduledCleanSection({ drives }: { drives: DriveInfo[] }) {
   const toggle = () => {
     if (!state) return;
     if (state.enabled) {
-      run(
-        () => api.scheduledDisable(),
-        "Limpieza programada desactivada. Se eliminaron sus tareas de Windows.",
-      );
+      run(() => api.scheduledDisable(), "scheduled.section.disabledNotice");
       return;
     }
     run(async () => {
@@ -98,14 +98,14 @@ export function ScheduledCleanSection({ drives }: { drives: DriveInfo[] }) {
     }
     await api.scheduledSaveProfile(profile);
     setDialog(null);
-    setNotice("Perfil guardado.");
+    setNotice("scheduled.section.saved");
     await reload();
   };
 
   const enable = async (profile: CleanProfile) => {
     await api.scheduledEnable(profile);
     setDialog(null);
-    setNotice("Limpieza programada activada.");
+    setNotice("scheduled.section.enabledNotice");
     await reload();
   };
 
@@ -118,14 +118,19 @@ export function ScheduledCleanSection({ drives }: { drives: DriveInfo[] }) {
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="m-0 text-[15px] font-semibold text-fg-primary">Limpieza programada</h2>
-              <Badge tone={state?.enabled ? "success" : "neutral"}>
-                {state?.enabled ? "Activada" : "Desactivada"}
+              <h2 className="m-0 text-[15px] font-semibold text-fg-primary">
+                {t("scheduled.section.title")}
+              </h2>
+              <Badge
+                key={String(state?.enabled)}
+                tone={state?.enabled ? "success" : "neutral"}
+                className="sc-appear"
+              >
+                {state?.enabled ? t("scheduled.section.on") : t("scheduled.section.off")}
               </Badge>
             </div>
             <p className="m-0 mt-1 text-[12.5px] text-fg-secondary text-pretty max-w-[62ch]">
-              Ejecuta solo reglas seguras en segundo plano con el Programador de tareas de Windows.
-              Lo de nivel «revisar» se informa y lo decides tú.
+              {t("scheduled.section.subtitle")}
             </p>
           </div>
         </div>
@@ -133,7 +138,7 @@ export function ScheduledCleanSection({ drives }: { drives: DriveInfo[] }) {
           type="checkbox"
           role="switch"
           aria-checked={state?.enabled ?? false}
-          aria-label="Limpieza programada"
+          aria-label={t("scheduled.section.title")}
           className="mt-1 accent-accent w-4 h-4 shrink-0"
           checked={state?.enabled ?? false}
           disabled={busy || !state}
@@ -141,54 +146,49 @@ export function ScheduledCleanSection({ drives }: { drives: DriveInfo[] }) {
         />
       </div>
 
-      {notice && <AlertBanner tone="success">{notice}</AlertBanner>}
-      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+      {notice && <AlertBanner tone="success">{t(notice)}</AlertBanner>}
+      {error && <AlertBanner tone="danger">{tx(error)}</AlertBanner>}
       {state?.tasksError && (
         <AlertBanner tone="warning">
-          No se pudo leer el Programador de tareas: {state.tasksError}
+          {t("scheduled.section.tasksError", { error: tx(state.tasksError) })}
         </AlertBanner>
       )}
       {state?.warnings.map((w) => (
         <AlertBanner key={w} tone="warning">
-          {w}
+          {tx(w)}
         </AlertBanner>
       ))}
 
       {state?.enabled && (
-        <>
+        <div className="sc-stagger flex flex-col gap-4">
           {state.profiles.map((p) => (
             <ProfileCard
               key={p.id}
               profile={p}
               state={state}
               busy={busy}
-              onRunNow={() =>
-                run(
-                  () => api.scheduledRunNow(p.id),
-                  "Limpieza en curso. El resultado aparecerá en el historial.",
-                )
-              }
+              onRunNow={() => run(() => api.scheduledRunNow(p.id), "scheduled.section.running")}
               onPause={(paused) => run(() => api.scheduledSetPaused(p.id, paused))}
               onPreview={() => setDialog({ kind: "preview", profile: p, enabling: false })}
               onEdit={() => setDialog({ kind: "edit", profile: p, enabling: false })}
-              onDelete={() => run(() => api.scheduledDeleteProfile(p.id), "Perfil eliminado.")}
+              onDelete={() =>
+                run(() => api.scheduledDeleteProfile(p.id), "scheduled.section.deleted")
+              }
               onElevated={(on) => run(() => api.scheduledSetElevated(p.id, on))}
             />
           ))}
           <Button className="self-start" disabled={busy} onClick={addProfile}>
             <Plus size={13} aria-hidden="true" />
-            Nuevo perfil
+            {t("scheduled.section.newProfile")}
           </Button>
-        </>
+        </div>
       )}
 
       <div className="rounded-[10px] bg-canvas border border-border-subtle px-3.5 py-2.5 flex items-center justify-between flex-wrap gap-2 text-[12px] text-fg-secondary">
-        <span>
-          El Sensor de almacenamiento de Windows puede estar activo a la vez sin conflicto.
-        </span>
+        <span>{t("scheduled.section.storageSense")}</span>
         <Button size="sm" variant="ghost" onClick={() => run(() => api.openStorageSense())}>
           <ExternalLink size={12} aria-hidden="true" />
-          Abrir Sensor de almacenamiento
+          {t("scheduled.section.openStorageSense")}
         </Button>
       </div>
 
@@ -210,7 +210,9 @@ export function ScheduledCleanSection({ drives }: { drives: DriveInfo[] }) {
           stored={state?.profiles.find((p) => p.id === dialog.profile.id) ?? null}
           catalog={catalog}
           drives={drives}
-          saveLabel={dialog.enabling ? "Ver vista previa" : "Guardar perfil"}
+          saveLabel={
+            dialog.enabling ? t("scheduled.section.seePreview") : t("scheduled.section.save")
+          }
           onSave={(p) => save(p, dialog.enabling)}
           onStoredChange={() => void reload()}
           onClose={() => setDialog(null)}

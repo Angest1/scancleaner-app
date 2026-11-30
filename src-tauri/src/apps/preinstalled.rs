@@ -19,33 +19,39 @@ const BLACKLIST: &[(&str, &str)] = &[
     ("microsoft.windowsstore", "Microsoft Store"),
     ("microsoft.storepurchaseapp", "Microsoft Store"),
     ("microsoft.services.store", "Microsoft Store"),
-    ("microsoft.desktopappinstaller", "Instalador de aplicación"),
-    ("microsoft.winget.", "Instalador de aplicación"),
+    (
+        "microsoft.desktopappinstaller",
+        "[[apps.component.appInstaller]]",
+    ),
+    ("microsoft.winget.", "[[apps.component.appInstaller]]"),
     // Holds the Linux distributions of the user.
     (
         "microsoftcorporationii.windowssubsystemforlinux",
-        "Subsistema de Windows para Linux",
+        "[[apps.component.wsl]]",
     ),
-    ("microsoft.windows.", "Componente de Windows"),
-    ("microsoftwindows.", "Componente de la shell"),
-    ("windows.", "Componente de Windows"),
-    ("microsoft.sechealthui", "Seguridad de Windows"),
-    ("microsoft.aad.", "Inicio de sesión"),
-    ("microsoft.accountscontrol", "Inicio de sesión"),
-    ("microsoft.lockapp", "Pantalla de bloqueo"),
-    ("microsoft.creddialoghost", "Inicio de sesión"),
+    ("microsoft.windows.", "[[apps.component.windows]]"),
+    ("microsoftwindows.", "[[apps.component.shell]]"),
+    ("windows.", "[[apps.component.windows]]"),
+    ("microsoft.sechealthui", "[[apps.component.security]]"),
+    ("microsoft.aad.", "[[apps.component.signIn]]"),
+    ("microsoft.accountscontrol", "[[apps.component.signIn]]"),
+    ("microsoft.lockapp", "[[apps.component.lockScreen]]"),
+    ("microsoft.creddialoghost", "[[apps.component.signIn]]"),
     ("microsoft.bioenrollment", "Windows Hello"),
-    ("microsoft.ecapp", "Componente de Windows"),
-    ("microsoft.asynctextservice", "Componente de Windows"),
-    ("microsoft.win32webviewhost", "Componente de Windows"),
-    ("microsoft.xboxgamecallableui", "Componente de Windows"),
-    ("microsoft.languageexperiencepack", "Idioma de Windows"),
+    ("microsoft.ecapp", "[[apps.component.windows]]"),
+    ("microsoft.asynctextservice", "[[apps.component.windows]]"),
+    ("microsoft.win32webviewhost", "[[apps.component.windows]]"),
+    ("microsoft.xboxgamecallableui", "[[apps.component.windows]]"),
+    (
+        "microsoft.languageexperiencepack",
+        "[[apps.component.language]]",
+    ),
     ("microsoft.microsoftedge", "Microsoft Edge"),
-    ("microsoft.ui.xaml", "Biblioteca compartida"),
-    ("microsoft.vclibs", "Biblioteca compartida"),
-    ("microsoft.net.", "Biblioteca compartida"),
-    ("microsoft.windowsappruntime", "Biblioteca compartida"),
-    ("microsoft.winappruntime", "Biblioteca compartida"),
+    ("microsoft.ui.xaml", "[[apps.component.library]]"),
+    ("microsoft.vclibs", "[[apps.component.library]]"),
+    ("microsoft.net.", "[[apps.component.library]]"),
+    ("microsoft.windowsappruntime", "[[apps.component.library]]"),
+    ("microsoft.winappruntime", "[[apps.component.library]]"),
 ];
 /// Ordinary apps that share a prefix with the components above.
 const NOT_COMPONENTS: &[&str] = &["microsoft.windows.photos", "microsoft.windows.devhome"];
@@ -89,18 +95,18 @@ pub struct PreinstalledApp {
 
 pub fn lock_reason(p: &PackageFacts, needed: &HashSet<String>) -> Option<String> {
     if p.is_system {
-        return Some("Paquete del sistema.".to_string());
+        return Some("[[apps.lock.system]]".to_string());
     }
     if p.is_framework || p.is_resource {
-        return Some("Biblioteca que usan otras apps.".to_string());
+        return Some("[[apps.lock.library]]".to_string());
     }
     if needed.contains(&p.full_name) {
-        return Some("Otra app depende de este paquete.".to_string());
+        return Some("[[apps.lock.needed]]".to_string());
     }
     let name = p.name.to_ascii_lowercase();
     // Without a readable identity there is nothing to check against.
     if name.is_empty() || p.full_name.is_empty() {
-        return Some("Paquete no identificado.".to_string());
+        return Some("[[apps.lock.unidentified]]".to_string());
     }
     if NOT_COMPONENTS.contains(&name.as_str()) {
         return None;
@@ -108,7 +114,7 @@ pub fn lock_reason(p: &PackageFacts, needed: &HashSet<String>) -> Option<String>
     BLACKLIST
         .iter()
         .find(|(prefix, _)| name.starts_with(prefix))
-        .map(|(_, what)| format!("Protegido: {what}."))
+        .map(|(_, what)| crate::msg!("apps.lock.protected", what = what))
 }
 
 fn needed_by_others(packages: &[PackageFacts]) -> HashSet<String> {
@@ -175,7 +181,7 @@ pub fn remove_apps(
                     family_name: String::new(),
                     name: wanted.clone(),
                     install_location: None,
-                    error: Some("El paquete ya no está instalado.".to_string()),
+                    error: Some("[[errors.apps.notInstalled]]".to_string()),
                 };
             };
             let error = match lock_reason(p, &needed) {
@@ -275,7 +281,7 @@ pub fn store_uri(family_name: &str) -> Result<String, String> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'));
     if !valid {
-        return Err("Paquete no válido.".to_string());
+        return Err("[[errors.apps.invalidPackage]]".to_string());
     }
     Ok(format!("ms-windows-store://pdp/?PFN={family_name}"))
 }

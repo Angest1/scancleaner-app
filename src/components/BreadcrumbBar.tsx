@@ -1,5 +1,7 @@
 import { ArrowUp, ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { BreadcrumbItem } from "../lib/ipc";
+import { tx } from "../lib/messages";
 import { Button } from "./ui/Button";
 
 interface BreadcrumbBarProps {
@@ -8,6 +10,7 @@ interface BreadcrumbBarProps {
 }
 
 export function BreadcrumbBar({ breadcrumbs, onSelectNode }: BreadcrumbBarProps) {
+  const { t } = useTranslation();
   const canGoUp = breadcrumbs.length > 1;
   const parentId = canGoUp ? breadcrumbs[breadcrumbs.length - 2].nodeId : 0;
 
@@ -18,18 +21,18 @@ export function BreadcrumbBar({ breadcrumbs, onSelectNode }: BreadcrumbBarProps)
         size="sm"
         disabled={!canGoUp}
         onClick={() => onSelectNode(parentId)}
-        title="Subir un nivel"
+        title={t("explorer.upOneLevel")}
       >
         <ArrowUp size={13} />
-        Subir
+        {t("explorer.up")}
       </Button>
 
-      <nav aria-label="Ruta actual" className="min-w-0">
+      <nav aria-label={t("explorer.currentPath")} className="min-w-0">
         <ol className="flex items-center flex-wrap gap-0.5 m-0 p-0 list-none">
           {breadcrumbs.map((bc, idx) => {
             const isLast = idx === breadcrumbs.length - 1;
             return (
-              <li key={bc.nodeId} className="inline-flex items-center gap-0.5">
+              <li key={bc.nodeId} className="sc-appear inline-flex items-center gap-0.5">
                 {idx > 0 && <ChevronRight size={13} className="text-fg-muted shrink-0" />}
                 <button
                   type="button"
@@ -41,7 +44,7 @@ export function BreadcrumbBar({ breadcrumbs, onSelectNode }: BreadcrumbBarProps)
                       : "bg-transparent border-transparent text-fg-secondary hover:bg-elevated hover:text-fg-primary"
                   }`}
                 >
-                  {bc.name}
+                  {tx(bc.name)}
                 </button>
               </li>
             );

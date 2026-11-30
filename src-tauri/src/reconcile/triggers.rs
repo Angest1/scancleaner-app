@@ -110,20 +110,20 @@ pub fn measure_real_freed_space(
         if estimated_bytes > 4 * 1024 * 1024 && real_freed_bytes < (estimated_bytes * 70 / 100) {
             let mut reasons = Vec::new();
             if pending_bg_trash {
-                reasons.push("borrado en segundo plano aún vaciando .scancleaner-trash");
+                reasons.push("[[reconcile.reason.backgroundTrash]]");
             }
             if touched_docker_vhdx {
-                reasons.push("disco virtual .vhdx de Docker/WSL sin compactar");
+                reasons.push("[[reconcile.reason.vhdx]]");
             }
             if had_locked_failures {
-                reasons.push("archivos bloqueados en uso por otro proceso");
+                reasons.push("[[reconcile.reason.locked]]");
             }
             if reasons.is_empty() {
-                reasons.push("hardlinks compartidos, compresión NTFS o copias de sombra");
+                reasons.push("[[reconcile.reason.shared]]");
             }
-            Some(format!(
-                "Diferencia entre espacio estimado y liberado real: probable causa — {}.",
-                reasons.join("; ")
+            Some(crate::msg!(
+                "reconcile.discrepancy",
+                reasons = reasons.join("; ")
             ))
         } else {
             None
@@ -296,8 +296,7 @@ pub fn watch_native_uninstall_completion(
                         path: p.to_string_lossy().into_owned(),
                         size_bytes: sz,
                         nivel: "revisar".to_string(),
-                        reason: "Restos de carpeta de instalación tras desinstalar (revisar antes de borrar)."
-                            .to_string(),
+                        reason: "[[reconcile.leftover.install]]".to_string(),
                     });
                 }
             }
@@ -314,8 +313,7 @@ pub fn watch_native_uninstall_completion(
                     path: ad.to_string_lossy().into_owned(),
                     size_bytes: sz,
                     nivel: "revisar".to_string(),
-                    reason: "Restos en AppData tras desinstalar (revisar antes de borrar)."
-                        .to_string(),
+                    reason: "[[reconcile.leftover.appData]]".to_string(),
                 });
             }
         }

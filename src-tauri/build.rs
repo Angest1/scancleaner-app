@@ -67,6 +67,8 @@ fn main() {
     println!("cargo:rerun-if-changed=icons/32x32.png");
     println!("cargo:rerun-if-changed=icons/128x128.png");
 
+    embed_locales();
+
     if std::env::var_os("CARGO_FEATURE_GUI").is_some() {
         embed_index_service();
         tauri_build::build();
@@ -94,6 +96,34 @@ fn embed_index_service() {
         built.display()
     );
     std::fs::write(out, bytes).expect("write index-service.bin");
+}
+
+/// Embeds every file of `locales/`; `src/i18n` keeps the ones in the registry (`index.json`).
+fn embed_locales() {
+    let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let dir = manifest_dir.join("..").join("locales");
+    println!("cargo:rerun-if-changed={}", dir.display());
+
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .expect("read locales/")
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    files.sort();
+    let mut code = String::from("pub static LOCALES: &[(&str, &str)] = &[\n");
+    for path in &files {
+        println!("cargo:rerun-if-changed={}", path.display());
+        let name = path.file_stem().unwrap().to_string_lossy();
+        if name != "index" {
+            code += &format!("    ({name:?}, include_str!({path:?})),\n");
+        }
+    }
+    code += &format!(
+        "];\npub static INDEX: &str = include_str!({:?});\n",
+        dir.join("index.json")
+    );
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("locales.rs");
+    std::fs::write(out, code).expect("write locales.rs");
 }
 
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {

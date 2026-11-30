@@ -38,9 +38,9 @@ pub enum PipeError {
 impl std::fmt::Display for PipeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Timeout => f.write_str("tiempo de espera agotado"),
-            Self::Stopped => f.write_str("operación cancelada"),
-            Self::Closed => f.write_str("conexión cerrada"),
+            Self::Timeout => f.write_str("timed out"),
+            Self::Stopped => f.write_str("operation canceled"),
+            Self::Closed => f.write_str("connection closed"),
             Self::Os(m) => f.write_str(m),
         }
     }
@@ -49,7 +49,7 @@ impl std::fmt::Display for PipeError {
 fn new_event() -> Result<OwnedHandle, String> {
     unsafe { CreateEventW(None, true, false, PCWSTR::null()) }
         .map(OwnedHandle)
-        .map_err(|e| format!("CreateEventW falló: {e}"))
+        .map_err(|e| format!("CreateEventW failed: {e}"))
 }
 
 /// Manual-reset event that cancels every pending pipe operation once set.
@@ -258,7 +258,7 @@ pub fn create_server_instance<'a>(
     };
     if handle == INVALID_HANDLE_VALUE {
         return Err(format!(
-            "CreateNamedPipeW falló: {}",
+            "CreateNamedPipeW failed: {}",
             windows::core::Error::from_win32()
         ));
     }
@@ -296,7 +296,7 @@ pub fn connect_client(pipe_name: &str, timeout: Duration) -> Result<PipeStream<'
             Err(e) if e.code() == ERROR_PIPE_BUSY.to_hresult() && Instant::now() < deadline => unsafe {
                 let _ = WaitNamedPipeW(PCWSTR(name_w.as_ptr()), 200);
             },
-            Err(e) => return Err(format!("Servicio de indexación no disponible: {e}")),
+            Err(e) => return Err(crate::msg!("errors.service.pipe", e = e)),
         }
     }
 }

@@ -15,13 +15,13 @@ pub fn pick_file_native() -> Result<Option<String>, String> {
         let result = (|| -> Result<Option<String>, String> {
             let dialog: IFileOpenDialog =
                 unsafe { CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL) }
-                    .map_err(|e| format!("No se pudo inicializar el selector de archivos: {e}"))?;
+                    .map_err(|e| crate::msg!("errors.picker.fileInit", e = e))?;
 
             unsafe {
                 let options = dialog.GetOptions().unwrap_or_default();
                 dialog
                     .SetOptions(options | FOS_FORCEFILESYSTEM)
-                    .map_err(|e| format!("No se pudieron configurar opciones del diálogo: {e}"))?;
+                    .map_err(|e| crate::msg!("errors.picker.options", e = e))?;
 
                 match dialog.Show(None) {
                     Ok(()) => {}
@@ -30,10 +30,10 @@ pub fn pick_file_native() -> Result<Option<String>, String> {
 
                 let item = dialog
                     .GetResult()
-                    .map_err(|e| format!("No se pudo leer el archivo seleccionado: {e}"))?;
+                    .map_err(|e| crate::msg!("errors.picker.fileRead", e = e))?;
                 let pwstr = item
                     .GetDisplayName(SIGDN_FILESYSPATH)
-                    .map_err(|e| format!("No se pudo obtener la ruta: {e}"))?;
+                    .map_err(|e| crate::msg!("errors.picker.path", e = e))?;
                 let path = pwstr.to_string().ok();
                 CoTaskMemFree(Some(pwstr.as_ptr().cast()));
                 Ok(path)
@@ -48,7 +48,7 @@ pub fn pick_file_native() -> Result<Option<String>, String> {
         result
     })
     .join()
-    .map_err(|_| "El hilo del selector de archivos falló inesperadamente.".to_string())?
+    .map_err(|_| "[[errors.picker.fileThread]]".to_string())?
 }
 
 /// Opens the native Windows folder picker (`IFileOpenDialog` with `FOS_PICKFOLDERS`)
@@ -61,13 +61,13 @@ pub fn pick_folder_native() -> Result<Option<String>, String> {
         let result = (|| -> Result<Option<String>, String> {
             let dialog: IFileOpenDialog =
                 unsafe { CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL) }
-                    .map_err(|e| format!("No se pudo inicializar el selector de carpetas: {e}"))?;
+                    .map_err(|e| crate::msg!("errors.picker.folderInit", e = e))?;
 
             unsafe {
                 let options = dialog.GetOptions().unwrap_or_default();
                 dialog
                     .SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)
-                    .map_err(|e| format!("No se pudieron configurar opciones del diálogo: {e}"))?;
+                    .map_err(|e| crate::msg!("errors.picker.options", e = e))?;
 
                 match dialog.Show(None) {
                     Ok(()) => {}
@@ -76,10 +76,10 @@ pub fn pick_folder_native() -> Result<Option<String>, String> {
 
                 let item = dialog
                     .GetResult()
-                    .map_err(|e| format!("No se pudo leer la carpeta seleccionada: {e}"))?;
+                    .map_err(|e| crate::msg!("errors.picker.folderRead", e = e))?;
                 let pwstr = item
                     .GetDisplayName(SIGDN_FILESYSPATH)
-                    .map_err(|e| format!("No se pudo obtener la ruta: {e}"))?;
+                    .map_err(|e| crate::msg!("errors.picker.path", e = e))?;
                 let path = pwstr.to_string().ok();
                 CoTaskMemFree(Some(pwstr.as_ptr().cast()));
                 Ok(path)
@@ -94,5 +94,5 @@ pub fn pick_folder_native() -> Result<Option<String>, String> {
         result
     })
     .join()
-    .map_err(|_| "El hilo del selector de carpetas falló inesperadamente.".to_string())?
+    .map_err(|_| "[[errors.picker.folderThread]]".to_string())?
 }

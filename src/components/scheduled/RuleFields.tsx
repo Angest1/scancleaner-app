@@ -1,8 +1,11 @@
+import { useTranslation } from "react-i18next";
 import type {
   CleanProfile,
   CleanProfileRule,
   ScheduledCatalogRule,
 } from "../../lib/ipcScheduledTypes";
+import { categoryLabel } from "../../lib/labels";
+import { tx } from "../../lib/messages";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { CheckRow, FieldGroup, NumberField } from "../ui/FormFields";
@@ -27,6 +30,7 @@ export function RuleFields({
   onPromote,
   onDemote,
 }: RuleFieldsProps) {
+  const { t } = useTranslation();
   const setRules = (reglas: CleanProfileRule[]) => onChange({ ...profile, reglas });
   const patch = (id: string, change: Partial<CleanProfileRule>) =>
     setRules(profile.reglas.map((r) => (r.ruleId === id ? { ...r, ...change } : r)));
@@ -34,12 +38,12 @@ export function RuleFields({
   const ordered = [...catalog].sort(
     (a, b) =>
       Number(a.nivel !== "seguro") - Number(b.nivel !== "seguro") ||
-      a.categoria.localeCompare(b.categoria) ||
-      a.nombre.localeCompare(b.nombre),
+      categoryLabel(a.categoria).localeCompare(categoryLabel(b.categoria)) ||
+      tx(a.nombre).localeCompare(tx(b.nombre)),
   );
 
   return (
-    <FieldGroup title={`Reglas (${profile.reglas.length})`}>
+    <FieldGroup title={t("scheduled.rules.title", { count: profile.reglas.length })}>
       <div className="flex flex-col rounded-[10px] border border-border-subtle overflow-hidden">
         {ordered.map((rule) => {
           const pr = profile.reglas.find((r) => r.ruleId === rule.id);
@@ -52,8 +56,8 @@ export function RuleFields({
             >
               <div className="flex items-start justify-between gap-3">
                 <CheckRow
-                  label={rule.nombre}
-                  hint={rule.categoria}
+                  label={tx(rule.nombre)}
+                  hint={categoryLabel(rule.categoria)}
                   checked={included.has(rule.id)}
                   onChange={(v) =>
                     setRules(
@@ -72,17 +76,19 @@ export function RuleFields({
                   }
                 />
                 <span className="flex flex-wrap justify-end gap-1.5 shrink-0">
-                  {rule.requiresAdmin && <Badge>Requiere admin</Badge>}
+                  {rule.requiresAdmin && <Badge>{t("scheduled.rules.needsAdmin")}</Badge>}
                   {rule.nivel === "revisar" && (
-                    <Badge tone="warning">{promoted ? "Automática" : "Revisar"}</Badge>
+                    <Badge tone="warning">
+                      {promoted ? t("scheduled.rules.automatic") : t("common.review")}
+                    </Badge>
                   )}
                 </span>
               </div>
               {pr && (
-                <div className="pl-6.5 flex items-center flex-wrap gap-x-4 gap-y-2">
+                <div className="sc-appear pl-6.5 flex items-center flex-wrap gap-x-4 gap-y-2">
                   {rule.supportsAge && (
                     <NumberField
-                      label="Antigüedad mínima"
+                      label={t("scheduled.rules.minAge")}
                       value={
                         pr.antiguedadMinHoras === null
                           ? null
@@ -90,7 +96,7 @@ export function RuleFields({
                       }
                       min={Math.ceil(rule.minAgeHours / 24)}
                       max={3650}
-                      unit="días"
+                      unit={t("common.days")}
                       placeholder="—"
                       onChange={(d) =>
                         patch(rule.id, { antiguedadMinHoras: d === null ? null : d * 24 })
@@ -98,7 +104,7 @@ export function RuleFields({
                     />
                   )}
                   <NumberField
-                    label="Solo si supera"
+                    label={t("scheduled.rules.onlyAbove")}
                     value={pr.umbralMb}
                     min={1}
                     max={10_000_000}
@@ -109,7 +115,7 @@ export function RuleFields({
                   {rule.nivel === "revisar" &&
                     (promoted ? (
                       <Button size="sm" disabled={busy} onClick={() => onDemote(rule)}>
-                        Volver a solo informar
+                        {t("scheduled.rules.backToReport")}
                       </Button>
                     ) : savedRule ? (
                       <Button
@@ -118,11 +124,11 @@ export function RuleFields({
                         disabled={busy}
                         onClick={() => onPromote(rule)}
                       >
-                        Automatizar…
+                        {t("scheduled.rules.automate")}
                       </Button>
                     ) : (
                       <span className="text-[11.5px] text-fg-secondary">
-                        Solo informa. Guarda el perfil para poder automatizarla.
+                        {t("scheduled.rules.reportOnly")}
                       </span>
                     ))}
                 </div>

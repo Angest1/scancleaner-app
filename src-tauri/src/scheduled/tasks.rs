@@ -68,7 +68,7 @@ pub fn user_task(profile: &CleanProfile, exe: &Path, user_sid: &str) -> TaskSpec
     let c = &profile.condiciones;
     TaskSpec {
         name: user_task_name(&profile.id),
-        description: format!("ScanCleaner: limpieza programada «{}».", profile.nombre),
+        description: crate::t!("scheduled.task.user", name = profile.nombre),
         exe: exe.to_path_buf(),
         arguments: user_task_arguments(&profile.id),
         enabled: !profile.pausado,
@@ -101,10 +101,7 @@ pub fn retry_task(
 ) -> TaskSpec {
     TaskSpec {
         name: retry_task_name(&profile.id),
-        description: format!(
-            "ScanCleaner: reintento de la limpieza programada «{}», pospuesta por un juego.",
-            profile.nombre
-        ),
+        description: crate::t!("scheduled.task.retry", name = profile.nombre),
         arguments: format!("{} --retry {attempt}", user_task_arguments(&profile.id)),
         run_once: Some(RunOnce { at, expires }),
         ..user_task(profile, exe, user_sid)
@@ -121,10 +118,7 @@ pub fn elevated_task(
 ) -> TaskSpec {
     TaskSpec {
         name: elevated_task_name(&profile.id),
-        description: format!(
-            "ScanCleaner: limpieza programada «{}» (solo reglas de administrador).",
-            profile.nombre
-        ),
+        description: crate::t!("scheduled.task.elevated", name = profile.nombre),
         arguments,
         highest_privileges: true,
         // TODO: verificar que el Programador de tareas aplica esta lista de acceso completa en
@@ -206,13 +200,16 @@ pub fn sync_tasks(
         }
         match backend.delete(&task.name) {
             Ok(()) => report.removed.push(task.name.clone()),
-            Err(e) if task.name.starts_with(ELEVATED_PREFIX) => report.warnings.push(format!(
-                "La tarea elevada «{}» sobra y no se pudo eliminar sin permisos de administrador: {e}",
-                task.name
+            Err(e) if task.name.starts_with(ELEVATED_PREFIX) => report.warnings.push(crate::msg!(
+                "scheduled.warning.extraElevated",
+                name = task.name,
+                e = e
             )),
-            Err(e) => report
-                .warnings
-                .push(format!("No se pudo eliminar la tarea «{}»: {e}", task.name)),
+            Err(e) => report.warnings.push(crate::msg!(
+                "scheduled.warning.deleteTask",
+                name = task.name,
+                e = e
+            )),
         }
     }
 
@@ -240,18 +237,18 @@ pub fn sync_tasks(
         }
         let name = elevated_task_name(&p.id);
         match registered.iter().find(|t| t.name == name) {
-            None => report.warnings.push(format!(
-                "Falta la tarea elevada de «{}»: vuelve a crearla (requiere administrador).",
-                p.nombre
+            None => report.warnings.push(crate::msg!(
+                "scheduled.warning.missingElevated",
+                name = p.nombre
             )),
             Some(t)
                 if !same_path(&t.exe, exe)
                     || Some(&t.arguments)
                         != super::elevated::task_arguments(p, catalog).ok().as_ref() =>
             {
-                report.warnings.push(format!(
-                    "La tarea elevada de «{}» no coincide con el perfil: vuelve a crearla (requiere administrador).",
-                    p.nombre
+                report.warnings.push(crate::msg!(
+                    "scheduled.warning.staleElevated",
+                    name = p.nombre
                 ));
             }
             Some(_) => {}

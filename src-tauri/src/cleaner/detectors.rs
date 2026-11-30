@@ -224,12 +224,12 @@ pub fn discover_cleanup_candidates_from_trees(
 
             let requires_admin = cat == CleanCategory::SystemTemp;
             let warning = if requires_admin && !elevated {
-                Some("Requiere permisos de administrador para limpiar.".to_string())
+                Some("[[cleanup.warning.adminRequired]]".to_string())
             } else if cat == CleanCategory::BrowserCache {
                 running_browsers
                     .iter()
                     .find(|b| cache.label.starts_with(b.as_str()))
-                    .map(|b| format!("{b} está abierto; ciérralo para liberar todos los archivos."))
+                    .map(|b| crate::msg!("cleanup.warning.browserOpen", browser = b))
             } else {
                 None
             };
@@ -237,7 +237,7 @@ pub fn discover_cleanup_candidates_from_trees(
             candidates.push(CleanCandidate {
                 id: cache.cache_key.clone(),
                 path,
-                display_name: cache.label.clone(),
+                display_name: cache.message(),
                 category: cat,
                 size_bytes: size,
                 item_count: items.max(1),
@@ -274,14 +274,17 @@ pub fn discover_cleanup_candidates_from_trees(
             dev_dirs.push(CleanCandidate {
                 id: format!("devdir:{}:{}", tree.volume_serial, art.node_id),
                 path,
-                display_name: format!("Artefacto {}", tree.node_name(art.node_id)),
+                display_name: crate::msg!(
+                    "cleanup.candidate.artifact",
+                    name = tree.node_name(art.node_id)
+                ),
                 category: CleanCategory::DevArtifact,
                 size_bytes: size,
                 item_count: tree.file_count[idx] as u64,
                 last_modified_ts: ts,
                 requires_admin: false,
                 warning: if recent {
-                    Some("Modificado hace menos de 7 días (proyecto activo).".to_string())
+                    Some("[[cleanup.warning.activeProject]]".to_string())
                 } else {
                     None
                 },
@@ -373,7 +376,7 @@ fn discover_cleanup_candidates_disk_fallback(
             candidates.push(CleanCandidate {
                 id: "temp:UserTemp".to_string(),
                 path: user_temp,
-                display_name: "Archivos temporales del usuario (%TEMP%)".to_string(),
+                display_name: "[[cleanup.candidate.userTemp]]".to_string(),
                 category: CleanCategory::UserTemp,
                 size_bytes: bytes,
                 item_count: count,
@@ -391,14 +394,14 @@ fn discover_cleanup_candidates_disk_fallback(
         candidates.push(CleanCandidate {
             id: "temp:SystemTemp".to_string(),
             path: win_temp.to_string_lossy().into_owned(),
-            display_name: "Archivos temporales del sistema (C:\\Windows\\Temp)".to_string(),
+            display_name: "[[cleanup.candidate.systemTemp]]".to_string(),
             category: CleanCategory::SystemTemp,
             size_bytes: bytes,
             item_count: count,
             last_modified_ts: ts,
             requires_admin: true,
             warning: if !elevated {
-                Some("Requiere permisos de administrador para limpiar.".to_string())
+                Some("[[cleanup.warning.adminRequired]]".to_string())
             } else {
                 None
             },

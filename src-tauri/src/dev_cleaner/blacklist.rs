@@ -26,7 +26,7 @@ pub fn validate_dev_target_path(
         if segments.iter().any(|&seg| seg == exact_low) {
             return Err(GuardrailViolation {
                 path: path.to_path_buf(),
-                reason: format!("Lista negra 'nunca': ruta protegida ({exact})."),
+                reason: crate::msg!("blacklist.path", exact = exact),
             });
         }
     }
@@ -40,7 +40,7 @@ pub fn validate_dev_target_path(
         {
             return Err(GuardrailViolation {
                 path: path.to_path_buf(),
-                reason: format!("Lista negra 'nunca': coincide con patrón protegido ({pat})."),
+                reason: crate::msg!("blacklist.pattern", pat = pat),
             });
         }
     }
@@ -51,14 +51,14 @@ pub fn validate_dev_target_path(
         if segments.iter().any(|&seg| seg == db_low) {
             return Err(GuardrailViolation {
                 path: path.to_path_buf(),
-                reason: format!("Lista negra 'nunca': carpeta de base de datos local ({db_name})."),
+                reason: crate::msg!("blacklist.database", dbName = db_name),
             });
         }
     }
     if norm.contains(r"\data\db") {
         return Err(GuardrailViolation {
             path: path.to_path_buf(),
-            reason: "Lista negra 'nunca': carpeta de datos de MongoDB (data\\db).".to_string(),
+            reason: "[[blacklist.mongodb]]".to_string(),
         });
     }
 
@@ -70,8 +70,7 @@ pub fn validate_dev_target_path(
     {
         return Err(GuardrailViolation {
             path: path.to_path_buf(),
-            reason: "Lista negra 'nunca': volúmenes o discos virtuales de Docker/WSL protegidos."
-                .to_string(),
+            reason: "[[blacklist.dockerVolumes]]".to_string(),
         });
     }
 
@@ -85,7 +84,7 @@ pub fn validate_dev_target_path(
         {
             return Err(GuardrailViolation {
                 path: path.to_path_buf(),
-                reason: format!("Lista negra 'nunca': archivo de código fuente (.{ext_low})."),
+                reason: crate::msg!("blacklist.sourceCode", extLow = ext_low),
             });
         }
     }
@@ -100,10 +99,7 @@ pub fn validate_dev_rule_and_command(
     spec: &BlacklistNeverSpec,
 ) -> Result<(), String> {
     if rule.nivel == SafetyLevel::Nunca {
-        return Err(format!(
-            "Regla '{}' tiene nivel 'nunca' y no puede ejecutarse.",
-            rule.id
-        ));
+        return Err(crate::msg!("blacklist.neverLevel", rule = rule.id));
     }
 
     if let Some(cmd) = command {
@@ -117,10 +113,7 @@ pub fn validate_dev_rule_and_command(
                     a == "--volumes" || a == "-v" || a == "volume"
                 });
                 if has_forbidden {
-                    return Err(
-                        "Lista negra 'nunca': prohibido usar --volumes o docker volume prune."
-                            .to_string(),
-                    );
+                    return Err("[[blacklist.dockerCommand]]".to_string());
                 }
             }
         }
@@ -128,10 +121,7 @@ pub fn validate_dev_rule_and_command(
 
     // Never allow manual deletion of Android SDK directories
     if rule.id == "android-sdk-unused" && rule.metodo.tipo != CleanMethodKind::ComandoOficial {
-        return Err(
-            "Android SDK solo puede limpiarse mediante `sdkmanager --uninstall`, nunca borrado manual."
-                .to_string(),
-        );
+        return Err("[[blacklist.androidSdk]]".to_string());
     }
 
     Ok(())

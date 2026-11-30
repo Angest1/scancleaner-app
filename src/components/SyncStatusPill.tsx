@@ -1,5 +1,7 @@
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { SyncStatusDto } from "../lib/ipcTypes";
+import { tx } from "../lib/messages";
 
 interface SyncStatusPillProps {
   status: SyncStatusDto;
@@ -18,16 +20,17 @@ export function SyncStatusPill({
   iconOnly = false,
   className = "",
 }: SyncStatusPillProps) {
+  const { t } = useTranslation();
   const hasObs = status.observations.length > 0;
   const isBusy = status.syncing;
 
   const title = hasObs
-    ? status.observations[status.observations.length - 1]
+    ? tx(status.observations[status.observations.length - 1])
     : isBusy && status.lastOrigin === "scheduledclean"
-      ? "Limpieza programada en curso…"
+      ? t("sync.scheduledRunning")
       : isBusy
-        ? "Aplicando cambios incrementales en segundo plano…"
-        : "Índice sincronizado automáticamente. Haz clic para verificar ahora.";
+        ? t("sync.applying")
+        : t("sync.ready");
 
   const toneClass = hasObs
     ? "bg-warning-soft text-warning-text border-warning-border"
@@ -41,7 +44,7 @@ export function SyncStatusPill({
       onClick={onManualSync}
       disabled={isBusy}
       title={title}
-      aria-label={isBusy ? "Sincronizando índice" : "Índice actualizado, sincronizar ahora"}
+      aria-label={isBusy ? t("sync.syncingIndex") : t("sync.syncNow")}
       className={`inline-flex items-center justify-center gap-1.5 h-8 ${
         iconOnly ? "w-8 px-0" : "px-2.5"
       } rounded-[9px] text-[12px] font-medium border transition-[background-color,color,border-color,transform] duration-140 active:scale-[0.97] ${
@@ -57,7 +60,7 @@ export function SyncStatusPill({
       )}
       {!iconOnly && (
         <span className="truncate">
-          {isBusy ? "Sincronizando…" : hasObs ? "Observación" : "Actualizado"}
+          {isBusy ? t("sync.syncing") : hasObs ? t("sync.observation") : t("sync.upToDate")}
         </span>
       )}
     </button>

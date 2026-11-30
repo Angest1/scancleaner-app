@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
-pub const STOPPED_DETAIL: &str = "Detenido antes de este elemento al salir de la app.";
+pub const STOPPED_DETAIL: &str = "[[errors.stoppedOnExit]]";
 
 pub fn request() {
     STOP.store(true, Ordering::SeqCst);

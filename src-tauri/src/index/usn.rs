@@ -154,7 +154,7 @@ fn open_volume_handle(drive_root: &str) -> Result<HANDLE, String> {
         .chars()
         .next()
         .filter(|c| c.is_ascii_alphabetic())
-        .ok_or_else(|| format!("Drive inválido para USN: {drive_root}"))?;
+        .ok_or_else(|| format!("Invalid drive for USN: {drive_root}"))?;
     let vol_path = format!(r"\\.\{}:", ch.to_ascii_uppercase());
     let wide: Vec<u16> = vol_path.encode_utf16().chain(std::iter::once(0)).collect();
     let handle = unsafe {
@@ -168,9 +168,9 @@ fn open_volume_handle(drive_root: &str) -> Result<HANDLE, String> {
             None,
         )
     }
-    .map_err(|e| format!("No se pudo abrir volumen {vol_path} para USN: {e}"))?;
+    .map_err(|e| format!("Could not open volume {vol_path} for USN: {e}"))?;
     if handle == INVALID_HANDLE_VALUE {
-        return Err(format!("Handle inválido para {vol_path}"));
+        return Err(format!("Invalid handle for {vol_path}"));
     }
     Ok(handle)
 }
@@ -194,7 +194,7 @@ pub fn query_usn_journal_for_root(drive_root: &str) -> Result<UsnJournalInfo, St
     unsafe {
         let _ = CloseHandle(handle);
     }
-    res.map_err(|e| format!("FSCTL_QUERY_USN_JOURNAL falló: {e}"))?;
+    res.map_err(|e| format!("FSCTL_QUERY_USN_JOURNAL failed: {e}"))?;
     Ok(UsnJournalInfo {
         usn_journal_id: out.UsnJournalID,
         first_usn: out.FirstUsn,
@@ -257,7 +257,7 @@ impl UsnJournalReader for WinUsnJournalReader {
                 unsafe {
                     let _ = CloseHandle(handle);
                 }
-                return Err(format!("FSCTL_READ_USN_JOURNAL falló: {e}"));
+                return Err(format!("FSCTL_READ_USN_JOURNAL failed: {e}"));
             }
             if bytes_ret < 8 {
                 break;
@@ -327,13 +327,13 @@ pub fn sync_tree_with_usn(
 
     if tree.usn_journal_id == 0 {
         return UsnSyncOutcome::NeedsFullRescan {
-            reason: "Snapshot no tiene UsnJournalID previo.".to_string(),
+            reason: "The snapshot has no previous UsnJournalID.".to_string(),
         };
     }
     if info.usn_journal_id != tree.usn_journal_id {
         return UsnSyncOutcome::NeedsFullRescan {
             reason: format!(
-                "UsnJournalID cambió (guardado={}, actual={}): journal recreado.",
+                "UsnJournalID changed (saved={}, current={}): journal recreated.",
                 tree.usn_journal_id, info.usn_journal_id
             ),
         };
@@ -341,7 +341,7 @@ pub fn sync_tree_with_usn(
     if tree.last_usn < info.first_usn {
         return UsnSyncOutcome::NeedsFullRescan {
             reason: format!(
-                "USN guardado ({}) anterior a FirstUsn ({}): journal truncado.",
+                "Saved USN ({}) is older than FirstUsn ({}): journal truncated.",
                 tree.last_usn, info.first_usn
             ),
         };

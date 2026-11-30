@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Rows3, Rows4 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 export type TableDensity = "compact" | "comfortable";
 export type SortDir = "asc" | "desc";
@@ -10,14 +11,15 @@ export function DensityToggle({
   density: TableDensity;
   onChange: (next: TableDensity) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <fieldset
-      aria-label="Densidad de filas"
+      aria-label={t("common.rowDensity")}
       className="m-0 inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-elevated border border-border-default"
     >
       <button
         type="button"
-        title="Vista compacta"
+        title={t("common.compactView")}
         aria-pressed={density === "compact"}
         onClick={() => onChange("compact")}
         className={`inline-flex items-center gap-1 h-6.5 px-2 rounded-[6px] text-[11.5px] font-medium border cursor-pointer transition-colors ${
@@ -27,11 +29,11 @@ export function DensityToggle({
         }`}
       >
         <Rows4 size={12} />
-        <span className="hidden sm:inline">Compacta</span>
+        <span className="hidden sm:inline">{t("common.compact")}</span>
       </button>
       <button
         type="button"
-        title="Vista cómoda"
+        title={t("common.comfortableView")}
         aria-pressed={density === "comfortable"}
         onClick={() => onChange("comfortable")}
         className={`inline-flex items-center gap-1 h-6.5 px-2 rounded-[6px] text-[11.5px] font-medium border cursor-pointer transition-colors ${
@@ -41,7 +43,7 @@ export function DensityToggle({
         }`}
       >
         <Rows3 size={12} />
-        <span className="hidden sm:inline">Cómoda</span>
+        <span className="hidden sm:inline">{t("common.comfortable")}</span>
       </button>
     </fieldset>
   );

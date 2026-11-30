@@ -253,11 +253,11 @@ impl Storage {
         let older = all
             .iter()
             .find(|s| s.id == older_id)
-            .ok_or_else(|| format!("Snapshot {older_id} no encontrado"))?;
+            .ok_or_else(|| crate::msg!("errors.history.snapshotNotFound", id = older_id))?;
         let newer = all
             .iter()
             .find(|s| s.id == newer_id)
-            .ok_or_else(|| format!("Snapshot {newer_id} no encontrado"))?;
+            .ok_or_else(|| crate::msg!("errors.history.snapshotNotFound", id = newer_id))?;
 
         let mut dir_map: std::collections::HashMap<String, (u64, u64)> =
             std::collections::HashMap::new();

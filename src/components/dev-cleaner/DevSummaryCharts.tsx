@@ -1,11 +1,24 @@
 import { BarChart3, ChevronDown } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
 import type { DevRuleCategory, DevScanReport } from "../../lib/ipc";
+import { categoryLabel } from "../../lib/labels";
 import { DonutChart } from "../charts/DonutChart";
 import { HorizontalBarChart } from "../charts/HorizontalBarChart";
 import { Card } from "../ui/Card";
 import { Collapse } from "../ui/Collapse";
+
+export const DEV_CATEGORY_ORDER: DevRuleCategory[] = [
+  "Node",
+  "Python",
+  "PHP",
+  "Android",
+  "Docker",
+  "IDE",
+  "Testing",
+  "Sistema",
+];
 
 export const DEV_CATEGORY_COLORS: Record<DevRuleCategory, string> = {
   Node: "#22c55e",
@@ -25,6 +38,7 @@ interface DevSummaryChartsProps {
 }
 
 export function DevSummaryCharts({ report, onSelectCategory }: DevSummaryChartsProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(true);
   const hasData = Boolean(report && report.totalRecoverableBytes > 0);
 
@@ -37,8 +51,8 @@ export function DevSummaryCharts({ report, onSelectCategory }: DevSummaryChartsP
     .sort((a, b) => b[1].bytes - a[1].bytes)
     .map(([cat, info]) => ({
       key: cat,
-      label: cat,
-      sublabel: `${info.count} ítems`,
+      label: categoryLabel(cat),
+      sublabel: t("dev.charts.items", { count: info.count }),
       value: info.bytes,
       valueLabel: formatBytes(info.bytes),
       color: DEV_CATEGORY_COLORS[cat],
@@ -57,7 +71,7 @@ export function DevSummaryCharts({ report, onSelectCategory }: DevSummaryChartsP
             <div className="flex items-center gap-2">
               <BarChart3 size={15} className="text-accent" />
               <span className="text-[13.5px] font-semibold text-fg-primary group-hover:text-accent transition-colors">
-                Distribución recuperable (Seguro vs. Revisar y por ecosistema)
+                {t("dev.charts.title")}
               </span>
             </div>
             <ChevronDown
@@ -73,18 +87,18 @@ export function DevSummaryCharts({ report, onSelectCategory }: DevSummaryChartsP
                   size={132}
                   strokeWidth={16}
                   centerValue={formatBytes(report.totalRecoverableBytes)}
-                  centerLabel="Recuperable"
+                  centerLabel={t("dev.charts.recoverable")}
                   segments={[
                     {
                       key: "seguro",
-                      label: "Nivel Seguro",
+                      label: t("dev.charts.safeLevel"),
                       value: report.safeRecoverableBytes,
                       valueLabel: formatBytes(report.safeRecoverableBytes),
                       color: "var(--success)",
                     },
                     {
                       key: "revisar",
-                      label: "Nivel Revisar",
+                      label: t("dev.charts.reviewLevel"),
                       value: report.reviewRecoverableBytes,
                       valueLabel: formatBytes(report.reviewRecoverableBytes),
                       color: "var(--warning)",

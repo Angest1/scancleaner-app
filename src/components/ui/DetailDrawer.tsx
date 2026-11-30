@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { useExitGhost } from "../../hooks/useExitGhost";
 import { Button } from "./Button";
 
 interface DetailDrawerProps {
@@ -20,13 +22,18 @@ export function DetailDrawer({
   footer,
   children,
 }: DetailDrawerProps) {
+  const { t } = useTranslation();
   const titleId = useId();
   const [closing, setClosing] = useState(false);
   const timerRef = useRef<number | undefined>(undefined);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const leftRef = useRef(false);
+  useExitGhost(overlayRef, leftRef, "drawer");
 
   const requestClose = useCallback(() => {
     if (closing) return;
     setClosing(true);
+    leftRef.current = true;
     timerRef.current = window.setTimeout(() => {
       onClose();
     }, 160);
@@ -48,6 +55,7 @@ export function DetailDrawer({
 
   const content = (
     <div
+      ref={overlayRef}
       className={`fixed inset-0 z-100 flex justify-end bg-black/40 backdrop-blur-[3px] ${
         closing ? "animate-backdrop-out pointer-events-none" : "animate-backdrop-in"
       }`}
@@ -80,12 +88,17 @@ export function DetailDrawer({
             </div>
             {subtitle && <p className="m-0 mt-0.5 text-[12px] text-fg-secondary">{subtitle}</p>}
           </div>
-          <Button variant="ghost" size="icon" onClick={requestClose} aria-label="Cerrar inspector">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={requestClose}
+            aria-label={t("common.closeInspector")}
+          >
             <X size={15} />
           </Button>
         </div>
 
-        <div className="p-5 flex-1 overflow-auto overscroll-contain flex flex-col gap-4">
+        <div className="sc-stagger p-5 flex-1 overflow-auto overscroll-contain flex flex-col gap-4">
           {children}
         </div>
 

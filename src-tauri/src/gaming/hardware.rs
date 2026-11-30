@@ -117,7 +117,7 @@ impl SystemProbe for WinProbe {
             }
         }
         if out.is_empty() {
-            return Err("Sin adaptadores de hardware.".into());
+            return Err("[[errors.gaming.noAdapters]]".into());
         }
         Ok(out.into_iter().map(|(_, gpu)| gpu).collect())
     }
@@ -136,10 +136,10 @@ impl SystemProbe for WinProbe {
                 continue;
             }
             let current = mode(&device, ENUM_CURRENT_SETTINGS)
-                .ok_or_else(|| "Windows no dio el modo actual.".to_string())?;
+                .ok_or_else(|| "[[errors.gaming.noMode]]".to_string())?;
             // 0 and 1 mean "the default of the hardware".
             if current.dmDisplayFrequency <= 1 {
-                return Err("Windows no dio la frecuencia actual.".into());
+                return Err("[[errors.gaming.noFrequency]]".into());
             }
             let mut best = current.dmDisplayFrequency;
             for number in 0.. {
@@ -155,13 +155,13 @@ impl SystemProbe for WinProbe {
                 }
             }
             out.push(Display {
-                nombre: format!("Pantalla {}", out.len() + 1),
+                nombre: crate::msg!("gaming.settings.display", number = out.len() + 1),
                 actual_hz: current.dmDisplayFrequency,
                 maxima_hz: best,
             });
         }
         if out.is_empty() {
-            return Err("Sin pantallas activas.".into());
+            return Err("[[errors.gaming.noDisplays]]".into());
         }
         Ok(out)
     }

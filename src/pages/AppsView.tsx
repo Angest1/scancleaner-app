@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AppDetailDrawer } from "../components/apps/AppDetailDrawer";
 import { AppLeftoversBanner } from "../components/apps/AppLeftoversBanner";
 import { AppsAnalyticsCard } from "../components/apps/AppsAnalyticsCard";
@@ -26,8 +27,10 @@ import {
   type TableDensity,
 } from "../components/ui/TableToolbar";
 import { useDeferredReorder } from "../hooks/useDeferredReorder";
+import { useEntrance } from "../hooks/useEntrance";
 import { formatBytes } from "../lib/format";
 import { type InstalledApp, type UninstallLeftoverSuggestion, api } from "../lib/ipc";
+import { tx } from "../lib/messages";
 
 type SortKey = "name" | "source" | "size";
 
@@ -37,6 +40,7 @@ interface AppsViewProps {
 }
 
 export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewProps) {
+  const { t } = useTranslation();
   const [apps, setApps] = useState<InstalledApp[]>([]);
   const [leftovers, setLeftovers] = useState<UninstallLeftoverSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -111,6 +115,7 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
 
   const getAppKey = useCallback((a: InstalledApp) => a.id, []);
   const { items: stableApps, containerProps } = useDeferredReorder(filtered, getAppKey, 1000);
+  const rowsIn = useEntrance(stableApps.length > 0, filter);
   const rowHeight = density === "compact" ? 44 : 58;
 
   const virtualizer = useVirtualizer({
@@ -127,21 +132,18 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
         appName: app.name,
         installLocation: app.installLocation,
       })
-      .then((msg) => setStatusMsg(`${msg} (vigilando finalización automática en el Registro…)`))
+      .then((msg) => setStatusMsg(t("apps.watching", { message: tx(msg) })))
       .catch((err) => setStatusMsg(String(err)));
   };
 
   return (
-    <div className="flex flex-col gap-4 min-h-[calc(100vh-110px)]">
+    <div className="sc-stagger flex flex-col gap-4 min-h-[calc(100vh-110px)]">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="m-0 text-[18px] font-semibold tracking-[-0.02em] text-fg-primary">
-            Aplicaciones instaladas
+            {t("apps.title")}
           </h1>
-          <p className="m-0 mt-1 text-[13px] text-fg-secondary text-pretty">
-            Inventario combinado Win32 y Microsoft Store / MSIX resuelto al instante desde el índice
-            en memoria.
-          </p>
+          <p className="m-0 mt-1 text-[13px] text-fg-secondary text-pretty">{t("apps.subtitle")}</p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -149,25 +151,25 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
             onClick={() => api.openWindowsAppsSettings().catch((e) => setStatusMsg(String(e)))}
           >
             <ExternalLink size={13} />
-            Configuración de Windows
+            {t("apps.windowsSettings")}
           </Button>
           <Button variant="primary" onClick={() => loadApps(true)} disabled={loading}>
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-            {loading ? "Actualizando…" : "Actualizar"}
+            {loading ? t("drives.refreshing") : t("common.refresh")}
           </Button>
         </div>
       </div>
 
       <Collapse open={Boolean(statusMsg)}>
-        {statusMsg && <AlertBanner tone="info">{statusMsg}</AlertBanner>}
+        {statusMsg && <AlertBanner tone="info">{tx(statusMsg)}</AlertBanner>}
       </Collapse>
 
       <InlineActivityBanner
         active={loading}
         variant={apps.length === 0 ? "centered" : "floating"}
         delayMs={apps.length === 0 ? 180 : 280}
-        title="Consultando inventario de aplicaciones instaladas…"
-        detail="Leyendo Registro Win32, paquetes Store/MSIX y tamaños desde los volúmenes indexados."
+        title={t("apps.loading")}
+        detail={t("apps.loadingHint")}
       />
 
       <AppLeftoversBanner leftovers={leftovers} onQueueCleanup={onQueueLeftoverCleanup} />
@@ -195,9 +197,9 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
             name="app-search"
             autoComplete="off"
             spellCheck={false}
-            aria-label="Buscar aplicación o editor"
+            aria-label={t("apps.search")}
             className="w-full h-8 pl-8 pr-8 rounded-[8px] bg-canvas border border-border-default text-[12.5px] text-fg-primary placeholder:text-fg-muted focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/30 transition-colors"
-            placeholder="Buscar aplicación o editor…"
+            placeholder={t("apps.searchPlaceholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -205,7 +207,7 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
             <button
               type="button"
               onClick={() => setSearch("")}
-              aria-label="Limpiar búsqueda"
+              aria-label={t("common.clearSearch")}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg-primary bg-transparent border-0 p-0.5 cursor-pointer"
             >
               <X size={13} />
@@ -215,11 +217,11 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
 
         <div className="flex items-center gap-2 flex-wrap">
           <SegmentedControl
-            ariaLabel="Filtrar por origen"
+            ariaLabel={t("history.runs.filter")}
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: "Todas", count: apps.length },
+              { value: "all", label: t("apps.all"), count: apps.length },
               { value: "win32", label: "Win32", count: stats.win32Count },
               { value: "store_msix", label: "Store / MSIX", count: stats.msixCount },
             ]}
@@ -231,8 +233,8 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
       {loading && apps.length === 0 ? null : filtered.length === 0 ? (
         <EmptyState
           icon={<AppWindow size={18} />}
-          title="Sin aplicaciones coincidentes"
-          description="Ajusta el término de búsqueda o cambia el filtro de origen."
+          title={t("apps.empty")}
+          description={t("apps.emptyHint")}
           action={
             (search || filter !== "all") && (
               <Button
@@ -241,16 +243,13 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
                   setFilter("all");
                 }}
               >
-                Restablecer filtros
+                {t("apps.resetFilters")}
               </Button>
             )
           }
         />
       ) : (
-        <Card
-          padded={false}
-          className="sc-reveal overflow-hidden flex-1 flex flex-col min-h-[420px]"
-        >
+        <Card padded={false} className="overflow-hidden flex-1 flex flex-col min-h-[420px]">
           <div
             ref={parentRef}
             {...containerProps}
@@ -258,32 +257,35 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
           >
             <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_90px_40px] md:grid-cols-[minmax(0,1fr)_84px_124px_142px] items-center gap-2 px-3.5 py-2.5 border-b border-border-default bg-shell backdrop-blur-md">
               <SortHeaderButton
-                label="Aplicación"
+                label={t("apps.app")}
                 active={sortKey === "name"}
                 dir={sortDir}
                 onClick={() => handleSort("name")}
               />
               <div className="hidden md:flex">
                 <SortHeaderButton
-                  label="Origen"
+                  label={t("apps.origin")}
                   active={sortKey === "source"}
                   dir={sortDir}
                   onClick={() => handleSort("source")}
                 />
               </div>
               <SortHeaderButton
-                label="Tamaño"
+                label={t("apps.size")}
                 active={sortKey === "size"}
                 dir={sortDir}
                 align="right"
                 onClick={() => handleSort("size")}
               />
               <span className="text-right text-[11.5px] font-medium text-fg-muted">
-                <span className="hidden md:inline">Acciones</span>
+                <span className="hidden md:inline">{t("explorer.table.actions")}</span>
               </span>
             </div>
 
-            <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
+            <div
+              className={rowsIn}
+              style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}
+            >
               {virtualizer.getVirtualItems().map((vRow) => {
                 const app = stableApps[vRow.index];
                 if (!app) return null;
@@ -318,7 +320,9 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
                           <span className="md:hidden">
                             {app.source === "store_msix" ? "MSIX" : "Win32"} ·
                           </span>
-                          <span className="truncate">{app.publisher || "Editor desconocido"}</span>
+                          <span className="truncate">
+                            {app.publisher || t("apps.unknownPublisher")}
+                          </span>
                         </div>
                       )}
                     </button>
@@ -331,15 +335,17 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
 
                     <div className="text-right">
                       <div className="mono font-medium text-[12.5px] text-fg-primary">
-                        {app.sizeSource === "unknown" ? "N/D" : formatBytes(app.sizeBytes)}
+                        {app.sizeSource === "unknown"
+                          ? t("apps.notAvailableShort")
+                          : formatBytes(app.sizeBytes)}
                       </div>
                       {density === "comfortable" && (
                         <div className="text-[11px] text-fg-muted">
                           {app.sizeSource === "measured"
-                            ? "Medido"
+                            ? t("apps.measured")
                             : app.sizeSource === "estimated"
-                              ? "Estimado"
-                              : "Restringido"}
+                              ? t("apps.estimated")
+                              : t("apps.restricted")}
                         </div>
                       )}
                     </div>
@@ -348,15 +354,15 @@ export function AppsView({ syncRevision = 0, onQueueLeftoverCleanup }: AppsViewP
                       <div className="hidden md:flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-140">
                         <Button variant="danger" size="sm" onClick={() => handleUninstall(app)}>
                           <Trash2 size={12} />
-                          Desinstalar
+                          {t("preinstalled.modal.uninstall")}
                         </Button>
                       </div>
                       <Button
                         variant="ghost"
                         size="icon"
                         onClick={() => setInspected(app)}
-                        title="Ver detalles de la aplicación"
-                        aria-label={`Detalles de ${app.name}`}
+                        title={t("apps.details")}
+                        aria-label={t("apps.detailsOf", { name: app.name })}
                       >
                         <MoreHorizontal size={14} />
                       </Button>

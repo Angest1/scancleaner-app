@@ -13,6 +13,7 @@ fn drive(root: &str, free_gb: u64, total_gb: u64, low: bool) -> TrayDrive {
 
 fn snapshot() -> Snapshot {
     Snapshot {
+        lang: "es",
         drives: vec![
             drive(r"C:\", 120, 1024, false),
             drive(r"D:\", 500, 1024, false),
@@ -164,6 +165,30 @@ fn quick_clean_waits_for_the_cleanup_in_progress() {
     s.work = Work::Idle;
     s.leaving = true;
     assert!(!find(&s, QUICK_CLEAN).unwrap().1 && !find(&s, QUIT).unwrap().1);
+}
+
+#[test]
+fn changing_the_language_changes_every_text_without_rebuilding_the_menu() {
+    let mut es = snapshot();
+    es.work = Work::Cleaning(Some(40));
+    es.review_bytes = 3 * GIB;
+    es.last_run_failed = true;
+    let en = Snapshot {
+        lang: "en",
+        ..es.clone()
+    };
+    assert_eq!(
+        en.tooltip(),
+        "ScanCleaner\nC: 120 GB free of 1.0 TB\nCleaning: 40%\nThe last cleanup failed"
+    );
+    assert_eq!(find(&es, QUIT).unwrap().0, "Salir");
+    assert_eq!(find(&en, QUIT).unwrap().0, "Exit");
+    let (a, b) = (es.menu(), en.menu());
+    // The tray compares both menus: each text that differs is written in place.
+    assert!(same_shape(&a, &b));
+    for (x, y) in a.iter().zip(&b).filter(|(x, _)| **x != Entry::Separator) {
+        assert_ne!(x, y);
+    }
 }
 
 #[test]

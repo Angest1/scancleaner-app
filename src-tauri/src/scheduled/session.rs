@@ -127,7 +127,7 @@ pub fn start_run(
         .profile(profile_id)
         .filter(|p| attended || (config.enabled && p.activo && !p.pausado))
         .cloned()
-        .ok_or("El perfil no existe o no está activo.")?;
+        .ok_or("[[errors.scheduled.profileInactive]]")?;
     start_profile_run(app, profile, ScheduledCatalog::load()?, attended)
 }
 
@@ -241,14 +241,14 @@ fn answer(app: &tauri::AppHandle, req: AppRequest) -> AppResponse {
                 }
                 Some(None) => AppResponse::Running,
                 None => AppResponse::Error {
-                    message: "Ejecución desconocida.".to_string(),
+                    message: "[[errors.scheduled.unknownRun]]".to_string(),
                 },
             }
         }
         AppRequest::OpenRun { run_id } => {
             if uuid::Uuid::parse_str(&run_id).is_err() {
                 return AppResponse::Error {
-                    message: "Ejecución desconocida.".to_string(),
+                    message: "[[errors.scheduled.unknownRun]]".to_string(),
                 };
             }
             open_run(app, &run_id);
@@ -271,7 +271,7 @@ fn answer(app: &tauri::AppHandle, req: AppRequest) -> AppResponse {
         AppRequest::OpenPage { page } => {
             if !OPEN_PAGES.contains(&page.as_str()) {
                 return AppResponse::Error {
-                    message: "Página desconocida.".to_string(),
+                    message: "[[errors.scheduled.unknownPage]]".to_string(),
                 };
             }
             background::open_page(app, &page);
@@ -303,7 +303,7 @@ pub fn start(app: &tauri::AppHandle) {
     if !is_elevated() {
         let served = app.clone();
         if let Err(e) = serve(move |req| answer(&served, req)) {
-            diagnostics::log_warn(&format!("Delegación entre instancias no disponible: {e}"));
+            diagnostics::log_warn(&format!("Delegation between instances not available: {e}"));
         }
     }
     let app = app.clone();

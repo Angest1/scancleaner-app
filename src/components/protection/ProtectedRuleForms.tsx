@@ -1,6 +1,8 @@
 import { FilePlus2, FolderPlus, Plus, SearchCheck } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { type ProtectionResult, type ProtectionType, api } from "../../lib/ipc";
+import { tx } from "../../lib/messages";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
@@ -12,6 +14,7 @@ interface ProtectedRuleFormsProps {
 }
 
 export function ProtectedRuleForms({ onAdded, onError }: ProtectedRuleFormsProps) {
+  const { t } = useTranslation();
   const [patron, setPatron] = useState("");
   const [tipo, setTipo] = useState<ProtectionType>("carpeta-recursiva");
   const [motivo, setMotivo] = useState("");
@@ -87,40 +90,40 @@ export function ProtectedRuleForms({ onAdded, onError }: ProtectedRuleFormsProps
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
       <Card>
         <h2 className="m-0 text-[14px] font-semibold text-fg-primary mb-2.5">
-          Agregar ruta o patrón protegido
+          {t("protection.form.addTitle")}
         </h2>
         <form onSubmit={handleAdd} className="flex flex-col gap-2.5">
           <div className="flex gap-2 flex-wrap">
             <Button size="sm" onClick={handlePickFolder}>
               <FolderPlus size={13} />
-              Carpeta…
+              {t("protection.form.folder")}
             </Button>
             <Button size="sm" onClick={handlePickFile}>
               <FilePlus2 size={13} />
-              Archivo…
+              {t("protection.form.file")}
             </Button>
             <select
               className="h-8 px-2.5 rounded-[7px] bg-canvas border border-border-default text-[12px] text-fg-primary focus:border-accent focus:outline-none"
               value={tipo}
               onChange={(e) => setTipo(e.target.value as ProtectionType)}
             >
-              <option value="carpeta-recursiva">Carpeta recursiva</option>
-              <option value="archivo">Archivo exacto</option>
-              <option value="glob">Patrón glob (*)</option>
+              <option value="carpeta-recursiva">{t("protection.form.recursive")}</option>
+              <option value="archivo">{t("protection.form.exact")}</option>
+              <option value="glob">{t("protection.form.glob")}</option>
             </select>
           </div>
 
           <input
             type="text"
             className="h-9 px-3 rounded-[7px] bg-canvas border border-border-default mono text-[12px] text-fg-primary placeholder:text-fg-muted focus:border-accent focus:outline-none"
-            placeholder="Ej: E:\Proyectos\produccion  o  *.kdbx"
+            placeholder={t("protection.form.patternPlaceholder")}
             value={patron}
             onChange={(e) => setPatron(e.target.value)}
           />
           <input
             type="text"
             className="h-9 px-3 rounded-[7px] bg-canvas border border-border-default text-[12.5px] text-fg-primary placeholder:text-fg-muted focus:border-accent focus:outline-none"
-            placeholder="Motivo (ej: Bóveda de contraseñas)"
+            placeholder={t("protection.form.reasonPlaceholder")}
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
           />
@@ -133,18 +136,21 @@ export function ProtectedRuleForms({ onAdded, onError }: ProtectedRuleFormsProps
                 checked={allDrives}
                 onChange={(e) => setAllDrives(e.target.checked)}
               />
-              Aplicar en todas las unidades
+              {t("protection.form.allDrives")}
             </label>
             <Button type="submit" variant="primary" size="sm" disabled={!patron.trim()}>
               <Plus size={13} />
-              Agregar regla
+              {t("protection.form.add")}
             </Button>
           </div>
 
           {previewCount !== null && (
             <div className="text-[11.5px] text-accent">
-              Coincidencias en el escaneo actual:{" "}
-              <strong className="mono">{previewCount.toLocaleString()}</strong> rutas.
+              <Trans
+                i18nKey="protection.form.matches"
+                count={previewCount}
+                components={{ b: <strong className="mono" /> }}
+              />
             </div>
           )}
         </form>
@@ -152,19 +158,19 @@ export function ProtectedRuleForms({ onAdded, onError }: ProtectedRuleFormsProps
 
       <Card>
         <h2 className="m-0 text-[14px] font-semibold text-fg-primary mb-2.5">
-          Probar una ruta contra el motor
+          {t("protection.form.testTitle")}
         </h2>
         <form onSubmit={handleTest} className="flex gap-2 flex-wrap">
           <input
             type="text"
             className="flex-1 min-w-[200px] h-9 px-3 rounded-[7px] bg-canvas border border-border-default mono text-[12px] text-fg-primary placeholder:text-fg-muted focus:border-accent focus:outline-none"
-            placeholder="Pega cualquier ruta (ej: C:\Windows\System32\cmd.exe)"
+            placeholder={t("protection.form.testPlaceholder")}
             value={testPath}
             onChange={(e) => setTestPath(e.target.value)}
           />
           <Button type="submit" size="sm" disabled={!testPath.trim()}>
             <SearchCheck size={13} />
-            Probar
+            {t("protection.form.test")}
           </Button>
         </form>
         {testResult && (
@@ -172,12 +178,14 @@ export function ProtectedRuleForms({ onAdded, onError }: ProtectedRuleFormsProps
             <AlertBanner tone={testResult.protected ? "warning" : "success"}>
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge tone={testResult.protected ? "warning" : "success"}>
-                  {testResult.protected ? "PROTEGIDA" : "NO PROTEGIDA"}
+                  {testResult.protected
+                    ? t("protection.form.protected")
+                    : t("protection.form.notProtected")}
                 </Badge>
                 <span className="text-[12.5px]">
                   {testResult.protected
-                    ? `${testResult.reason ?? "Bloqueada"}${testResult.entry?.patron ? ` (${testResult.entry.patron})` : ""}`
-                    : "No coincide con ninguna regla de protección."}
+                    ? `${tx(testResult.reason) || t("protection.form.blocked")}${testResult.entry?.patron ? ` (${testResult.entry.patron})` : ""}`
+                    : t("protection.form.noMatch")}
                 </span>
               </div>
             </AlertBanner>

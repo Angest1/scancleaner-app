@@ -109,7 +109,7 @@ pub fn refresh_estimates(app: &AppHandle) {
                         *v = Estimates::from_report(&report);
                     }
                 }
-                Err(e) => diagnostics::log_warn(&format!("Estimación para la bandeja: {e}")),
+                Err(e) => diagnostics::log_warn(&format!("Tray estimate: {e}")),
             }
             cache.busy.store(false, Ordering::SeqCst);
         });

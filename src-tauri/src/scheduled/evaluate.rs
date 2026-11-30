@@ -574,7 +574,7 @@ impl RuleCtx<'_> {
         }
         let info = build_docker_wsl_info(self.deps.runner);
         if !info.docker_available || !info.daemon_running {
-            return Err("Docker no está corriendo; no se inicia.".to_string());
+            return Err("[[scheduled.skip.dockerOff]]".to_string());
         }
         let found = resolve_non_project_rules(
             std::slice::from_ref(self.rule),
@@ -645,7 +645,7 @@ impl RuleCtx<'_> {
                 reason = Some(r.clone());
             } else if c.method != self.rule.metodo.tipo {
                 // Without its official tool the manual flow deletes the whole cache instead.
-                reason = Some("Su herramienta oficial no está disponible.".to_string());
+                reason = Some("[[scheduled.skip.toolMissing]]".to_string());
             } else if !c.path.contains(':') || self.drive_ok(Path::new(&c.path)) {
                 found.push(c.clone());
             }
@@ -684,13 +684,17 @@ impl RuleCtx<'_> {
                 if !self.system_drive_ok() {
                     return Ok(Vec::new());
                 }
-                let target = Path::new("WinSxS (vía DISM oficial)");
+                let target = Path::new(crate::dev_cleaner::resolver::WINSXS_TARGET);
                 let mut c = candidate_for(self.rule, target, 0, 1, 0);
                 c.command = self.rule.metodo.comando.clone();
                 Ok(vec![pipeline_item(c)])
             }
             _ if self.rule.categoria == RuleCategory::Gaming => self.gaming_items(),
-            _ => self.found_items(&report.ok_or("No se pudo analizar la regla.")?.candidates),
+            _ => self.found_items(
+                &report
+                    .ok_or("[[scheduled.skip.analysisFailed]]")?
+                    .candidates,
+            ),
         }
     }
 }
@@ -808,15 +812,18 @@ pub fn evaluate_profile(profile: &CleanProfile, mode: RunMode, deps: &EvalDeps) 
         };
         let result = gate.map_err(str::to_string).and_then(|rule| {
             if deps.dev_config.disabled_rule_ids.contains(&rule.id) {
-                return Err("Regla desactivada en Limpieza Dev.".to_string());
+                return Err("[[scheduled.skip.ruleDisabled]]".to_string());
             }
             if drives.is_empty() {
-                return Err("Ninguna unidad cumple las condiciones del perfil.".to_string());
+                return Err("[[scheduled.skip.noDrive]]".to_string());
             }
             let blocking =
                 matching_blocking_processes(&rule.precondiciones.blocking_processes, &running);
             if !blocking.is_empty() {
-                return Err(format!("Proceso en ejecución: {}.", blocking.join(", ")));
+                return Err(crate::msg!(
+                    "scheduled.skip.process",
+                    processes = blocking.join(", ")
+                ));
             }
             let age_hours = deps.catalog.effective_age_hours(rule, pr);
             let ctx = RuleCtx {
@@ -830,11 +837,11 @@ pub fn evaluate_profile(profile: &CleanProfile, mode: RunMode, deps: &EvalDeps) 
             let total: u64 = items.iter().map(|i| i.candidate.size_bytes).sum();
             if let Some(mb) = pr.umbral_mb {
                 if total < mb.saturating_mul(1024 * 1024) {
-                    return Err(format!("Por debajo del umbral de {mb} MB."));
+                    return Err(crate::msg!("scheduled.skip.belowThreshold", mb = mb));
                 }
             }
             if items.is_empty() {
-                return Err("Nada que limpiar ahora.".to_string());
+                return Err("[[scheduled.skip.nothing]]".to_string());
             }
             Ok(items)
         });

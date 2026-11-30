@@ -100,7 +100,7 @@ pub fn sweep(dir: &Path, shell: &dyn IconShell) {
 pub fn claim(window: isize) {
     OWN.store(window, Ordering::SeqCst);
     if let Err(e) = note(&notes_dir(), window) {
-        crate::diagnostics::log_warn(&format!("No se pudo anotar el ícono de la bandeja: {e}"));
+        crate::diagnostics::log_warn(&format!("Could not record the tray icon: {e}"));
     }
 }
 

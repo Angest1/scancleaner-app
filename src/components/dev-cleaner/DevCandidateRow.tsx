@@ -1,7 +1,10 @@
 import { Lock, MoreHorizontal, Terminal } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes, formatUnixTs } from "../../lib/format";
 import type { DevCandidate } from "../../lib/ipc";
+import { categoryLabel } from "../../lib/labels";
+import { tx } from "../../lib/messages";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { DetailDrawer, DetailField } from "../ui/DetailDrawer";
@@ -24,6 +27,7 @@ export function DevCandidateRow({
   onToggle,
   onRelaunchAdmin,
 }: DevCandidateRowProps) {
+  const { t } = useTranslation();
   const [inspecting, setInspecting] = useState(false);
 
   return (
@@ -47,21 +51,26 @@ export function DevCandidateRow({
           />
           <div className="min-w-0 flex-1 flex flex-col gap-1">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-medium text-[13px] text-fg-primary">{item.nombre}</span>
-              <Badge tone={item.nivel === "seguro" ? "success" : "warning"}>{item.nivel}</Badge>
-              {item.noGitRepo && <Badge tone="warning">Sin repo Git</Badge>}
+              <span className="font-medium text-[13px] text-fg-primary">{tx(item.nombre)}</span>
+              <Badge tone={item.nivel === "seguro" ? "success" : "warning"}>
+                {t(item.nivel === "seguro" ? "common.safe" : "common.review")}
+              </Badge>
+              {item.noGitRepo && <Badge tone="warning">{t("dev.row.noGit")}</Badge>}
               {item.projectAgeDays !== null && (
-                <Badge>Sin cambios hace {item.projectAgeDays} d</Badge>
+                <Badge>{t("dev.row.unchanged", { count: item.projectAgeDays })}</Badge>
               )}
             </div>
 
             <PathDisplay path={item.path} maxChars={58} className="text-[11.5px] text-fg-muted" />
 
             <div className="text-[11.5px] text-fg-secondary truncate">
-              <span className="text-accent font-medium">Regeneración:</span> {item.comoRegenerar}
+              <span className="text-accent font-medium">{t("dev.row.regeneration")}</span>{" "}
+              {tx(item.comoRegenerar)}
             </div>
 
-            {item.warning && <div className="text-[11.5px] text-warning-text">{item.warning}</div>}
+            {item.warning && (
+              <div className="text-[11.5px] text-warning-text">{tx(item.warning)}</div>
+            )}
           </div>
         </label>
 
@@ -84,8 +93,8 @@ export function DevCandidateRow({
             variant="ghost"
             size="icon"
             onClick={() => setInspecting(true)}
-            title="Ver detalles y comando"
-            aria-label={`Inspeccionar ${item.nombre}`}
+            title={t("dev.row.details")}
+            aria-label={t("dev.row.inspect", { name: tx(item.nombre) })}
           >
             <MoreHorizontal size={14} />
           </Button>
@@ -94,25 +103,29 @@ export function DevCandidateRow({
 
       {inspecting && (
         <DetailDrawer
-          title={item.nombre}
-          subtitle={`Categoría: ${item.categoria}`}
-          badge={<Badge tone={item.nivel === "seguro" ? "success" : "warning"}>{item.nivel}</Badge>}
+          title={tx(item.nombre)}
+          subtitle={t("dev.row.category", { category: categoryLabel(item.categoria) })}
+          badge={
+            <Badge tone={item.nivel === "seguro" ? "success" : "warning"}>
+              {t(item.nivel === "seguro" ? "common.safe" : "common.review")}
+            </Badge>
+          }
           onClose={() => setInspecting(false)}
-          footer={<Button onClick={() => setInspecting(false)}>Cerrar</Button>}
+          footer={<Button onClick={() => setInspecting(false)}>{t("common.close")}</Button>}
         >
-          <DetailField label="Tamaño estimado">
+          <DetailField label={t("dev.row.estimatedSize")}>
             <span className="mono text-[18px] font-semibold text-accent">
-              {item.sizeBytes > 0 ? formatBytes(item.sizeBytes) : "Calculado al ejecutar"}
+              {item.sizeBytes > 0 ? formatBytes(item.sizeBytes) : t("dev.row.computedOnRun")}
             </span>
           </DetailField>
-          <DetailField label="Ruta completa">
+          <DetailField label={t("dev.row.fullPath")}>
             <div className="p-2.5 rounded-[8px] bg-canvas border border-border-default">
               <PathDisplay path={item.path} maxChars={120} />
             </div>
           </DetailField>
-          <DetailField label="Cómo regenerar">{item.comoRegenerar}</DetailField>
+          <DetailField label={t("dev.row.howToRegenerate")}>{tx(item.comoRegenerar)}</DetailField>
           {item.command && (
-            <DetailField label="Comando oficial">
+            <DetailField label={t("dev.row.officialCommand")}>
               <div className="p-2.5 rounded-[8px] bg-canvas border border-border-default mono text-[12px] text-accent flex items-center gap-2 break-all">
                 <Terminal size={13} className="shrink-0" />
                 <span>{item.command.join(" ")}</span>
@@ -120,13 +133,13 @@ export function DevCandidateRow({
             </DetailField>
           )}
           {item.warning && (
-            <DetailField label="Advertencia">
-              <span className="text-warning-text">{item.warning}</span>
+            <DetailField label={t("dev.row.warning")}>
+              <span className="text-warning-text">{tx(item.warning)}</span>
             </DetailField>
           )}
           {item.blockedReason && (
-            <DetailField label="Motivo de bloqueo">
-              <span className="text-danger-text">{item.blockedReason}</span>
+            <DetailField label={t("dev.row.blockReason")}>
+              <span className="text-danger-text">{tx(item.blockedReason)}</span>
             </DetailField>
           )}
         </DetailDrawer>

@@ -3,6 +3,7 @@
 use chrono::{DateTime, Local};
 use std::path::Path;
 
+use crate::i18n;
 use crate::scheduled::profile::ScheduledConfig;
 use crate::scheduled::tasks::{task_statuses, user_task_name, RegisteredTask, TaskBackend};
 
@@ -35,7 +36,7 @@ pub fn describe(config: &ScheduledConfig, registered: &[RegisteredTask]) -> Sche
         .into_iter()
         .filter_map(|t| DateTime::parse_from_rfc3339(&t.next_run?).ok())
         .min();
-    Schedule::On(next.map(|d| d.with_timezone(&Local).format("%d/%m/%Y %H:%M").to_string()))
+    Schedule::On(next.map(|d| i18n::format_date_time(i18n::current(), d.with_timezone(&Local))))
 }
 
 #[cfg(test)]
@@ -106,11 +107,10 @@ mod tests {
     fn describes_what_the_task_scheduler_says() {
         let mut c = config();
         let when = "2026-12-01T13:00:00-05:00";
-        let expected = DateTime::parse_from_rfc3339(when)
+        let local = DateTime::parse_from_rfc3339(when)
             .unwrap()
-            .with_timezone(&Local)
-            .format("%d/%m/%Y %H:%M")
-            .to_string();
+            .with_timezone(&Local);
+        let expected = i18n::format_date_time(i18n::current(), local);
         assert_eq!(
             describe(&c, &[task(Some(when), true)]),
             Schedule::On(Some(expected))

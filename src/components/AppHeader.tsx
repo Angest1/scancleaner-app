@@ -12,6 +12,10 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { usePresence } from "../hooks/usePresence";
+import { useSlidingThumb } from "../hooks/useSlidingThumb";
 import type { ElevationStatus, SyncStatusDto } from "../lib/ipc";
 import { ElevationBanner } from "./ElevationBanner";
 import { SyncStatusPill } from "./SyncStatusPill";
@@ -31,16 +35,16 @@ export type NavPage =
   | "settings";
 
 const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
-  { id: "home", label: "Inicio", icon: Home },
-  { id: "explorer", label: "Explorador", icon: FolderTree },
-  { id: "cleaner", label: "Limpieza", icon: Sparkles },
-  { id: "dev_cleaner", label: "Dev", icon: Code2 },
-  { id: "gaming", label: "Gaming", icon: Gamepad2 },
-  { id: "apps", label: "Apps", icon: AppWindow },
-  { id: "preinstalled", label: "Preinstaladas", icon: PackageMinus },
-  { id: "protected", label: "Protegidas", icon: ShieldCheck },
-  { id: "history", label: "Historial", icon: History },
-  { id: "settings", label: "Ajustes", icon: Settings },
+  { id: "home", label: "nav.home", icon: Home },
+  { id: "explorer", label: "nav.explorer", icon: FolderTree },
+  { id: "cleaner", label: "nav.cleanerShort", icon: Sparkles },
+  { id: "dev_cleaner", label: "nav.devShort", icon: Code2 },
+  { id: "gaming", label: "nav.gaming", icon: Gamepad2 },
+  { id: "apps", label: "nav.appsShort", icon: AppWindow },
+  { id: "preinstalled", label: "nav.preinstalledShort", icon: PackageMinus },
+  { id: "protected", label: "nav.protectedShort", icon: ShieldCheck },
+  { id: "history", label: "nav.history", icon: History },
+  { id: "settings", label: "nav.settings", icon: Settings },
 ];
 
 interface AppHeaderProps {
@@ -72,15 +76,20 @@ export function AppHeader({
   onRelaunchAdmin,
   onToggleTheme,
 }: AppHeaderProps) {
+  const { t } = useTranslation();
+  const navRef = useRef<HTMLElement>(null);
+  const thumbRef = useRef<HTMLSpanElement>(null);
+  const menu = usePresence(mobileMenuOpen);
+  useSlidingThumb(navRef, thumbRef, page);
   return (
     <header className="xl:hidden relative z-30 shrink-0 h-14 px-4 sm:px-6 bg-shell backdrop-blur-md border-b border-border-subtle">
       <div className="h-full max-w-[1440px] mx-auto flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={() => onSelectPage("home")}
             className="flex items-center gap-2.5 bg-transparent border-0 p-1 -ml-1 rounded-[9px] cursor-pointer hover:opacity-90 transition-opacity"
-            title="Ir a Inicio"
+            title={t("nav.goHome")}
           >
             <BrandMark size={28} />
             <div className="text-left leading-tight">
@@ -92,20 +101,27 @@ export function AppHeader({
               </div>
               <div className="text-[10.5px] text-fg-muted hidden sm:block">
                 {scanningDrive
-                  ? `Escaneando ${scanningDrive}`
+                  ? t("nav.scanning", { scanningDrive })
                   : activeDriveRoot
-                    ? `Unidad: ${activeDriveRoot}`
+                    ? t("nav.drive", { activeDriveRoot })
                     : "Windows Disk Suite"}
               </div>
             </div>
           </button>
         </div>
 
-        {/* Unified segmented navigation bar matching the 32px / 9px control grammar */}
+        {/* Unified segmented navigation bar matching the 32px / 9px control grammar: only icons until
+            the labels fit. It scrolls before covering the brand, however long a language is. */}
         <nav
-          aria-label="Navegación principal"
-          className="hidden lg:flex items-center gap-0.5 p-1 rounded-[11px] bg-elevated/90 border border-border-default"
+          ref={navRef}
+          aria-label={t("nav.main")}
+          className="relative hidden lg:flex min-w-0 overflow-x-auto [scrollbar-width:none] items-center gap-0.5 p-1 rounded-[11px] bg-elevated/90 border border-border-default"
         >
+          <span
+            ref={thumbRef}
+            aria-hidden="true"
+            className="sc-thumb rounded-[8px] bg-tile border border-accent-border shadow-[0_1px_4px_-1px_rgba(32,28,76,0.14)]"
+          />
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
@@ -114,15 +130,18 @@ export function AppHeader({
                 key={item.id}
                 type="button"
                 aria-current={active ? "page" : undefined}
+                data-active={active}
+                aria-label={t(item.label)}
+                title={t(item.label)}
                 onClick={() => onSelectPage(item.id)}
-                className={`inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-[8px] text-[12px] font-medium cursor-pointer border transition-[background-color,color,border-color,transform] duration-140 active:scale-[0.97] ${
+                className={`relative inline-flex shrink-0 items-center h-7.5 px-2.5 rounded-[8px] text-[12px] font-medium cursor-pointer border border-transparent bg-transparent transition-[background-color,color,transform] duration-140 active:scale-[0.97] ${
                   active
-                    ? "bg-tile text-accent border-accent-border shadow-[0_1px_4px_-1px_rgba(32,28,76,0.14)]"
-                    : "bg-transparent text-fg-secondary border-transparent hover:text-fg-primary hover:bg-panel/60"
+                    ? "text-accent"
+                    : "text-fg-secondary hover:text-fg-primary hover:bg-panel/60"
                 }`}
               >
-                <Icon size={13} className="shrink-0 hidden min-[1180px]:block" aria-hidden="true" />
-                <span>{item.label}</span>
+                <Icon size={13} className="shrink-0 min-[1180px]:hidden" aria-hidden="true" />
+                <span className="hidden min-[1180px]:inline">{t(item.label)}</span>
               </button>
             );
           })}
@@ -141,16 +160,24 @@ export function AppHeader({
           <button
             type="button"
             onClick={onToggleMobileMenu}
-            aria-label={mobileMenuOpen ? "Cerrar menú" : "Abrir menú"}
+            aria-label={mobileMenuOpen ? t("nav.closeMenu") : t("nav.openMenu")}
             className="lg:hidden w-8 h-8 rounded-[9px] bg-elevated/85 border border-border-default hover:border-border-strong grid place-items-center text-fg-primary cursor-pointer transition-[background-color,border-color,transform] duration-140 active:scale-[0.97]"
           >
-            {mobileMenuOpen ? <X size={15} /> : <Menu size={15} />}
+            {mobileMenuOpen ? (
+              <X key="x" size={15} className="sc-icon-swap" />
+            ) : (
+              <Menu key="menu" size={15} className="sc-icon-swap" />
+            )}
           </button>
         </div>
       </div>
 
-      {mobileMenuOpen && (
-        <div className="lg:hidden absolute left-4 right-4 top-[60px] z-50 rounded-[12px] bg-tile border border-border-default p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5 animate-popover-in shadow-[var(--shadow-floating)]">
+      {menu.mounted && (
+        <div
+          data-open={menu.visible}
+          inert={!mobileMenuOpen}
+          className="sc-popover lg:hidden absolute left-4 right-4 top-[60px] z-50 rounded-[12px] bg-tile border border-border-default p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5 shadow-[var(--shadow-floating)]"
+        >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
@@ -167,7 +194,7 @@ export function AppHeader({
                 }`}
               >
                 <Icon size={14} aria-hidden="true" />
-                <span>{item.label}</span>
+                <span>{t(item.label)}</span>
               </button>
             );
           })}

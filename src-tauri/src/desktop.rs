@@ -30,14 +30,16 @@ use crate::scanner::fallback_walk::{reconcile_subtree_fallback, reconcile_watche
 use crate::scanner::model::FileSystemType;
 use crate::scanner::{scan_directory_with_options, ScanOptions};
 use crate::service::client::{ping_service, ServiceUsnJournalReader};
+use crate::settings::AppSettings;
 use crate::startup::{parse_startup_args, StartupMode};
 use crate::state::AppState;
 use crate::storage::{default_db_path, Storage};
 
 use crate::scheduled::delegate::{app_is_open, AppRequest};
-use crate::{background, commands, diagnostics, scheduled, service};
+use crate::{background, commands, diagnostics, i18n, scheduled, service};
 
-const WINDOW_TITLE: &str = "ScanCleaner — Analizador y Limpiador de Discos";
+/// Title of the versions without tray: a second launch still looks for their window.
+const LEGACY_WINDOW_TITLE: &str = "ScanCleaner — Analizador y Limpiador de Discos";
 
 /// Detects Windows system light/dark theme from registry so the hidden WebView2 window
 /// initializes with the exact theme canvas color (`#f4f3fb` light / `#0a0c13` dark) — zero white flash.
@@ -113,7 +115,7 @@ fn build_main_window(app: &tauri::AppHandle, data_dir: PathBuf) -> tauri::Result
     // Created HIDDEN (`visible(false)`) with exact theme background color to prevent any white flash!
     // Shown via `cmd_show_main_window` once the first screen paints.
     WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
-        .title(WINDOW_TITLE)
+        .title(crate::t!("app.windowTitle"))
         .inner_size(1240.0, 820.0)
         .min_inner_size(980.0, 660.0)
         .center()
@@ -358,7 +360,7 @@ fn start_background_sync_workers(app_handle: tauri::AppHandle) {
                             st.syncing = false;
                             st.pending_batches = rem_after;
                             st.observations.push(format!(
-                                "Reconciliación diferida en {} (reintento automático).",
+                                "Reconciliation deferred on {} (automatic retry).",
                                 batch.volume
                             ));
                             if st.observations.len() > 8 {
@@ -510,6 +512,7 @@ fn start_background_sync_workers(app_handle: tauri::AppHandle) {
 pub fn run() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mode = parse_startup_args(&args);
+    i18n::set_language(&AppSettings::load().language);
     // Elevated actions come first: they must not write to the user's log folder.
     match &mode {
         StartupMode::ElevatedClean { profile_id, plan } => {
@@ -591,12 +594,12 @@ pub fn run() {
         startup.background
     ));
 
-    let mut gate = WinGate::new(WINDOW_TITLE, startup.relaunch);
+    let mut gate = WinGate::new(LEGACY_WINDOW_TITLE, startup.relaunch);
     match acquire(&mut gate, startup.relaunch, startup.background) {
         Launch::Continue => {}
         Launch::HandedOver => return,
         Launch::Unresponsive => {
-            diagnostics::log_warn("Otra instancia está abierta y no responde.");
+            diagnostics::log_warn("Another instance is open and does not answer.");
             if !startup.background {
                 instance::explain_unresponsive();
             }
@@ -604,7 +607,7 @@ pub fn run() {
         }
     }
 
-    let storage = Storage::open(default_db_path()).expect("No se pudo inicializar SQLite");
+    let storage = Storage::open(default_db_path()).expect("Could not initialize SQLite");
     let app_state = AppState::new(storage, startup.drive);
     let start_in_tray = startup.background;
     let background_state = Background::default();
@@ -695,6 +698,7 @@ pub fn run() {
             commands::cmd_open_virtual_memory,
             commands::cmd_open_power_options,
             commands::cmd_run_powercfg_elevated,
+            commands::language::cmd_get_language,
             commands::cmd_get_app_settings,
             commands::cmd_save_app_settings,
             commands::cmd_service_status,

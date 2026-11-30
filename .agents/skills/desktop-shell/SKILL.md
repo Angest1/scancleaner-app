@@ -47,12 +47,16 @@ src-tauri/windows-hooks.nsh          quita las tareas programadas y el inicio co
 src-tauri/src/apps/mod.rs            apps instaladas y desinstalación nativa
 src-tauri/src/state.rs               estado compartido
 src-tauri/src/index/snapshot.rs      snapshots con magic, versión y CRC32
-src-tauri/build.rs                   manifiesto y recursos
+src-tauri/build.rs                   manifiesto, recursos y `locales/` incrustados
+src-tauri/src/i18n/                  idioma de Windows, mensajes `[[clave|var=valor]]` y formatos
+src-tauri/src/commands/language.rs   idioma activo y cambio sin reiniciar
+locales/                             textos de la ventana, la bandeja y los avisos
+scripts/check-translations.mjs       `pnpm check-translations`, también en CI
 src/lib/ipc.ts                       cliente IPC tipado
 src/lib/ipcTypes.ts                  tipos compartidos
 index.html                           script inline de tema (hash en la CSP)
 package.json                         scripts y packageManager
-.github/workflows/ci.yml             CI en Windows
+.github/workflows/ci.yml             CI en Windows, más el job de traducciones
 .agents/rules/release-portable.md    procedimiento del portable
 ```
 
@@ -63,6 +67,10 @@ package.json                         scripts y packageManager
 - Un comando nuevo valida sus argumentos en Rust, corre en `spawn_blocking` si toca disco y devuelve datos paginados o proyectados. El árbol completo nunca cruza el puente.
 - `pnpm tauri build` compila primero el servicio (`pnpm build:service`) y lo incrusta; la feature `gui` agrupa todo lo que usa Tauri.
 - El único gestor es pnpm (versión en `packageManager`). Los hooks de Tauri, la CI, el README y la regla del portable usan pnpm.
+- El motor no devuelve textos traducidos: `crate::msg!("clave", var = …)` dentro del mismo `String`. `crate::t!` solo donde el texto sale de la app (bandeja, avisos, tareas, título). Los logs van en inglés.
+- El idioma sale de `locales/index.json` (registro único, también para la detección). `main.tsx` espera `cmd_get_language` antes de pintar.
+- Las pruebas de Rust corren en inglés; para comprobar otro idioma, `i18n::resolve_in`.
+- Cambiar el idioma reescribe las tareas de usuario si la limpieza programada está activa; las elevadas lo hacen al recrearse.
 - Las actions de CI van fijadas por commit con la versión en comentario.
 
 - `cmd_gaming_open` recibe el id de un ítem y una posición; el destino sale del catálogo compilado. `cmd_gaming_open_source` solo abre enlaces del catálogo.

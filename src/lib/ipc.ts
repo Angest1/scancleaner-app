@@ -298,6 +298,8 @@ export const api = {
   openPowerOptions: () => invoke<void>("cmd_open_power_options"),
   runPowercfgElevated: (action: PowercfgAction) =>
     invoke<string>("cmd_run_powercfg_elevated", { action }),
+  /** The language in use, once the choice of the user is applied. */
+  getLanguage: () => invoke<string>("cmd_get_language"),
   getAppSettings: () => invoke<AppSettings>("cmd_get_app_settings"),
   saveAppSettings: (settings: AppSettings) =>
     invoke<AppSettings>("cmd_save_app_settings", { settings }),

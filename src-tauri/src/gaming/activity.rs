@@ -12,7 +12,7 @@ use windows::Win32::UI::Shell::{
 use crate::dev_cleaner::process::{CommandOutput, CommandRunner};
 
 /// Name the gaming rules list in `blockingProcesses`; `GameAwareRunner` reports it.
-pub const GAME_RUNNING: &str = "juego en curso";
+pub const GAME_RUNNING: &str = "[[gaming.running]]";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

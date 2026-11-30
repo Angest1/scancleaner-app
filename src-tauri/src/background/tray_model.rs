@@ -1,7 +1,8 @@
 //! What the tray says: tooltip, menu and icon state, computed from a snapshot.
 
 use super::icons::IconKind;
-use crate::scheduled::toast::human_bytes;
+use crate::i18n::{self, bytes, resolve_in};
+use crate::msg;
 
 /// The shell's buffer holds 128 UTF-16 units including the terminator.
 const TOOLTIP_UNITS: usize = 127;
@@ -29,11 +30,11 @@ impl TrayDrive {
         self.root.trim_end_matches('\\')
     }
     fn text(&self) -> String {
-        format!(
-            "{} {} libres de {}",
-            self.letter(),
-            human_bytes(self.free),
-            human_bytes(self.total)
+        msg!(
+            "tray.drive",
+            drive = self.letter(),
+            free = bytes(self.free),
+            total = bytes(self.total)
         )
     }
 }
@@ -56,8 +57,10 @@ pub enum Schedule {
     On(Option<String>),
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Snapshot {
+    /// Changing it is enough for the tray to show the new texts.
+    pub lang: &'static str,
     pub drives: Vec<TrayDrive>,
     pub system_root: String,
     pub work: Work,
@@ -66,6 +69,21 @@ pub struct Snapshot {
     pub schedule: Schedule,
     /// The app is leaving: nothing new starts.
     pub leaving: bool,
+}
+
+impl Default for Snapshot {
+    fn default() -> Self {
+        Self {
+            lang: i18n::current(),
+            drives: Vec::new(),
+            system_root: String::new(),
+            work: Work::default(),
+            last_run_failed: false,
+            review_bytes: 0,
+            schedule: Schedule::default(),
+            leaving: false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,21 +96,21 @@ pub enum Entry {
     Separator,
 }
 
-fn item(id: &str, text: impl Into<String>, enabled: bool) -> Entry {
-    Entry::Item {
-        id: id.to_string(),
-        text: text.into(),
-        enabled,
-    }
-}
-
 impl Snapshot {
+    fn item(&self, id: &str, message: &str, enabled: bool) -> Entry {
+        Entry::Item {
+            id: id.to_string(),
+            text: resolve_in(self.lang, message),
+            enabled,
+        }
+    }
+
     fn status(&self) -> String {
         match self.work {
-            Work::Cleaning(Some(p)) => format!("Limpieza en curso: {p} %"),
-            Work::Cleaning(None) => "Limpieza en curso…".to_string(),
-            Work::Syncing => "Sincronizando…".to_string(),
-            Work::Idle => "Al día".to_string(),
+            Work::Cleaning(Some(p)) => msg!("tray.status.cleaningPercent", percent = p),
+            Work::Cleaning(None) => msg!("tray.status.cleaning"),
+            Work::Syncing => msg!("tray.status.syncing"),
+            Work::Idle => msg!("tray.status.idle"),
         }
     }
 
@@ -105,10 +123,10 @@ impl Snapshot {
             .collect();
         let mut out = Vec::new();
         if !low.is_empty() {
-            out.push(format!("Poco espacio: {}", low.join(", ")));
+            out.push(msg!("tray.alert.lowSpace", drives = low.join(", ")));
         }
         if self.last_run_failed {
-            out.push("La última limpieza falló".to_string());
+            out.push(msg!("tray.alert.lastRunFailed"));
         }
         out
     }
@@ -132,54 +150,45 @@ impl Snapshot {
             lines.push(self.status());
         }
         lines.extend(self.alerts());
-        clip(&lines.join("\n"))
+        clip(&resolve_in(self.lang, &lines.join("\n")))
     }
 
     pub fn menu(&self) -> Vec<Entry> {
-        let mut out = vec![item(OPEN, "Abrir ScanCleaner", true), Entry::Separator];
+        let mut out = vec![
+            self.item(OPEN, "[[tray.menu.open]]", true),
+            Entry::Separator,
+        ];
         for d in &self.drives {
-            out.push(item(&format!("drive_{}", d.letter()), d.text(), false));
+            out.push(self.item(&format!("drive_{}", d.letter()), &d.text(), false));
         }
-        out.push(item(STATUS, self.status(), false));
+        out.push(self.item(STATUS, &self.status(), false));
         out.push(Entry::Separator);
         let cleaning = matches!(self.work, Work::Cleaning(_));
-        out.push(item(
+        out.push(self.item(
             QUICK_CLEAN,
-            "Limpieza rápida",
+            "[[tray.menu.quickClean]]",
             !cleaning && !self.leaving,
         ));
         if self.review_bytes > 0 {
-            out.push(item(
-                REVIEW,
-                format!(
-                    "Ver ítems para revisar ({})",
-                    human_bytes(self.review_bytes)
-                ),
-                true,
-            ));
+            let text = msg!("tray.menu.review", size = bytes(self.review_bytes));
+            out.push(self.item(REVIEW, &text, true));
         }
-        out.push(item(
-            NEXT_RUN,
-            format!(
-                "Próxima limpieza programada: {}",
-                match &self.schedule {
-                    Schedule::Off => "Desactivada",
-                    Schedule::Paused => "En pausa",
-                    Schedule::On(Some(when)) => when,
-                    Schedule::On(None) => "según la condición del perfil",
-                }
-            ),
-            false,
-        ));
+        let next = match &self.schedule {
+            Schedule::Off => msg!("tray.menu.nextRun.off"),
+            Schedule::Paused => msg!("tray.menu.nextRun.paused"),
+            Schedule::On(Some(when)) => msg!("tray.menu.nextRun.at", when = when),
+            Schedule::On(None) => msg!("tray.menu.nextRun.event"),
+        };
+        out.push(self.item(NEXT_RUN, &next, false));
         out.push(match self.schedule {
-            Schedule::Paused => item(PAUSE, "Reanudar limpiezas programadas", true),
-            Schedule::On(_) => item(PAUSE, "Pausar limpiezas programadas", true),
-            Schedule::Off => item(PAUSE, "Pausar limpiezas programadas", false),
+            Schedule::Paused => self.item(PAUSE, "[[tray.menu.resume]]", true),
+            Schedule::On(_) => self.item(PAUSE, "[[tray.menu.pause]]", true),
+            Schedule::Off => self.item(PAUSE, "[[tray.menu.pause]]", false),
         });
         out.extend([
             Entry::Separator,
-            item(SETTINGS, "Configuración", true),
-            item(QUIT, "Salir", !self.leaving),
+            self.item(SETTINGS, "[[tray.menu.settings]]", true),
+            self.item(QUIT, "[[tray.menu.exit]]", !self.leaving),
         ]);
         out
     }

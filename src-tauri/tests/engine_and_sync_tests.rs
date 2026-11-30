@@ -1101,7 +1101,11 @@ fn memory_regression_slot_recycling_incremental_diff_and_snapshot_compaction() {
     fs::write(proj.join("package.json"), br#"{"name":"demo"}"#).unwrap();
     fs::write(nm.join("pkg").join("index.js"), vec![b'x'; 8192]).unwrap();
     for i in 0..25 {
-        fs::write(sibling_heavy.join(format!("asset_{i}.bin")), vec![b'z'; 1024]).unwrap();
+        fs::write(
+            sibling_heavy.join(format!("asset_{i}.bin")),
+            vec![b'z'; 1024],
+        )
+        .unwrap();
     }
 
     let catalog = scancleaner_lib::dev_cleaner::schema::DevRulesCatalog::load_embedded().ok();

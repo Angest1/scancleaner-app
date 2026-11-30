@@ -1,8 +1,11 @@
 import { listen } from "@tauri-apps/api/event";
 import { ShieldBan, Terminal, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { formatBytes } from "../lib/format";
 import type { CleanupProgressEvent, DevCleanupPlan, DevCleanupResult } from "../lib/ipc";
+import { modeLabel, statusLabel } from "../lib/labels";
+import { tx } from "../lib/messages";
 import { ActionProgressStage } from "./ui/ActionMotion";
 import { Badge } from "./ui/Badge";
 import { Button } from "./ui/Button";
@@ -28,6 +31,7 @@ export function DevCleanupModal({
   onExecute,
   onClose,
 }: DevCleanupModalProps) {
+  const { t } = useTranslation();
   const [liveProgress, setLiveProgress] = useState<CleanupProgressEvent | null>(null);
 
   useEffect(() => {
@@ -56,18 +60,16 @@ export function DevCleanupModal({
 
   const footer = result ? (
     <Button variant="primary" onClick={onClose}>
-      Cerrar
+      {t("common.close")}
     </Button>
   ) : executing ? (
-    <div className="text-[12px] text-fg-muted">
-      Limpieza en progreso — espera a que finalicen los comandos oficiales…
-    </div>
+    <div className="text-[12px] text-fg-muted">{t("dev.modal.inProgress")}</div>
   ) : (
     <>
-      <Button onClick={onClose}>Cancelar</Button>
+      <Button onClick={onClose}>{t("common.cancel")}</Button>
       <Button variant="danger" disabled={plan.items.length === 0} onClick={onExecute}>
         <Trash2 size={14} />
-        Confirmar y ejecutar Limpieza Dev
+        {t("dev.modal.confirm")}
       </Button>
     </>
   );
@@ -75,11 +77,7 @@ export function DevCleanupModal({
   return (
     <Modal
       title={
-        result
-          ? "Resultado — Limpieza Dev"
-          : executing
-            ? "Ejecutando Limpieza Dev…"
-            : "Dry-run obligatorio — Limpieza Dev"
+        result ? t("dev.modal.result") : executing ? t("dev.modal.running") : t("dev.modal.dryRun")
       }
       onClose={executing ? () => {} : onClose}
       footer={footer}
@@ -88,8 +86,8 @@ export function DevCleanupModal({
       {executing && !result ? (
         <div key="executing" className="animate-stage-swap">
           <ActionProgressStage
-            title="Ejecutando plan de Limpieza Dev…"
-            subtitle="Las carpetas grandes se vacían en segundo plano y los comandos oficiales se ejecutan con protección anti-bloqueo."
+            title={t("dev.modal.runningPlan")}
+            subtitle={t("dev.modal.runningPlanHint")}
             progress={liveProgress}
             totalItemsFallback={plan.items.length}
             totalBytesFallback={plan.totalEstimatedBytes}
@@ -99,21 +97,24 @@ export function DevCleanupModal({
         <div key="result" className="animate-stage-swap flex flex-col gap-3.5">
           <AlertBanner tone={result.failedCount > 0 ? "warning" : "success"}>
             <div className="font-semibold text-fg-primary">
-              Espacio liberado real:{" "}
+              {t("cleanup.modal.realFreed")}{" "}
               <span className="mono">
                 {formatBytes(result.realFreedBytes ?? result.totalFreedBytes)}
               </span>{" "}
               <span className="text-[12px] font-normal text-fg-secondary">
-                (estimado: {formatBytes(result.totalEstimatedBytes)})
+                {t("cleanup.modal.estimated", { size: formatBytes(result.totalEstimatedBytes) })}
               </span>
             </div>
             <div className="text-[12px] text-fg-secondary mt-0.5 tabular">
-              Completados: {result.succeededCount} · Omitidos/Bloqueados: {result.skippedCount} ·
-              Fallidos: {result.failedCount}
+              {t("dev.modal.counts", {
+                completed: result.succeededCount,
+                skipped: result.skippedCount,
+                failed: result.failedCount,
+              })}
             </div>
             {result.discrepancyExplanation && (
               <div className="text-[11.5px] text-warning-text mt-1">
-                {result.discrepancyExplanation}
+                {tx(result.discrepancyExplanation)}
               </div>
             )}
           </AlertBanner>
@@ -125,13 +126,16 @@ export function DevCleanupModal({
                 className="px-3 py-2 rounded-[7px] bg-canvas border border-border-subtle flex items-start justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <div className="font-medium text-[12.5px] text-fg-primary">{o.nombre}</div>
+                  <div className="font-medium text-[12.5px] text-fg-primary">{tx(o.nombre)}</div>
                   <div className="mono text-[11.5px] text-fg-muted break-all">{o.path}</div>
                   <div className="mono text-[11px] text-fg-secondary mt-0.5">
-                    Método: {o.methodLabel} · Liberado: {formatBytes(o.freedBytes)}
+                    {t("dev.modal.itemResult", {
+                      method: modeLabel(o.methodLabel),
+                      freed: formatBytes(o.freedBytes),
+                    })}
                   </div>
                   {o.detail && (
-                    <div className="text-[11.5px] text-warning-text mt-0.5">{o.detail}</div>
+                    <div className="text-[11.5px] text-warning-text mt-0.5">{tx(o.detail)}</div>
                   )}
                 </div>
                 <Badge
@@ -143,7 +147,7 @@ export function DevCleanupModal({
                         : "success"
                   }
                 >
-                  {o.status}
+                  {statusLabel(o.status)}
                 </Badge>
               </div>
             ))}
@@ -153,18 +157,18 @@ export function DevCleanupModal({
         <div key="preview" className="animate-stage-swap flex flex-col gap-3.5">
           <div className="px-4 py-3 rounded-[8px] bg-canvas border border-border-default flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <div className="text-[11.5px] text-fg-muted">Espacio estimado a recuperar</div>
+              <div className="text-[11.5px] text-fg-muted">{t("dev.modal.estimate")}</div>
               <div className="mono text-[22px] font-semibold text-accent leading-tight mt-0.5">
                 {formatBytes(plan.totalEstimatedBytes)}
               </div>
             </div>
             <div className="text-right text-[12.5px] tabular">
               <div className="text-fg-primary font-medium">
-                {plan.items.length} elementos listos
+                {t("cleanup.modal.ready", { count: plan.items.length })}
               </div>
               {plan.blockedItems.length > 0 && (
                 <div className="text-danger-text text-[12px] mt-0.5">
-                  {plan.blockedItems.length} bloqueados por lista negra
+                  {t("dev.modal.blocked", { count: plan.blockedItems.length })}
                 </div>
               )}
             </div>
@@ -177,13 +181,17 @@ export function DevCleanupModal({
               checked={useRecycleBin}
               onChange={(e) => onToggleRecycleBin(e.target.checked)}
             />
-            Enviar borrados de carpetas a la Papelera cuando la regla lo permita (más lento en
-            árboles grandes como <code className="mono">node_modules</code>)
+            <span>
+              <Trans
+                i18nKey="dev.modal.useRecycleBin"
+                components={{ code: <code className="mono" /> }}
+              />
+            </span>
           </label>
 
           {plan.warnings.map((w) => (
             <AlertBanner key={w} tone="warning">
-              {w}
+              {tx(w)}
             </AlertBanner>
           ))}
 
@@ -191,13 +199,13 @@ export function DevCleanupModal({
             <div className="px-3.5 py-3 rounded-[8px] bg-danger-soft border border-danger-border">
               <div className="flex items-center gap-1.5 font-semibold text-[12.5px] text-fg-primary mb-1.5">
                 <ShieldBan size={14} className="text-danger" />
-                Bloqueados por lista negra inmutable
+                {t("dev.modal.blacklisted")}
               </div>
               <div className="flex flex-col gap-1">
                 {plan.blockedItems.map((b) => (
                   <div key={b.id} className="text-[12px] text-danger-text break-all">
-                    <strong>{b.nombre}</strong> (<span className="mono">{b.path}</span>) —{" "}
-                    {b.reason}
+                    <strong>{tx(b.nombre)}</strong> (<span className="mono">{b.path}</span>) —{" "}
+                    {tx(b.reason)}
                   </div>
                 ))}
               </div>
@@ -212,9 +220,9 @@ export function DevCleanupModal({
               >
                 <div className="min-w-0">
                   <div className="font-medium text-[12.5px] text-fg-primary flex items-center gap-1.5 flex-wrap">
-                    <span>{item.nombre}</span>
+                    <span>{tx(item.nombre)}</span>
                     <Badge tone={item.nivel === "seguro" ? "success" : "warning"}>
-                      {item.nivel === "seguro" ? "Seguro" : "Revisar"}
+                      {item.nivel === "seguro" ? t("common.safe") : t("common.review")}
                     </Badge>
                   </div>
                   <div className="mono text-[11.5px] text-fg-muted break-all">{item.path}</div>
@@ -225,9 +233,9 @@ export function DevCleanupModal({
                         <code className="mono">{item.command.join(" ")}</code>
                       </>
                     ) : item.effectiveMethod === "papelera" ? (
-                      <span>Papelera de reciclaje</span>
+                      <span>{t("dev.modal.recycleBin")}</span>
                     ) : (
-                      <span>Borrado permanente (staging + vaciado en segundo plano)</span>
+                      <span>{t("dev.modal.permanent")}</span>
                     )}
                   </div>
                 </div>

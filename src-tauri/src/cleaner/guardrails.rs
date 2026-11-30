@@ -134,7 +134,7 @@ pub fn validate_target_path(path: &Path) -> Result<(), GuardrailViolation> {
     {
         return Err(GuardrailViolation {
             path: path.to_path_buf(),
-            reason: "Segmento '..' no permitido en rutas de limpieza.".to_string(),
+            reason: "[[guard.parentDir]]".to_string(),
         });
     }
 
@@ -142,21 +142,21 @@ pub fn validate_target_path(path: &Path) -> Result<(), GuardrailViolation> {
     if lex_norm.is_empty() || is_drive_root(&lex_norm) {
         return Err(GuardrailViolation {
             path: path.to_path_buf(),
-            reason: "No se puede eliminar la raíz de una unidad.".to_string(),
+            reason: "[[guard.driveRoot]]".to_string(),
         });
     }
 
     if is_system_critical_file(&lex_norm) {
         return Err(GuardrailViolation {
             path: path.to_path_buf(),
-            reason: "Archivo crítico del sistema protegido.".to_string(),
+            reason: "[[guard.criticalFile]]".to_string(),
         });
     }
 
     if lex_norm.ends_with(r"\$recycle.bin") || lex_norm.contains(r"\system volume information") {
         return Err(GuardrailViolation {
             path: path.to_path_buf(),
-            reason: "Ruta reservada del sistema protegida.".to_string(),
+            reason: "[[guard.reserved]]".to_string(),
         });
     }
 
@@ -164,7 +164,7 @@ pub fn validate_target_path(path: &Path) -> Result<(), GuardrailViolation> {
     if path.exists() && is_reparse_point(path) {
         return Err(GuardrailViolation {
             path: path.to_path_buf(),
-            reason: "Reparse point (symlink/junction) bloqueado por seguridad.".to_string(),
+            reason: "[[guard.reparse]]".to_string(),
         });
     }
 
@@ -176,14 +176,14 @@ pub fn validate_target_path(path: &Path) -> Result<(), GuardrailViolation> {
         if is_drive_root(check) || is_system_critical_file(check) {
             return Err(GuardrailViolation {
                 path: path.to_path_buf(),
-                reason: "Resuelve a una ruta crítica protegida.".to_string(),
+                reason: "[[guard.resolvesCritical]]".to_string(),
             });
         }
         for p in &protected {
             if check == p {
                 return Err(GuardrailViolation {
                     path: path.to_path_buf(),
-                    reason: format!("Ruta protegida del sistema: {p}"),
+                    reason: crate::msg!("guard.systemPath", path = p),
                 });
             }
             // Block anything inside System32, SysWOW64, WinSxS, Program Files, Recovery, Boot
@@ -199,7 +199,7 @@ pub fn validate_target_path(path: &Path) -> Result<(), GuardrailViolation> {
             if is_strict_subtree && check.starts_with(&format!(r"{p}\")) {
                 return Err(GuardrailViolation {
                     path: path.to_path_buf(),
-                    reason: format!("Subruta protegida dentro de {p}"),
+                    reason: crate::msg!("guard.systemSubpath", path = p),
                 });
             }
             // For C:\Windows allow ONLY C:\Windows\Temp\* explicitly
@@ -208,8 +208,7 @@ pub fn validate_target_path(path: &Path) -> Result<(), GuardrailViolation> {
                 if !check.starts_with(&win_temp_prefix) {
                     return Err(GuardrailViolation {
                         path: path.to_path_buf(),
-                        reason: "Solo C:\\Windows\\Temp es limpiable dentro de Windows."
-                            .to_string(),
+                        reason: "[[guard.onlyWindowsTemp]]".to_string(),
                     });
                 }
             }
@@ -230,7 +229,7 @@ pub fn validate_target_path(path: &Path) -> Result<(), GuardrailViolation> {
             reason: format!(
                 "{}{}",
                 prot.reason
-                    .unwrap_or_else(|| "Ruta protegida por lista negra.".to_string()),
+                    .unwrap_or_else(|| "[[guard.blacklisted]]".to_string()),
                 entry_tag
             ),
         });
@@ -258,7 +257,7 @@ impl SandboxGuard {
         if !target_norm.starts_with(&prefix) {
             return Err(GuardrailViolation {
                 path: target.to_path_buf(),
-                reason: "SandboxGuard: ruta fuera del TempDir de pruebas.".to_string(),
+                reason: "[[guard.sandbox]]".to_string(),
             });
         }
         Ok(())

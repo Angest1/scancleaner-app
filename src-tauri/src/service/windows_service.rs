@@ -31,14 +31,14 @@ static STATUS_HANDLE_RAW: AtomicIsize = AtomicIsize::new(0);
 pub fn parse_service_args(args: &[String]) -> Result<String, String> {
     match args {
         [verb, flag, sid] if verb == "--service" && flag == "--allowed-sid" => parse_user_sid(sid),
-        _ => Err("Argumentos de servicio no válidos.".to_string()),
+        _ => Err("Invalid service arguments.".to_string()),
     }
 }
 
 /// Later library loads only look in System32.
 pub fn restrict_library_search() -> Result<(), String> {
     unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) }
-        .map_err(|e| format!("SetDefaultDllDirectories falló: {e}"))
+        .map_err(|e| format!("SetDefaultDllDirectories failed: {e}"))
 }
 
 pub fn run_windows_service(allowed_sid: String) -> Result<(), String> {
@@ -56,7 +56,7 @@ pub fn run_windows_service(allowed_sid: String) -> Result<(), String> {
         },
     ];
     unsafe { StartServiceCtrlDispatcherW(table.as_ptr()) }
-        .map_err(|e| format!("StartServiceCtrlDispatcherW falló: {e}"))
+        .map_err(|e| format!("StartServiceCtrlDispatcherW failed: {e}"))
 }
 
 unsafe extern "system" fn service_ctrl_handler(
@@ -86,11 +86,11 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
 
     let failure = match serve() {
         Ok(()) => {
-            report(Severity::Info, "Servicio de indexación detenido.");
+            report(Severity::Info, "Indexing service stopped.");
             0
         }
         Err(e) => {
-            report(Severity::Error, &format!("El servicio se detuvo: {e}"));
+            report(Severity::Error, &format!("The service stopped: {e}"));
             1
         }
     };
@@ -98,8 +98,8 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
 }
 
 fn serve() -> Result<(), String> {
-    let sid = ALLOWED_SID.get().ok_or("Falta el SID autorizado.")?;
-    let stop = STOP.get().ok_or("Falta la señal de parada.")?;
+    let sid = ALLOWED_SID.get().ok_or("Missing authorized SID.")?;
+    let stop = STOP.get().ok_or("Missing stop signal.")?;
     let cfg = PipeServerConfig::for_service(sid)?;
     let limiter = RateLimiter::new(30, Duration::from_secs(60));
 
@@ -114,7 +114,7 @@ fn serve() -> Result<(), String> {
                     0,
                 );
             }
-            report(Severity::Info, "Servicio de indexación iniciado.");
+            report(Severity::Info, "Indexing service started.");
         },
         &|event| {
             if !limiter.allow() {
@@ -123,17 +123,17 @@ fn serve() -> Result<(), String> {
             let (severity, text) = match event {
                 AuditEvent::PeerRejected => (
                     Severity::Warning,
-                    "Conexión rechazada: usuario no autorizado.".to_string(),
+                    "Connection rejected: unauthorized user.".to_string(),
                 ),
                 AuditEvent::RequestRejected { reason } => {
-                    (Severity::Warning, format!("Solicitud rechazada: {reason}"))
+                    (Severity::Warning, format!("Request rejected: {reason}"))
                 }
                 AuditEvent::RequestFailed { operation } => {
-                    (Severity::Warning, format!("Operación fallida: {operation}"))
+                    (Severity::Warning, format!("Operation failed: {operation}"))
                 }
                 AuditEvent::WorkerPanicked => (
                     Severity::Error,
-                    "Error interno atendiendo una solicitud.".to_string(),
+                    "Internal error serving a request.".to_string(),
                 ),
             };
             report(severity, &text);

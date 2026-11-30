@@ -219,7 +219,7 @@ pub fn run_local(profile: &CleanProfile, run_id: &str, local: &LocalRun) -> RunS
 /// Saves the summary and notifies.
 pub fn conclude(profile: &CleanProfile, summary: &RunSummary) {
     if let Err(e) = append_run(&runs_dir(), summary) {
-        diagnostics::log_warn(&format!("No se pudo guardar la ejecución programada: {e}"));
+        diagnostics::log_warn(&format!("Could not save the scheduled run: {e}"));
     }
     toast::notify_run(&profile.notificacion, summary);
 }
@@ -277,10 +277,10 @@ fn arrange_retry(profile: &CleanProfile, outcome: RunOutcome, attempt: u8) {
         });
     match arranged {
         Ok(Some(n)) => diagnostics::log_info(&format!(
-            "Limpieza programada pospuesta por un juego: reintento {n} registrado."
+            "Scheduled cleanup postponed by a game: retry {n} registered."
         )),
         Ok(None) => {}
-        Err(e) => diagnostics::log_warn(&format!("No se pudo preparar el reintento: {e}")),
+        Err(e) => diagnostics::log_warn(&format!("Could not prepare the retry: {e}")),
     }
 }
 
@@ -289,7 +289,7 @@ pub fn scheduled_clean(profile_id: &str, attempt: u8) -> i32 {
     let (config, catalog) = match (ScheduledConfig::load(), ScheduledCatalog::load()) {
         (Ok(c), Ok(k)) => (c, k),
         (Err(e), _) | (_, Err(e)) => {
-            diagnostics::log_error(&format!("Limpieza programada: {e}"));
+            diagnostics::log_error(&format!("Scheduled cleanup: {e}"));
             return RunOutcome::Error.exit_code();
         }
     };
@@ -297,7 +297,7 @@ pub fn scheduled_clean(profile_id: &str, attempt: u8) -> i32 {
         .profile(profile_id)
         .filter(|p| config.enabled && p.activo && !p.pausado)
     else {
-        diagnostics::log_info("Limpieza programada: perfil inactivo.");
+        diagnostics::log_info("Scheduled cleanup: inactive profile.");
         return RunOutcome::Omitida.exit_code();
     };
     let max_wait = Duration::from_secs(u64::from(profile.condiciones.limite_min) * 60);

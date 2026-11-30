@@ -211,7 +211,7 @@ mod tests {
         assert_eq!(h[0].estimated_bytes, 40);
         assert_eq!(h[0].real_freed_bytes, Some(7));
         assert_eq!(h[0].errors.len(), 1);
-        assert_eq!(h[1].profile_name.as_deref(), Some("Mantenimiento semanal"));
+        assert_eq!(h[1].profile_name.as_deref(), Some("Weekly maintenance"));
         assert_eq!(h[2].origen, ORIGEN_PROGRAMADO);
         assert_eq!(h[2].outcome, RunOutcome::Interrumpida);
     }

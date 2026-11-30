@@ -1,8 +1,11 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { MoreHorizontal } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { formatBytes } from "../../lib/format";
+import { useTranslation } from "react-i18next";
+import { useEntrance } from "../../hooks/useEntrance";
+import { formatBytes, formatTimestamp } from "../../lib/format";
 import type { CleanupLogEntry } from "../../lib/ipc";
+import { modeLabel, statusLabel } from "../../lib/labels";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
@@ -18,6 +21,7 @@ interface CleanupLogsTableProps {
 }
 
 export function CleanupLogsTable({ logs, density }: CleanupLogsTableProps) {
+  const { t } = useTranslation();
   const parentRef = useRef<HTMLDivElement>(null);
   const [sort, setSort] = useState<{ key: LogSortKey; dir: SortDir }>({
     key: "date",
@@ -39,6 +43,7 @@ export function CleanupLogsTable({ logs, density }: CleanupLogsTableProps) {
       dir: s.key === key ? (s.dir === "asc" ? "desc" : "asc") : "desc",
     }));
 
+  const rowsIn = useEntrance(sorted.length > 0);
   const rowHeight = density === "compact" ? 38 : 48;
   const virtualizer = useVirtualizer({
     count: sorted.length,
@@ -57,30 +62,33 @@ export function CleanupLogsTable({ logs, density }: CleanupLogsTableProps) {
           <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_88px_36px] md:grid-cols-[148px_minmax(0,1fr)_96px_96px_88px_36px] items-center gap-2 px-3.5 py-2.5 border-b border-border-default bg-shell backdrop-blur-md text-[11.5px] font-medium text-fg-muted">
             <div className="hidden md:flex">
               <SortHeaderButton
-                label="Fecha"
+                label={t("history.logs.date")}
                 active={sort.key === "date"}
                 dir={sort.dir}
                 onClick={() => toggleSort("date")}
               />
             </div>
-            <span>Ruta</span>
-            <span className="hidden md:inline">Modo</span>
+            <span>{t("history.logs.path")}</span>
+            <span className="hidden md:inline">{t("history.logs.mode")}</span>
             <SortHeaderButton
-              label="Bytes"
+              label={t("history.logs.bytes")}
               active={sort.key === "bytes"}
               dir={sort.dir}
               align="right"
               onClick={() => toggleSort("bytes")}
             />
-            <span className="hidden md:inline text-right">Estado</span>
+            <span className="hidden md:inline text-right">{t("history.logs.status")}</span>
             <span />
           </div>
           {sorted.length === 0 ? (
             <div className="py-10 text-center text-[12.5px] text-fg-muted">
-              No hay registros de limpieza todavía.
+              {t("history.logs.empty")}
             </div>
           ) : (
-            <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
+            <div
+              className={rowsIn}
+              style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}
+            >
               {virtualizer.getVirtualItems().map((vRow) => {
                 const l = sorted[vRow.index];
                 if (!l) return null;
@@ -98,7 +106,7 @@ export function CleanupLogsTable({ logs, density }: CleanupLogsTableProps) {
                     }}
                   >
                     <span className="hidden md:inline text-[12px] text-fg-secondary tabular truncate">
-                      {new Date(l.timestamp).toLocaleString("es-ES")}
+                      {formatTimestamp(l.timestamp)}
                     </span>
                     <div className="min-w-0">
                       <PathDisplay
@@ -107,25 +115,28 @@ export function CleanupLogsTable({ logs, density }: CleanupLogsTableProps) {
                         className="text-[12px] text-fg-primary"
                       />
                       <div className="md:hidden text-[11px] text-fg-muted tabular mt-0.5">
-                        {new Date(l.timestamp).toLocaleString("es-ES")} · {l.mode} · {l.status}
+                        {formatTimestamp(l.timestamp)} · {modeLabel(l.mode)} ·{" "}
+                        {statusLabel(l.status)}
                       </div>
                     </div>
                     <span className="hidden md:inline text-[12px] text-fg-secondary truncate">
-                      {l.mode}
+                      {modeLabel(l.mode)}
                     </span>
                     <span className="mono text-right font-medium text-fg-primary">
                       {formatBytes(l.bytes)}
                     </span>
                     <div className="hidden md:block text-right">
-                      <Badge tone={l.status === "failed" ? "danger" : "success"}>{l.status}</Badge>
+                      <Badge tone={l.status === "failed" ? "danger" : "success"}>
+                        {statusLabel(l.status)}
+                      </Badge>
                     </div>
                     <div className="flex justify-end">
                       <Button
                         variant="ghost"
                         size="icon"
                         onClick={() => setInspected(l)}
-                        title="Ver detalle del registro"
-                        aria-label={`Ver detalle de ${l.path}`}
+                        title={t("history.logs.details")}
+                        aria-label={t("history.logs.detailsOf", { path: l.path })}
                       >
                         <MoreHorizontal size={14} />
                       </Button>
@@ -140,30 +151,30 @@ export function CleanupLogsTable({ logs, density }: CleanupLogsTableProps) {
 
       {inspected && (
         <DetailDrawer
-          title="Registro de limpieza"
-          subtitle={new Date(inspected.timestamp).toLocaleString("es-ES")}
+          title={t("history.logs.title")}
+          subtitle={formatTimestamp(inspected.timestamp)}
           badge={
             <Badge tone={inspected.status === "failed" ? "danger" : "success"}>
-              {inspected.status}
+              {statusLabel(inspected.status)}
             </Badge>
           }
           onClose={() => setInspected(null)}
-          footer={<Button onClick={() => setInspected(null)}>Cerrar</Button>}
+          footer={<Button onClick={() => setInspected(null)}>{t("common.close")}</Button>}
         >
-          <DetailField label="Espacio procesado">
+          <DetailField label={t("history.logs.processed")}>
             <span className="mono text-[18px] font-semibold text-accent">
               {formatBytes(inspected.bytes)}
             </span>
           </DetailField>
-          <DetailField label="Ruta completa">
+          <DetailField label={t("history.logs.fullPath")}>
             <div className="p-2.5 rounded-[8px] bg-canvas border border-border-default">
               <PathDisplay path={inspected.path} maxChars={120} />
             </div>
           </DetailField>
-          <DetailField label="Modo de ejecución">
-            <Badge>{inspected.mode}</Badge>
+          <DetailField label={t("history.logs.runMode")}>
+            <Badge>{modeLabel(inspected.mode)}</Badge>
           </DetailField>
-          <DetailField label="ID de plan">
+          <DetailField label={t("history.logs.planId")}>
             <span className="mono text-[12px] text-fg-secondary">{inspected.planId}</span>
           </DetailField>
         </DetailDrawer>

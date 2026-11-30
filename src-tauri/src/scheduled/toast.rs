@@ -5,6 +5,7 @@ use windows::Data::Xml::Dom::XmlDocument;
 use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
 
 use crate::gaming::activity::{self, WinActivity};
+use crate::i18n;
 
 use super::activation::{self, AUMID};
 use super::profile::{NotifyPolicy, ScheduledConfig};
@@ -17,35 +18,31 @@ pub struct ToastContent {
     pub run_id: String,
 }
 
-pub fn human_bytes(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
-    let mut value = bytes as f64;
-    let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
-        value /= 1024.0;
-        unit += 1;
+/// The only rule category that is not a product name.
+fn category_label(category: &str) -> &str {
+    match category {
+        "Sistema" => "[[categories.rule.sistema]]",
+        other => other,
     }
-    let digits = usize::from(unit > 0 && value < 100.0);
-    format!("{value:.digits$} {}", UNITS[unit]).replace('.', ",")
 }
 
-/// Text of the toast, or `None` if the profile asks for silence.
+/// Messages of the toast, or `None` if the profile asks for silence.
 pub fn build_toast(policy: &NotifyPolicy, s: &RunSummary) -> Option<ToastContent> {
     if !should_notify(policy, s) {
         return None;
     }
-    let freed = human_bytes(s.real_freed_bytes);
+    let freed = i18n::bytes(s.real_freed_bytes);
     let title = match s.outcome {
         RunOutcome::Exito | RunOutcome::Omitida | RunOutcome::Pospuesta => {
-            format!("Liberados {freed}")
+            crate::msg!("toast.run.freed", freed = freed)
         }
-        RunOutcome::Parcial => format!("Limpieza parcial: liberados {freed}"),
+        RunOutcome::Parcial => crate::msg!("toast.run.partial", freed = freed),
         RunOutcome::Error | RunOutcome::Interrumpida
             if s.profile_id == crate::background::quick_clean::PROFILE_ID =>
         {
-            "La limpieza rápida falló".to_string()
+            "[[toast.run.quickFailed]]".to_string()
         }
-        RunOutcome::Error | RunOutcome::Interrumpida => "La limpieza programada falló".to_string(),
+        RunOutcome::Error | RunOutcome::Interrumpida => "[[toast.run.scheduledFailed]]".to_string(),
     };
     let mut lines = Vec::new();
     if let Some(reason) = &s.reason {
@@ -54,13 +51,23 @@ pub fn build_toast(policy: &NotifyPolicy, s: &RunSummary) -> Option<ToastContent
     let summary: Vec<String> = s
         .categories
         .iter()
-        .map(|c| format!("{}: {}", c.categoria, human_bytes(c.bytes)))
+        .map(|c| {
+            let category = category_label(&c.categoria);
+            crate::msg!(
+                "toast.run.category",
+                category = category,
+                size = i18n::bytes(c.bytes)
+            )
+        })
         .collect();
     if !summary.is_empty() {
         lines.push(summary.join(" · "));
     }
     if s.review_bytes > 0 {
-        lines.push(format!("{} para revisar", human_bytes(s.review_bytes)));
+        lines.push(crate::msg!(
+            "toast.run.review",
+            size = crate::i18n::bytes(s.review_bytes)
+        ));
     }
     // A toast shows the title and two more lines.
     if lines.len() > 2 {
@@ -74,8 +81,10 @@ pub fn build_toast(policy: &NotifyPolicy, s: &RunSummary) -> Option<ToastContent
     })
 }
 
+/// Translates and escapes.
 pub(crate) fn escape(text: &str) -> String {
-    text.chars()
+    i18n::resolve(text)
+        .chars()
         .filter(|c| !c.is_control())
         .map(|c| match c {
             '&' => "&amp;".to_string(),
@@ -91,6 +100,8 @@ pub(crate) fn escape(text: &str) -> String {
 pub fn toast_xml(t: &ToastContent, pause_token: &str) -> String {
     let open = escape(&activation::run_uri(&t.run_id));
     let pause = escape(&activation::pause_uri(pause_token));
+    let view = escape("[[toast.viewDetail]]");
+    let stop = escape("[[toast.run.pause]]");
     let texts: String = std::iter::once(&t.title)
         .chain(&t.lines)
         .map(|l| format!("<text>{}</text>", escape(l)))
@@ -99,8 +110,8 @@ pub fn toast_xml(t: &ToastContent, pause_token: &str) -> String {
         "<toast activationType=\"protocol\" launch=\"{open}\">\
          <visual><binding template=\"ToastGeneric\">{texts}</binding></visual>\
          <actions>\
-         <action content=\"Ver detalle\" activationType=\"protocol\" arguments=\"{open}\"/>\
-         <action content=\"Pausar limpiezas programadas\" activationType=\"protocol\" \
+         <action content=\"{view}\" activationType=\"protocol\" arguments=\"{open}\"/>\
+         <action content=\"{stop}\" activationType=\"protocol\" \
          arguments=\"{pause}\"/>\
          </actions></toast>"
     )
@@ -206,10 +217,14 @@ mod tests {
         }];
         s.review_bytes = 2048 * MB;
         let t = build_toast(&NotifyPolicy::Siempre, &s).unwrap();
-        assert_eq!(t.title, "Liberados 1,5 GB");
-        assert_eq!(t.lines, ["Sistema<: 10,0 MB", "2,0 GB para revisar"]);
+        let es = |m: &str| i18n::resolve_in("es", m);
+        assert_eq!(es(&t.title), "Liberados 1,5 GB");
+        let lines: Vec<_> = t.lines.iter().map(|l| es(l)).collect();
+        assert_eq!(lines, ["Sistema<: 10,0 MB", "2,0 GB para revisar"]);
+        // The process speaks English until it reads the settings.
         let xml = toast_xml(&t, "tok");
-        assert!(xml.contains("Sistema&lt;: 10,0 MB"));
-        assert!(xml.contains("Ver detalle") && xml.contains("Pausar limpiezas programadas"));
+        assert!(xml.contains("Sistema&lt;: 10.0 MB"));
+        assert!(xml.contains("View details") && xml.contains("Pause scheduled cleanups"));
+        assert!(!xml.contains("[["));
     }
 }

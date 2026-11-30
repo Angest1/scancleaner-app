@@ -467,13 +467,18 @@ fn docker_is_never_started() {
     assert_eq!(s.skipped_rules.len(), 1);
 }
 
+/// What the user reads in Spanish.
+fn es(message: &str) -> String {
+    crate::i18n::resolve_in("es", message)
+}
+
 #[test]
 fn threshold_free_space_and_drives_hold_the_profile_back() {
     let mut w = World::new();
     w.file("viejo.tmp", 30 * HOUR);
     let mut p = profile(&["sys-user-temp"]);
     p.reglas[0].umbral_mb = Some(1);
-    assert!(w.run(&p).skipped_rules[0].motivo.contains("umbral"));
+    assert!(es(&w.run(&p).skipped_rules[0].motivo).contains("umbral"));
 
     p.reglas[0].umbral_mb = None;
     p.condiciones.espacio_libre_menor_pct = Some(10);
@@ -503,7 +508,8 @@ fn time_limit_and_end_of_idleness_stop_between_items() {
         let done = w.executor.names().len();
         assert!((1..5).contains(&done), "{done}");
         assert_eq!(done + s.pending_items, 5);
-        assert!(s.reason.unwrap().contains("pendientes"));
+        let reason = es(&s.reason.unwrap());
+        assert!(reason.contains("pendiente"), "{reason}");
     }
 }
 
@@ -565,7 +571,7 @@ fn a_game_that_starts_halfway_leaves_the_rest_for_later() {
     assert_eq!(s.outcome, RunOutcome::Pospuesta, "{s:?}");
     assert_eq!((s.items_ok, s.pending_items), (2, 3));
     assert_eq!(w.executor.names().len(), 2);
-    assert!(s.reason.unwrap().contains("Quedan 3"));
+    assert!(es(&s.reason.unwrap()).contains("Quedan 3"));
 }
 
 /// The Steam rule as if it were verified, on a temporary Steam folder.
@@ -597,7 +603,7 @@ fn a_gaming_rule_runs_only_when_the_user_promoted_it() {
     let (w, id, cache) = steam_world();
     let s = w.run(&profile(&[&id]));
     assert!(w.executor.names().is_empty());
-    assert!(s.skipped_rules[0].motivo.contains("revisión"));
+    assert!(es(&s.skipped_rules[0].motivo).contains("revisión"));
 
     let p = promoted(&id);
     let eval = w.evaluate(&p);
@@ -616,7 +622,10 @@ fn steam_or_a_game_hold_back_a_gaming_rule_even_when_the_user_starts_the_run() {
         w.runner.processes.insert(blocking.to_string());
         let s = w.run(&promoted(&id));
         assert!(w.executor.names().is_empty(), "{blocking}");
-        assert!(s.skipped_rules[0].motivo.contains(blocking), "{s:?}");
+        assert!(
+            es(&s.skipped_rules[0].motivo).contains(&es(blocking)),
+            "{s:?}"
+        );
     }
 }
 

@@ -113,25 +113,23 @@ impl ScheduledCatalog {
         pr: &ProfileRule,
         mode: RunMode,
     ) -> Result<&DevRule, &'static str> {
-        let rule = self
-            .get(&pr.rule_id)
-            .ok_or("La regla ya no existe en el catálogo.")?;
+        let rule = self.get(&pr.rule_id).ok_or("[[cleanup.gate.missing]]")?;
         match rule.nivel {
-            SafetyLevel::Nunca => return Err("Nivel 'nunca': prohibido limpiar."),
+            SafetyLevel::Nunca => return Err("[[cleanup.gate.never]]"),
             SafetyLevel::Revisar if pr.promovida_en.is_none() => {
-                return Err("Nivel 'revisar': requiere tu revisión.")
+                return Err("[[cleanup.gate.review]]")
             }
             _ => {}
         }
         if !self.is_schedulable(rule) {
-            return Err("La regla no se puede programar.");
+            return Err("[[cleanup.gate.notSchedulable]]");
         }
         if !self.tried_here(rule) {
-            return Err("No verificada en esta versión de Windows.");
+            return Err("[[cleanup.gate.notVerified]]");
         }
         match (mode, rule.precondiciones.requires_admin) {
-            (RunMode::User, true) => Err("Requiere la tarea elevada."),
-            (RunMode::Elevated, false) => Err("No pertenece a la tarea elevada."),
+            (RunMode::User, true) => Err("[[cleanup.gate.needsElevatedTask]]"),
+            (RunMode::Elevated, false) => Err("[[cleanup.gate.notElevatedTask]]"),
             _ => Ok(rule),
         }
     }

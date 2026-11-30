@@ -1,7 +1,9 @@
 import { AlertTriangle, RotateCcw, XCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
 import type { DriveProgressItem } from "../../lib/ipc";
+import { tx } from "../../lib/messages";
 import { BrandMark } from "../ui/BrandMark";
 import { Button } from "../ui/Button";
 import { LeapfrogDots } from "./LeapfrogDots";
@@ -30,8 +32,6 @@ interface StartupSplashProps {
 
 type ClosingStage = "active" | "converging" | "tick" | "exiting" | "done";
 
-const numberFormatter = new Intl.NumberFormat(undefined);
-
 export function StartupSplash({
   state,
   globalRatio,
@@ -47,6 +47,7 @@ export function StartupSplash({
   onRetry,
   onEnterLastIndex,
 }: StartupSplashProps) {
+  const { t } = useTranslation();
   // Progress bar rule: NEVER regress even if out-of-order updates arrive
   const [monotonicPct, setMonotonicPct] = useState<number>(0);
   const [closingStage, setClosingStage] = useState<ClosingStage>("active");
@@ -171,14 +172,18 @@ export function StartupSplash({
   const isError = state.status === "error";
   const showTickVisual = closingStage === "tick" || closingStage === "exiting";
 
-  const readyHeading = isPartial ? "Listo, con observaciones" : "¡Listo!";
+  const readyHeading = isPartial ? t("splash.doneWithNotes") : t("splash.done");
 
   const effectivePhaseDisplay = useMemo(() => {
-    if (monotonicPct >= 99 && state.status === "loading" && phaseText.includes("Escaneando")) {
-      return "Finalizando categorías y limpieza…";
+    if (
+      monotonicPct >= 99 &&
+      state.status === "loading" &&
+      phaseText.startsWith("[[scan.phase.scanning")
+    ) {
+      return t("splash.finishing");
     }
-    return phaseText;
-  }, [monotonicPct, state.status, phaseText]);
+    return tx(phaseText);
+  }, [monotonicPct, state.status, phaseText, t]);
 
   if (closingStage === "done") return null;
 
@@ -225,20 +230,18 @@ export function StartupSplash({
               <div className="w-16 h-16 rounded-full bg-danger-soft border border-danger-border grid place-items-center text-danger">
                 <XCircle size={32} aria-hidden="true" />
               </div>
-              <div className="text-[16px] font-semibold text-fg-primary">
-                No se pudo completar el escaneo
-              </div>
+              <div className="text-[16px] font-semibold text-fg-primary">{t("splash.failed")}</div>
               <p className="m-0 text-[13px] text-fg-secondary max-w-[360px] text-pretty">
-                {state.message}
+                {tx(state.message)}
               </p>
               <div className="flex items-center gap-2.5 mt-2 flex-wrap justify-center">
                 <Button variant="primary" onClick={onRetry}>
                   <RotateCcw size={13} />
-                  Reintentar
+                  {t("splash.retry")}
                 </Button>
                 {state.hasPreviousIndex && (
                   <Button variant="default" onClick={onEnterLastIndex}>
-                    Entrar con el último índice
+                    {t("splash.enterLastIndex")}
                   </Button>
                 )}
               </div>
@@ -269,7 +272,7 @@ export function StartupSplash({
               <div className="text-[18px] font-semibold tracking-[-0.02em] text-fg-primary sc-ready-text">
                 {readyHeading}
               </div>
-              <div className="text-[11.5px] text-fg-muted">Pulsa clic, Enter o Esc para omitir</div>
+              <div className="text-[11.5px] text-fg-muted">{t("splash.skip")}</div>
             </div>
           ) : (
             <LeapfrogDots
@@ -289,7 +292,7 @@ export function StartupSplash({
             <div
               role="progressbar"
               tabIndex={0}
-              aria-label="Progreso de inicialización"
+              aria-label={t("splash.progress")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={isIndeterminate ? undefined : monotonicPct}
@@ -316,8 +319,11 @@ export function StartupSplash({
 
             <div className="mono text-[11.5px] text-fg-muted tabular">
               {totalFiles > 0
-                ? `${numberFormatter.format(totalFiles)} archivos · ${formatBytes(totalAllocatedBytes)}`
-                : "Preparando unidades locales…"}
+                ? t("splash.totals", {
+                    files: totalFiles,
+                    size: formatBytes(totalAllocatedBytes),
+                  })
+                : t("splash.preparingDrives")}
             </div>
 
             {/* Multi-drive sub-lines when scanning more than 1 local drive */}
@@ -337,7 +343,9 @@ export function StartupSplash({
                       <span className="mono text-fg-secondary shrink-0">
                         {d.driveRoot} {d.label ? `(${d.label})` : ""}
                       </span>
-                      <span className="text-fg-muted truncate flex-1 text-right">{d.phase}</span>
+                      <span className="text-fg-muted truncate flex-1 text-right">
+                        {tx(d.phase)}
+                      </span>
                       <span className="mono text-fg-primary w-9 text-right tabular shrink-0">
                         {pct !== null ? `${pct}%` : "…"}
                       </span>
@@ -352,7 +360,7 @@ export function StartupSplash({
 
       {/* Screen reader polite announcements: phase throttled, "¡Listo!" announced strictly once */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {announcedReady ? readyHeading : livePhase}
+        {announcedReady ? readyHeading : tx(livePhase)}
       </div>
     </div>
   );

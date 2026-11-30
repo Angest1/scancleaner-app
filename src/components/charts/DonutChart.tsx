@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatPercent } from "../../lib/format";
 
 export interface DonutSegment {
   key: string;
@@ -52,7 +53,7 @@ export function DonutChart({
           width={size}
           height={size}
           viewBox={`0 0 ${size} ${size}`}
-          className="-rotate-90"
+          className="-rotate-90 sc-ring-in"
           role="img"
           aria-label={`${centerLabel}: ${centerValue}`}
         >
@@ -77,7 +78,7 @@ export function DonutChart({
                 strokeWidth={hoveredKey === seg.key ? strokeWidth + 2 : strokeWidth}
                 strokeDasharray={`${Math.max(1.5, len - 1.5)} ${circumference}`}
                 strokeDashoffset={offset}
-                className="transition-[stroke-dashoffset,stroke-dasharray,opacity] duration-300 ease-out cursor-pointer outline-none"
+                className="transition-[stroke-dashoffset,stroke-dasharray,opacity] duration-280 ease-[var(--ease-out)] cursor-pointer outline-none"
                 style={{ opacity: isDimmed ? 0.35 : 1 }}
                 tabIndex={onSelectSegment ? 0 : undefined}
                 onMouseEnter={() => setHoveredKey(seg.key)}
@@ -131,7 +132,7 @@ export function DonutChart({
                 <span className="text-[12px] text-fg-primary truncate">{seg.label}</span>
               </span>
               <span className="mono text-[11.5px] text-fg-secondary shrink-0">
-                {seg.valueLabel} <span className="text-fg-muted">({pct.toFixed(0)}%)</span>
+                {seg.valueLabel} <span className="text-fg-muted">({formatPercent(pct, 0)})</span>
               </span>
             </button>
           );

@@ -1,9 +1,10 @@
 import { HardDrive, Network, Play, RefreshCw, Square, Usb } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState, Skeleton } from "../components/ui/Feedback";
-import { formatBytes, formatDurationMs } from "../lib/format";
+import { formatBytes, formatDurationMs, formatPercent } from "../lib/format";
 import type { DriveInfo, ScanProgress } from "../lib/ipc";
 
 interface DrivesViewProps {
@@ -29,17 +30,15 @@ export function DrivesView({
   onStartScan,
   onCancelScan,
 }: DrivesViewProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="m-0 text-[18px] font-semibold tracking-[-0.02em] text-fg-primary">
-            Unidades de almacenamiento
+            {t("drives.title")}
           </h1>
-          <p className="m-0 mt-1 text-[13px] text-fg-secondary">
-            Selecciona una unidad para analizar su estructura, categorías y oportunidades de
-            limpieza.
-          </p>
+          <p className="m-0 mt-1 text-[13px] text-fg-secondary">{t("drives.selectHint")}</p>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
@@ -50,11 +49,11 @@ export function DrivesView({
               checked={includeNetwork}
               onChange={(e) => onToggleNetwork(e.target.checked)}
             />
-            Incluir unidades de red
+            {t("drives.includeNetwork")}
           </label>
           <Button onClick={onRefresh} disabled={loading}>
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-            Actualizar
+            {t("common.refresh")}
           </Button>
         </div>
       </div>
@@ -64,17 +63,26 @@ export function DrivesView({
           <div className="flex items-center justify-between flex-wrap gap-3 mb-2.5">
             <div className="min-w-0">
               <div className="font-semibold text-[14px] text-fg-primary">
-                Escaneando unidad <span className="mono text-accent">{scanningDrive}</span>
+                <Trans
+                  i18nKey="drives.scanningDrive"
+                  values={{ drive: scanningDrive }}
+                  components={{ code: <span className="mono text-accent" /> }}
+                />
               </div>
               <div className="mono text-[12px] text-fg-secondary mt-0.5">
                 {progress
-                  ? `${progress.scannedFiles.toLocaleString()} archivos · ${progress.scannedDirs.toLocaleString()} carpetas · ${formatBytes(progress.totalAllocatedBytes)} · ${formatDurationMs(progress.elapsedMs)}`
-                  : "Iniciando enumeración de archivos..."}
+                  ? t("drives.scanProgress", {
+                      files: progress.scannedFiles,
+                      dirs: progress.scannedDirs,
+                      size: formatBytes(progress.totalAllocatedBytes),
+                      time: formatDurationMs(progress.elapsedMs),
+                    })
+                  : t("drives.starting")}
               </div>
             </div>
             <Button variant="danger" size="sm" onClick={onCancelScan}>
               <Square size={12} />
-              Cancelar
+              {t("common.cancel")}
             </Button>
           </div>
 
@@ -112,12 +120,12 @@ export function DrivesView({
       ) : drives.length === 0 ? (
         <EmptyState
           icon={<HardDrive size={18} />}
-          title="No se detectaron unidades"
-          description="Actualiza la lista o habilita las unidades de red si deseas analizar volúmenes remotos."
+          title={t("drives.empty")}
+          description={t("drives.emptyHint")}
           action={
             <Button variant="primary" onClick={onRefresh}>
               <RefreshCw size={13} />
-              Actualizar unidades
+              {t("drives.refreshDrives")}
             </Button>
           }
         />
@@ -144,10 +152,10 @@ export function DrivesView({
                       </div>
                       <div className="text-[11.5px] text-fg-muted">
                         {drive.kind === "fixed"
-                          ? "Disco fijo"
+                          ? t("drives.fixed")
                           : drive.kind === "removable"
-                            ? "Unidad removible"
-                            : "Unidad de red"}
+                            ? t("drives.removable")
+                            : t("drives.network")}
                       </div>
                     </div>
                   </div>
@@ -165,16 +173,19 @@ export function DrivesView({
                   </div>
                   <div className="flex items-center justify-between text-[12px] text-fg-secondary tabular">
                     <span>
-                      Usado:{" "}
+                      {t("drives.used")}{" "}
                       <span className="mono text-fg-primary">{formatBytes(drive.usedBytes)}</span>
                     </span>
                     <span>
-                      Libre:{" "}
+                      {t("drives.free")}{" "}
                       <span className="mono text-fg-primary">{formatBytes(drive.freeBytes)}</span>
                     </span>
                   </div>
                   <div className="text-[11.5px] text-fg-muted mono">
-                    Total: {formatBytes(drive.totalBytes)} ({usedPct.toFixed(1)}%)
+                    {t("drives.total", {
+                      size: formatBytes(drive.totalBytes),
+                      percent: formatPercent(usedPct),
+                    })}
                   </div>
                 </div>
 
@@ -185,7 +196,7 @@ export function DrivesView({
                   onClick={() => onStartScan(drive.rootPath)}
                 >
                   <Play size={13} />
-                  {drive.available ? "Escanear unidad" : "No disponible"}
+                  {drive.available ? t("drives.scanDrive") : t("common.notAvailable")}
                 </Button>
               </Card>
             );

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "../ui/Button";
 import { CheckRow } from "../ui/FormFields";
 import { Modal } from "../ui/Modal";
@@ -9,28 +10,28 @@ interface CloseDialogProps {
 }
 
 export function CloseDialog({ onChoose, onCancel }: CloseDialogProps) {
+  const { t } = useTranslation();
   const [remember, setRemember] = useState(true);
   return (
     <Modal
-      title="¿Qué quieres hacer al cerrar la ventana?"
+      title={t("background.close.title")}
       maxWidthClass="max-w-[480px]"
       onClose={onCancel}
       footer={
         <>
-          <Button onClick={() => onChoose(false, remember)}>Salir</Button>
+          <Button onClick={() => onChoose(false, remember)}>{t("background.exit")}</Button>
           <Button variant="primary" onClick={() => onChoose(true, remember)}>
-            Minimizar a la bandeja
+            {t("background.minimize")}
           </Button>
         </>
       }
     >
       <p className="m-0 text-[12.5px] text-fg-secondary text-pretty">
-        En la bandeja, ScanCleaner mantiene el índice al día y te avisa si queda poco espacio. Las
-        limpiezas programadas se ejecutan en ambos casos.
+        {t("background.close.body")}
       </p>
       <CheckRow
-        label="Recordar mi elección"
-        hint="Puedes cambiarla en Ajustes, en «Segundo plano»."
+        label={t("background.close.remember")}
+        hint={t("background.close.rememberHint")}
         checked={remember}
         onChange={setRemember}
       />

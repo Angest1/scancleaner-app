@@ -1,6 +1,9 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useEntrance } from "../../hooks/useEntrance";
 import { formatBytes } from "../../lib/format";
 import { type DevCandidate, type DevCleanupPlan, api } from "../../lib/ipc";
+import { tx } from "../../lib/messages";
 import { DevCandidateRow } from "../dev-cleaner/DevCandidateRow";
 import { Button } from "../ui/Button";
 import { AlertBanner } from "../ui/Feedback";
@@ -23,9 +26,11 @@ export function GamingRules({
   onError,
   onDone,
 }: GamingRulesProps) {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [plan, setPlan] = useState<DevCleanupPlan | null>(null);
   const [executing, setExecuting] = useState(false);
+  const rowsIn = useEntrance(candidates.length > 0);
 
   if (candidates.length === 0) return null;
   const chosen = candidates.filter((c) => selected.has(c.id));
@@ -49,7 +54,11 @@ export function GamingRules({
       .gamingExecute(planId)
       .then((r) => {
         onToast(
-          `Limpieza gaming: ${r.succeededCount} completados, ${r.skippedCount} omitidos, ${r.failedCount} con error.`,
+          t("gaming.rules.result", {
+            completed: r.succeededCount,
+            skipped: r.skippedCount,
+            failed: r.failedCount,
+          }),
         );
         setSelected(new Set());
         onDone();
@@ -62,10 +71,10 @@ export function GamingRules({
   };
 
   return (
-    <section className="flex flex-col gap-2.5">
-      <h2 className="m-0 text-[15px] font-semibold text-fg-primary">Cachés que puedes borrar</h2>
-      <AlertBanner tone="warning">{shaderNotice}</AlertBanner>
-      <div className="flex flex-col gap-1.5">
+    <section className="sc-stagger flex flex-col gap-2.5">
+      <h2 className="m-0 text-[15px] font-semibold text-fg-primary">{t("gaming.rules.title")}</h2>
+      <AlertBanner tone="warning">{tx(shaderNotice)}</AlertBanner>
+      <div className={`${rowsIn} flex flex-col gap-1.5`}>
         {candidates.map((c) => (
           <DevCandidateRow
             key={c.id}
@@ -81,46 +90,45 @@ export function GamingRules({
       <SelectionActionBar
         count={chosen.length}
         bytes={chosen.reduce((sum, c) => sum + c.sizeBytes, 0)}
-        noun="elementos"
-        actionLabel="Revisar antes de borrar"
+        actionLabel={t("gaming.rules.review")}
         onClear={() => setSelected(new Set())}
         onAction={() => void preview()}
       />
       {plan && (
         <Modal
-          title="Revisar limpieza gaming"
+          title={t("gaming.rules.modalTitle")}
           maxWidthClass="max-w-[620px]"
           onClose={() => setPlan(null)}
           footer={
             <>
               <Button disabled={executing} onClick={() => setPlan(null)}>
-                Cancelar
+                {t("common.cancel")}
               </Button>
               <Button
                 variant="danger"
                 disabled={executing || plan.items.length === 0}
                 onClick={() => execute(plan.planId)}
               >
-                {executing ? "Limpiando…" : "Enviar a la Papelera"}
+                {executing ? t("gaming.rules.cleaning") : t("gaming.rules.sendToBin")}
               </Button>
             </>
           }
         >
           {plan.warnings.map((w) => (
             <AlertBanner key={w} tone="warning">
-              {w}
+              {tx(w)}
             </AlertBanner>
           ))}
           {plan.blockedItems.map((b) => (
             <AlertBanner key={b.id} tone="danger">
-              {b.nombre}: {b.reason}
+              {tx(b.nombre)}: {tx(b.reason)}
             </AlertBanner>
           ))}
           <ul className="m-0 p-0 list-none flex flex-col gap-1.5">
             {plan.items.map((i) => (
               <li key={i.id} className="px-3 py-2 rounded-[8px] bg-canvas text-[12.5px]">
                 <span className="flex justify-between gap-3 font-medium text-fg-primary">
-                  {i.nombre}
+                  {tx(i.nombre)}
                   <span className="mono">{formatBytes(i.estimatedBytes)}</span>
                 </span>
                 <span className="mono text-[11.5px] text-fg-secondary break-all">{i.path}</span>

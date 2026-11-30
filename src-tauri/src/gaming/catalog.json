@@ -1,275 +1,275 @@
 {
   "schemaVersion": 1,
-  "avisoShaders": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos.",
+  "avisoShaders": "[[gaming.catalog.shaderWarning]]",
   "fuentes": {
     "uris": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: iniciar la Configuración de Windows",
+      "titulo": "[[gaming.catalog.sources.uris.title]]",
       "url": "https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings"
     },
     "soporte-gaming": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: opciones para optimizar el rendimiento en juegos",
+      "titulo": "[[gaming.catalog.sources.soporteGaming.title]]",
       "url": "https://support.microsoft.com/en-us/topic/a255f612-2949-4373-a566-ff6f3f474613",
       "soloIndice": true,
-      "nota": "El 2026-11-30 la página redirige a la portada de soporte; su contenido solo se vio en el índice de búsqueda."
+      "nota": "[[gaming.catalog.sources.soporteGaming.note]]"
     },
     "modo-juego": {
       "tipo": "oficial",
-      "titulo": "Xbox Support: usar el Modo de juego en Windows",
+      "titulo": "[[gaming.catalog.sources.modoJuego.title]]",
       "url": "https://support.xbox.com/en-US/help/games-apps/game-setup-and-play/use-game-mode-gaming-on-pc"
     },
     "game-bar": {
       "tipo": "oficial",
-      "titulo": "Xbox Support: conocer Game Bar en Windows",
+      "titulo": "[[gaming.catalog.sources.gameBar.title]]",
       "url": "https://support.xbox.com/en-US/help/games-apps/game-setup-and-play/get-to-know-game-bar-on-windows-10"
     },
     "hags": {
       "tipo": "oficial",
-      "titulo": "Blog de DirectX: programación de GPU acelerada por hardware",
+      "titulo": "[[gaming.catalog.sources.hags.title]]",
       "url": "https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/"
     },
     "graficos-2022": {
       "tipo": "oficial",
-      "titulo": "Blog de DirectX: novedades en gráficos y juegos",
+      "titulo": "[[gaming.catalog.sources.graficos2022.title]]",
       "url": "https://devblogs.microsoft.com/directx/updates-in-graphics-and-gaming/"
     },
     "graficos-2023": {
       "tipo": "oficial",
-      "titulo": "Blog de DirectX: la página de Gráficos rediseñada",
+      "titulo": "[[gaming.catalog.sources.graficos2023.title]]",
       "url": "https://devblogs.microsoft.com/directx/navigating-the-redesigned-graphics-settings-page"
     },
     "ventana": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: optimizaciones para juegos en ventana (Windows 11)",
+      "titulo": "[[gaming.catalog.sources.ventana.title]]",
       "url": "https://support.microsoft.com/en-us/windows/optimizations-for-windowed-games-in-windows-11-3f006843-2c7e-4ed0-9a5e-f9389e535952"
     },
     "hdr": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: configuración de HDR en Windows",
+      "titulo": "[[gaming.catalog.sources.hdr.title]]",
       "url": "https://support.microsoft.com/en-us/windows/hdr-settings-in-windows-2d767185-38ec-7fdc-6f97-bbc6c5ef24e6"
     },
     "energia": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: cambiar el modo de energía",
+      "titulo": "[[gaming.catalog.sources.energia.title]]",
       "url": "https://support.microsoft.com/kb/4026458"
     },
     "energia-api": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: PowerRegisterForEffectivePowerModeNotifications",
+      "titulo": "[[gaming.catalog.sources.energiaApi.title]]",
       "url": "https://learn.microsoft.com/en-us/windows/win32/api/powersetting/nf-powersetting-powerregisterforeffectivepowermodenotifications"
     },
     "frecuencia": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: cambiar la frecuencia de actualización",
+      "titulo": "[[gaming.catalog.sources.frecuencia.title]]",
       "url": "https://support.microsoft.com/en-us/windows/hardware/display-graphics/change-the-refresh-rate-on-your-monitor-in-windows"
     },
     "frecuencia-api": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: EnumDisplaySettingsExW",
+      "titulo": "[[gaming.catalog.sources.frecuenciaApi.title]]",
       "url": "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enumdisplaysettingsexw"
     },
     "xbox-mode-blog": {
       "tipo": "oficial",
-      "titulo": "Windows Experience Blog: Xbox mode (2026-04-30)",
+      "titulo": "[[gaming.catalog.sources.xboxModeBlog.title]]",
       "url": "https://blogs.windows.com/windowsexperience/2026/04/30/windows-11-pc-gamers-xbox-mode-rolls-out-and-rog-xbox-ally-updates-include-auto-sr-preview/"
     },
     "xbox-mode-soporte": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: experiencia de juego a pantalla completa",
+      "titulo": "[[gaming.catalog.sources.xboxModeSoporte.title]]",
       "url": "https://support.microsoft.com/en-us/topic/windows-gaming-full-screen-experience-67fb8d12-5467-4a95-8adf-0a10789576ab"
     },
     "inicio": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: configurar aplicaciones de inicio",
+      "titulo": "[[gaming.catalog.sources.inicio.title]]",
       "url": "https://support.microsoft.com/en-us/windows/configure-startup-applications-in-windows-115a420a-0bff-4a6f-90e0-1934c844e473"
     },
     "drivers-wu": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: obtener drivers recomendados y actualizados",
+      "titulo": "[[gaming.catalog.sources.driversWu.title]]",
       "url": "https://support.microsoft.com/en-us/windows/hardware/drivers/automatically-get-recommended-and-updated-hardware-drivers"
     },
     "nvidia-drivers": {
       "tipo": "oficial",
-      "titulo": "NVIDIA: descarga de drivers",
+      "titulo": "[[gaming.catalog.sources.nvidiaDrivers.title]]",
       "url": "https://www.nvidia.com/en-us/drivers/"
     },
     "nvidia-app": {
       "tipo": "oficial",
-      "titulo": "NVIDIA App",
+      "titulo": "[[gaming.catalog.sources.nvidiaApp.title]]",
       "url": "https://www.nvidia.com/en-us/software/nvidia-app/"
     },
     "amd-drivers": {
       "tipo": "oficial",
-      "titulo": "AMD: drivers y soporte",
+      "titulo": "[[gaming.catalog.sources.amdDrivers.title]]",
       "url": "https://www.amd.com/en/support/download/drivers.html"
     },
     "amd-chipset": {
       "tipo": "oficial",
-      "titulo": "AMD: instalar los drivers de chipset Ryzen",
+      "titulo": "[[gaming.catalog.sources.amdChipset.title]]",
       "url": "https://www.amd.com/en/resources/support-articles/faqs/CHIPSET-INSTALL.html"
     },
     "intel-dsa": {
       "tipo": "oficial",
-      "titulo": "Intel: Driver & Support Assistant",
+      "titulo": "[[gaming.catalog.sources.intelDsa.title]]",
       "url": "https://www.intel.com/content/www/us/en/support/detect.html"
     },
     "nucleo": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: Aislamiento del núcleo",
+      "titulo": "[[gaming.catalog.sources.nucleo.title]]",
       "url": "https://support.microsoft.com/windows/core-isolation-e30ed737-17d8-42f3-a2a9-87521df09b78"
     },
     "hvci": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: integridad de memoria y Win32_DeviceGuard",
+      "titulo": "[[gaming.catalog.sources.hvci.title]]",
       "url": "https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity",
-      "nota": "Pide una sesión elevada; en Windows 10 19045 la lectura funcionó sin elevar. Si falla, el estado queda en «desconocido»."
+      "nota": "[[gaming.catalog.sources.hvci.note]]"
     },
     "wsl-faq": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: preguntas frecuentes de WSL",
+      "titulo": "[[gaming.catalog.sources.wslFaq.title]]",
       "url": "https://learn.microsoft.com/en-us/windows/wsl/faq"
     },
     "wsl-comandos": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: comandos básicos de WSL",
+      "titulo": "[[gaming.catalog.sources.wslComandos.title]]",
       "url": "https://learn.microsoft.com/en-us/windows/wsl/basic-commands"
     },
     "optional-feature": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: Win32_OptionalFeature",
+      "titulo": "[[gaming.catalog.sources.optionalFeature.title]]",
       "url": "https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-optionalfeature"
     },
     "docker": {
       "tipo": "oficial",
-      "titulo": "Docker Docs: instalar en Windows",
+      "titulo": "[[gaming.catalog.sources.docker.title]]",
       "url": "https://docs.docker.com/desktop/setup/install/windows-install/"
     },
     "emulador": {
       "tipo": "oficial",
-      "titulo": "Android Developers: aceleración del emulador",
+      "titulo": "[[gaming.catalog.sources.emulador.title]]",
       "url": "https://developer.android.com/studio/run/emulator-acceleration",
-      "nota": "Usa la Plataforma de hipervisor de Windows y no menciona VMP; se advierte igualmente por prudencia."
+      "nota": "[[gaming.catalog.sources.emulador.note]]"
     },
     "ghacks": {
       "tipo": "contraste",
-      "titulo": "gHacks: Microsoft explica qué desactivar para jugar",
+      "titulo": "[[gaming.catalog.sources.ghacks.title]]",
       "url": "https://www.ghacks.net/2022/10/07/microsoft-turn-off-security-features-to-improve-windows-11-gaming-performance/",
-      "nota": "Contraste del contenido de la página de Microsoft, visto en el índice de búsqueda."
+      "nota": "[[gaming.catalog.sources.ghacks.note]]"
     },
     "xmp": {
       "tipo": "oficial",
-      "titulo": "Intel: Extreme Memory Profile (XMP)",
+      "titulo": "[[gaming.catalog.sources.xmp.title]]",
       "url": "https://www.intel.com/content/www/us/en/gaming/extreme-memory-profile-xmp.html"
     },
     "expo": {
       "tipo": "oficial",
-      "titulo": "AMD: tecnología EXPO",
+      "titulo": "[[gaming.catalog.sources.expo.title]]",
       "url": "https://www.amd.com/en/products/processors/technologies/expo.html"
     },
     "rebar-intel": {
       "tipo": "oficial",
-      "titulo": "Intel Support: Resizable BAR",
+      "titulo": "[[gaming.catalog.sources.rebarIntel.title]]",
       "url": "https://www.intel.com/content/www/us/en/support/articles/000090831/graphics.html"
     },
     "rebar-nvidia": {
       "tipo": "oficial",
-      "titulo": "NVIDIA: Resizable BAR",
+      "titulo": "[[gaming.catalog.sources.rebarNvidia.title]]",
       "url": "https://www.nvidia.com/en-us/geforce/news/geforce-rtx-30-series-resizable-bar-support/"
     },
     "shader-spec": {
       "tipo": "oficial",
-      "titulo": "DirectX-Specs: D3D12 Shader Cache",
+      "titulo": "[[gaming.catalog.sources.shaderSpec.title]]",
       "url": "https://microsoft.github.io/DirectX-Specs/d3d/ShaderCache.html"
     },
     "shader-flags": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: D3D12_SHADER_CACHE_FLAGS",
+      "titulo": "[[gaming.catalog.sources.shaderFlags.title]]",
       "url": "https://learn.microsoft.com/en-us/windows/win32/api/d3d12/ne-d3d12-d3d12_shader_cache_flags"
     },
     "do-soporte": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: Optimización de distribución",
+      "titulo": "[[gaming.catalog.sources.doSoporte.title]]",
       "url": "https://support.microsoft.com/en-us/windows/deployment/updates-lifecycle/delivery-optimization-in-windows"
     },
     "do-faq": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: preguntas frecuentes de Optimización de distribución",
+      "titulo": "[[gaming.catalog.sources.doFaq.title]]",
       "url": "https://learn.microsoft.com/en-us/windows/deployment/do/waas-delivery-optimization-faq"
     },
     "do-cmdlet": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: Delete-DeliveryOptimizationCache",
+      "titulo": "[[gaming.catalog.sources.doCmdlet.title]]",
       "url": "https://learn.microsoft.com/en-us/powershell/module/deliveryoptimization/delete-deliveryoptimizationcache"
     },
     "steam-descargas": {
       "tipo": "oficial",
-      "titulo": "Steam Support: vaciar la caché de descargas",
+      "titulo": "[[gaming.catalog.sources.steamDescargas.title]]",
       "url": "https://help.steampowered.com/en/faqs/view/6AD7-820D-8BE5-E51F"
     },
     "steam-mover": {
       "tipo": "oficial",
-      "titulo": "Steam Support: mover una instalación de Steam y sus juegos",
+      "titulo": "[[gaming.catalog.sources.steamMover.title]]",
       "url": "https://help.steampowered.com/en/faqs/view/4BD4-4528-6B2E-8327"
     },
     "steam-uri": {
       "tipo": "contraste",
-      "titulo": "Wiki de Valve: protocolo steam://",
+      "titulo": "[[gaming.catalog.sources.steamUri.title]]",
       "url": "https://developer.valvesoftware.com/wiki/Steam_browser_protocol",
-      "nota": "Wiki editable; describe steam://uninstall de forma contradictoria. No se pudo leer directamente (403)."
+      "nota": "[[gaming.catalog.sources.steamUri.note]]"
     },
     "desinstalar": {
       "tipo": "oficial",
-      "titulo": "Microsoft Support: desinstalar aplicaciones y programas",
+      "titulo": "[[gaming.catalog.sources.desinstalar.title]]",
       "url": "https://support.microsoft.com/en-us/windows/uninstall-or-remove-apps-and-programs-in-windows-4b55f974-2cc6-2d2b-d092-5905080eaf98"
     },
     "ea": {
       "tipo": "oficial",
-      "titulo": "EA Help: borrar la caché",
+      "titulo": "[[gaming.catalog.sources.ea.title]]",
       "url": "https://help.ea.com/en/articles/technical-issues/clear-cache/"
     },
     "ubisoft": {
       "tipo": "oficial",
-      "titulo": "Ubisoft Support: vaciar la caché de Ubisoft Connect",
+      "titulo": "[[gaming.catalog.sources.ubisoft.title]]",
       "url": "https://www.ubisoft.com/en-us/help/connectivity-and-performance/article/emptying-the-cache-of-ubisoft-connect-pc/000061966"
     },
     "battlenet": {
       "tipo": "oficial",
-      "titulo": "Blizzard Support: borrar la caché de Battle.net",
+      "titulo": "[[gaming.catalog.sources.battlenet.title]]",
       "url": "https://us.battle.net/support/en/article/34721"
     },
     "gettick": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: GetTickCount64",
+      "titulo": "[[gaming.catalog.sources.gettick.title]]",
       "url": "https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-gettickcount64"
     },
     "bcdedit": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: BCDEdit /set",
+      "titulo": "[[gaming.catalog.sources.bcdedit.title]]",
       "url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set"
     },
     "paginacion": {
       "tipo": "oficial",
-      "titulo": "Microsoft Learn: introducción a los archivos de paginación",
+      "titulo": "[[gaming.catalog.sources.paginacion.title]]",
       "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introduction-to-the-page-file"
     }
   },
   "accesos": [
     {
       "id": "directx-shader-cache",
-      "titulo": "Caché de shaders de DirectX",
-      "queHace": "Windows guarda aquí shaders ya compilados y la integra en el Liberador de espacio. ScanCleaner no borra esta carpeta: abre la herramienta nativa.",
+      "titulo": "[[gaming.catalog.links.directxShaderCache.title]]",
+      "queHace": "[[gaming.catalog.links.directxShaderCache.what]]",
       "pasos": [
-        "Abre el Liberador de espacio y elige la unidad de Windows.",
-        "Marca la caché de sombreadores de DirectX (DirectX Shader Cache).",
-        "Confirma con «Eliminar archivos»."
+        "[[gaming.catalog.links.directxShaderCache.step1]]",
+        "[[gaming.catalog.links.directxShaderCache.step2]]",
+        "[[gaming.catalog.links.directxShaderCache.step3]]"
       ],
       "rutaMedida": "%LOCALAPPDATA%\\D3DSCache",
       "avisoShaders": true,
       "accion": {
         "tipo": "ejecutable",
         "destino": "cleanmgr.exe",
-        "etiqueta": "Abrir Liberador de espacio"
+        "etiqueta": "[[gaming.action.openDiskCleanup]]"
       },
       "enabled": true,
       "fuentes": ["shader-spec", "shader-flags"],
@@ -280,17 +280,17 @@
     },
     {
       "id": "delivery-optimization",
-      "titulo": "Caché de Optimización de distribución",
-      "queHace": "Copias de actualizaciones que Windows puede compartir con otros equipos. Windows la vacía solo con el tiempo.",
+      "titulo": "[[gaming.catalog.links.deliveryOptimization.title]]",
+      "queHace": "[[gaming.catalog.links.deliveryOptimization.what]]",
       "pasos": [
-        "Abre el Liberador de espacio y elige la unidad de Windows.",
-        "Marca la entrada de Optimización de entrega (en Windows 10 en español: «Archivos de Optimización de entrega»).",
-        "Confirma con «Eliminar archivos»."
+        "[[gaming.catalog.links.deliveryOptimization.step1]]",
+        "[[gaming.catalog.links.deliveryOptimization.step2]]",
+        "[[gaming.catalog.links.deliveryOptimization.step3]]"
       ],
       "accion": {
         "tipo": "ejecutable",
         "destino": "cleanmgr.exe",
-        "etiqueta": "Abrir Liberador de espacio"
+        "etiqueta": "[[gaming.action.openDiskCleanup]]"
       },
       "enabled": true,
       "fuentes": ["do-soporte", "do-faq", "do-cmdlet"],
@@ -301,11 +301,11 @@
     },
     {
       "id": "steam-descargas",
-      "titulo": "Caché de descargas de Steam",
-      "queHace": "Solo mediante la opción oficial de Steam. No afecta a los juegos instalados, pero tendrás que iniciar sesión de nuevo.",
+      "titulo": "[[gaming.catalog.links.steamDescargas.title]]",
+      "queHace": "[[gaming.catalog.links.steamDescargas.what]]",
       "pasos": [
-        "En Steam abre Parámetros > Descargas (Settings > Downloads).",
-        "Pulsa «Clear Download Cache» y confirma."
+        "[[gaming.catalog.links.steamDescargas.step1]]",
+        "[[gaming.catalog.links.steamDescargas.step2]]"
       ],
       "enabled": true,
       "requiereSteam": true,
@@ -317,16 +317,16 @@
     },
     {
       "id": "juegos-sin-jugar",
-      "titulo": "Juegos instalados sin jugar",
-      "queHace": "Lista de solo lectura a partir de los manifiestos de Steam. ScanCleaner nunca borra carpetas de juegos.",
+      "titulo": "[[gaming.catalog.links.juegosSinJugar.title]]",
+      "queHace": "[[gaming.catalog.links.juegosSinJugar.what]]",
       "pasos": [
-        "En Steam: Biblioteca > clic derecho en el juego > Administrar > Desinstalar.",
-        "O en Windows: Configuración > Aplicaciones, si el juego aparece en la lista."
+        "[[gaming.catalog.links.juegosSinJugar.step1]]",
+        "[[gaming.catalog.links.juegosSinJugar.step2]]"
       ],
       "accion": {
         "tipo": "uri",
         "destino": "ms-settings:appsfeatures",
-        "etiqueta": "Abrir Aplicaciones de Windows"
+        "etiqueta": "[[gaming.action.openWindowsApps]]"
       },
       "enabled": true,
       "fuentes": ["desinstalar", "steam-mover", "steam-uri"],
@@ -337,8 +337,8 @@
     },
     {
       "id": "ea-app",
-      "titulo": "Caché de EA app",
-      "queHace": "EA app la vacía desde su propia opción de recuperación (App Recovery).",
+      "titulo": "[[gaming.catalog.links.eaApp.title]]",
+      "queHace": "[[gaming.catalog.links.eaApp.what]]",
       "pasos": [],
       "enabled": false,
       "todo": "TODO: verificar en un equipo con EA app instalada.",
@@ -350,8 +350,8 @@
     },
     {
       "id": "ubisoft-connect",
-      "titulo": "Caché de Ubisoft Connect",
-      "queHace": "Ubisoft indica renombrar la carpeta cache con el launcher cerrado.",
+      "titulo": "[[gaming.catalog.links.ubisoftConnect.title]]",
+      "queHace": "[[gaming.catalog.links.ubisoftConnect.what]]",
       "pasos": [],
       "enabled": false,
       "todo": "TODO: verificar en un equipo con Ubisoft Connect. La carpeta está en Archivos de programa, que ScanCleaner protege.",
@@ -363,8 +363,8 @@
     },
     {
       "id": "battle-net",
-      "titulo": "Caché de Battle.net",
-      "queHace": "Blizzard indica borrar la carpeta de caché con el launcher cerrado.",
+      "titulo": "[[gaming.catalog.links.battleNet.title]]",
+      "queHace": "[[gaming.catalog.links.battleNet.what]]",
       "pasos": [],
       "enabled": false,
       "todo": "TODO: verificar en un equipo con Battle.net. La carpeta está en ProgramData.",
@@ -379,15 +379,15 @@
     {
       "id": "modo-juego",
       "grupo": "esenciales",
-      "titulo": "Modo de juego",
-      "queHace": "Mientras juegas, evita que Windows Update instale drivers y muestre avisos de reinicio, y ayuda a mantener una frecuencia más estable según el juego y el equipo.",
-      "recomendacion": "recomendado",
-      "requisitos": "Windows 10 u 11. Viene activado.",
+      "titulo": "[[gaming.catalog.cards.modoJuego.title]]",
+      "queHace": "[[gaming.catalog.cards.modoJuego.what]]",
+      "recomendacion": "[[gaming.advice.recommended]]",
+      "requisitos": "[[gaming.catalog.cards.modoJuego.requirements]]",
       "estadoMetodo": "ninguno",
       "accion": {
         "tipo": "uri",
         "destino": "ms-settings:gaming-gamemode",
-        "etiqueta": "Abrir en Configuración"
+        "etiqueta": "[[gaming.action.openInSettings]]"
       },
       "enabled": true,
       "fuentes": ["modo-juego", "uris"],
@@ -399,15 +399,15 @@
     {
       "id": "pantalla",
       "grupo": "esenciales",
-      "titulo": "Frecuencia de la pantalla",
-      "queHace": "Usa la frecuencia máxima que admite tu monitor a la resolución actual.",
-      "recomendacion": "recomendado",
-      "requisitos": "Depende del monitor, del cable y del puerto.",
+      "titulo": "[[gaming.catalog.cards.pantalla.title]]",
+      "queHace": "[[gaming.catalog.cards.pantalla.what]]",
+      "recomendacion": "[[gaming.advice.recommended]]",
+      "requisitos": "[[gaming.catalog.cards.pantalla.requirements]]",
       "estadoMetodo": "frecuencia",
       "accion": {
         "tipo": "uri",
         "destino": "ms-settings:display",
-        "etiqueta": "Abrir en Configuración"
+        "etiqueta": "[[gaming.action.openInSettings]]"
       },
       "enabled": true,
       "fuentes": ["frecuencia", "frecuencia-api", "uris"],
@@ -419,21 +419,21 @@
     {
       "id": "windows-update",
       "grupo": "esenciales",
-      "titulo": "Windows Update y drivers opcionales",
-      "queHace": "Instala las actualizaciones pendientes y revisa las opcionales, donde Windows ofrece drivers.",
-      "recomendacion": "recomendado",
-      "requisitos": "Puede pedir reinicio.",
+      "titulo": "[[gaming.catalog.cards.windowsUpdate.title]]",
+      "queHace": "[[gaming.catalog.cards.windowsUpdate.what]]",
+      "recomendacion": "[[gaming.advice.recommended]]",
+      "requisitos": "[[gaming.catalog.cards.windowsUpdate.requirements]]",
       "estadoMetodo": "ninguno",
       "accion": {
         "tipo": "uri",
         "destino": "ms-settings:windowsupdate",
-        "etiqueta": "Abrir en Configuración"
+        "etiqueta": "[[gaming.action.openInSettings]]"
       },
       "acciones": [
         {
           "tipo": "uri",
           "destino": "ms-settings:windowsupdate-optionalupdates",
-          "etiqueta": "Ver opcionales"
+          "etiqueta": "[[gaming.action.viewOptional]]"
         }
       ],
       "enabled": true,
@@ -446,36 +446,36 @@
     {
       "id": "driver-gpu",
       "grupo": "esenciales",
-      "titulo": "Driver de la GPU",
-      "queHace": "Abre la página oficial del fabricante detectado. ScanCleaner no descarga ni instala drivers.",
-      "recomendacion": "recomendado",
-      "requisitos": "Puede pedir reinicio.",
+      "titulo": "[[gaming.catalog.cards.driverGpu.title]]",
+      "queHace": "[[gaming.catalog.cards.driverGpu.what]]",
+      "recomendacion": "[[gaming.advice.recommended]]",
+      "requisitos": "[[gaming.catalog.cards.driverGpu.requirements]]",
       "estadoMetodo": "ninguno",
       "accionesPorFabricante": {
         "nvidia": [
           {
             "tipo": "web",
             "destino": "https://www.nvidia.com/en-us/drivers/",
-            "etiqueta": "Drivers de NVIDIA"
+            "etiqueta": "[[gaming.action.nvidiaDrivers]]"
           },
           {
             "tipo": "web",
             "destino": "https://www.nvidia.com/en-us/software/nvidia-app/",
-            "etiqueta": "NVIDIA App"
+            "etiqueta": "[[gaming.action.nvidiaApp]]"
           }
         ],
         "amd": [
           {
             "tipo": "web",
             "destino": "https://www.amd.com/en/support/download/drivers.html",
-            "etiqueta": "Drivers de AMD"
+            "etiqueta": "[[gaming.action.amdDrivers]]"
           }
         ],
         "intel": [
           {
             "tipo": "web",
             "destino": "https://www.intel.com/content/www/us/en/support/detect.html",
-            "etiqueta": "Asistente de Intel"
+            "etiqueta": "[[gaming.action.intelAssistant]]"
           }
         ]
       },
@@ -489,38 +489,38 @@
     {
       "id": "graficos",
       "grupo": "hardware",
-      "titulo": "Gráficos",
-      "queHace": "Reúne las opciones de GPU de Windows. Cambia una cada vez y compara en tus juegos.",
-      "recomendacion": "según hardware",
-      "requisitos": "La página solo muestra lo que tu GPU y tu driver admiten.",
+      "titulo": "[[gaming.catalog.cards.graficos.title]]",
+      "queHace": "[[gaming.catalog.cards.graficos.what]]",
+      "recomendacion": "[[gaming.advice.hardware]]",
+      "requisitos": "[[gaming.catalog.cards.graficos.requirements]]",
       "estadoMetodo": "ninguno",
       "subitems": [
         {
-          "titulo": "Programación de GPU acelerada por hardware (HAGS)",
-          "detalle": "Según hardware: Windows 10 2004 o posterior, driver WDDM 2.7 y GPU compatible. Reinicia tras cambiarla. El resultado varía según el equipo."
+          "titulo": "[[gaming.catalog.cards.graficos.sub1.title]]",
+          "detalle": "[[gaming.catalog.cards.graficos.sub1.detail]]"
         },
         {
-          "titulo": "Optimizaciones para juegos en ventana",
-          "detalle": "Windows 11, juegos DirectX 10 y 11 en ventana o sin bordes."
+          "titulo": "[[gaming.catalog.cards.graficos.sub2.title]]",
+          "detalle": "[[gaming.catalog.cards.graficos.sub2.detail]]"
         },
         {
-          "titulo": "Frecuencia variable (VRR)",
-          "detalle": "Según hardware: necesita monitor y GPU compatibles."
+          "titulo": "[[gaming.catalog.cards.graficos.sub3.title]]",
+          "detalle": "[[gaming.catalog.cards.graficos.sub3.detail]]"
         },
         {
-          "titulo": "Auto HDR",
-          "detalle": "Según hardware: Windows 11 y pantalla HDR. Al activarlo se activan las optimizaciones en ventana."
+          "titulo": "[[gaming.catalog.cards.graficos.sub4.title]]",
+          "detalle": "[[gaming.catalog.cards.graficos.sub4.detail]]"
         },
         {
-          "titulo": "GPU por aplicación",
-          "detalle": "Asigna la GPU de alto rendimiento a cada juego. Importa sobre todo en portátiles con dos GPU.",
+          "titulo": "[[gaming.catalog.cards.graficos.sub5.title]]",
+          "detalle": "[[gaming.catalog.cards.graficos.sub5.detail]]",
           "destacarSiHibrida": true
         }
       ],
       "accion": {
         "tipo": "uri",
         "destino": "ms-settings:display-advancedgraphics",
-        "etiqueta": "Abrir en Configuración"
+        "etiqueta": "[[gaming.action.openInSettings]]"
       },
       "enabled": true,
       "fuentes": ["hags", "graficos-2022", "graficos-2023", "ventana", "hdr", "uris"],
@@ -532,16 +532,16 @@
     {
       "id": "modo-energia",
       "grupo": "hardware",
-      "titulo": "Modo de energía",
-      "queHace": "«Mejor rendimiento» prioriza la velocidad frente al consumo.",
-      "recomendacion": "según uso",
-      "requisitos": "Escritorio: «Mejor rendimiento». Portátil: solo enchufado. En Windows 10 el control está en el icono de batería y no existe en todos los equipos.",
-      "riesgo": "Más consumo, calor y ruido. En portátil, batería más corta.",
+      "titulo": "[[gaming.catalog.cards.modoEnergia.title]]",
+      "queHace": "[[gaming.catalog.cards.modoEnergia.what]]",
+      "recomendacion": "[[gaming.advice.use]]",
+      "requisitos": "[[gaming.catalog.cards.modoEnergia.requirements]]",
+      "riesgo": "[[gaming.catalog.cards.modoEnergia.risk]]",
       "estadoMetodo": "energia",
       "accion": {
         "tipo": "uri",
         "destino": "ms-settings:powersleep",
-        "etiqueta": "Abrir en Configuración"
+        "etiqueta": "[[gaming.action.openInSettings]]"
       },
       "enabled": true,
       "fuentes": ["energia", "energia-api", "uris"],
@@ -553,21 +553,21 @@
     {
       "id": "game-bar",
       "grupo": "hardware",
-      "titulo": "Game Bar y capturas",
-      "queHace": "Si no grabas, puedes apagar la grabación en segundo plano. Windows avisa en esa página de que puede afectar a la calidad del juego.",
-      "recomendacion": "según uso",
-      "requisitos": "Windows 10 22H2 o posterior para todas las funciones de Game Bar.",
+      "titulo": "[[gaming.catalog.cards.gameBar.title]]",
+      "queHace": "[[gaming.catalog.cards.gameBar.what]]",
+      "recomendacion": "[[gaming.advice.use]]",
+      "requisitos": "[[gaming.catalog.cards.gameBar.requirements]]",
       "estadoMetodo": "ninguno",
       "accion": {
         "tipo": "uri",
         "destino": "ms-settings:gaming-gamedvr",
-        "etiqueta": "Abrir Capturas"
+        "etiqueta": "[[gaming.action.openCaptures]]"
       },
       "acciones": [
         {
           "tipo": "uri",
           "destino": "ms-settings:gaming-gamebar",
-          "etiqueta": "Abrir Game Bar"
+          "etiqueta": "[[gaming.action.openGameBar]]"
         }
       ],
       "enabled": true,
@@ -580,14 +580,14 @@
     {
       "id": "apps-inicio",
       "grupo": "hardware",
-      "titulo": "Aplicaciones de inicio",
-      "queHace": "Desactiva lo que no necesites al iniciar sesión. Windows muestra el impacto de cada aplicación.",
-      "recomendacion": "según uso",
+      "titulo": "[[gaming.catalog.cards.appsInicio.title]]",
+      "queHace": "[[gaming.catalog.cards.appsInicio.what]]",
+      "recomendacion": "[[gaming.advice.use]]",
       "estadoMetodo": "ninguno",
       "accion": {
         "tipo": "uri",
         "destino": "ms-settings:startupapps",
-        "etiqueta": "Abrir en Configuración"
+        "etiqueta": "[[gaming.action.openInSettings]]"
       },
       "enabled": true,
       "fuentes": ["inicio", "uris"],
@@ -599,15 +599,15 @@
     {
       "id": "xbox-mode",
       "grupo": "hardware",
-      "titulo": "Xbox mode",
-      "queHace": "Experiencia de juego a pantalla completa de Windows 11.",
-      "recomendacion": "según hardware",
-      "requisitos": "Windows 11 24H2 o posterior, en mercados admitidos.",
+      "titulo": "[[gaming.catalog.cards.xboxMode.title]]",
+      "queHace": "[[gaming.catalog.cards.xboxMode.what]]",
+      "recomendacion": "[[gaming.advice.hardware]]",
+      "requisitos": "[[gaming.catalog.cards.xboxMode.requirements]]",
       "estadoMetodo": "ninguno",
       "accion": {
         "tipo": "uri",
         "destino": "ms-settings:gaming-fullscreen",
-        "etiqueta": "Abrir en Configuración"
+        "etiqueta": "[[gaming.action.openInSettings]]"
       },
       "enabled": false,
       "todo": "TODO: verificar. No hay forma documentada de detectar si está disponible; en Windows 10 la URI no abre ninguna página.",
@@ -620,11 +620,11 @@
     {
       "id": "bios",
       "grupo": "hardware",
-      "titulo": "BIOS/UEFI: XMP o EXPO y Resizable BAR",
-      "queHace": "La memoria puede funcionar por debajo de su perfil si XMP o EXPO está apagado. Resizable BAR necesita GPU, placa y BIOS compatibles.",
-      "recomendacion": "según hardware",
-      "requisitos": "Sigue el manual de tu placa base. ScanCleaner no puede leer ni cambiar la BIOS.",
-      "riesgo": "XMP y EXPO son overclocking de memoria: si el equipo se vuelve inestable, vuelve al valor anterior.",
+      "titulo": "[[gaming.catalog.cards.bios.title]]",
+      "queHace": "[[gaming.catalog.cards.bios.what]]",
+      "recomendacion": "[[gaming.advice.hardware]]",
+      "requisitos": "[[gaming.catalog.cards.bios.requirements]]",
+      "riesgo": "[[gaming.catalog.cards.bios.risk]]",
       "estadoMetodo": "ninguno",
       "enabled": true,
       "fuentes": ["xmp", "expo", "rebar-intel", "rebar-nvidia"],
@@ -636,17 +636,17 @@
     {
       "id": "integridad-memoria",
       "grupo": "avanzado",
-      "titulo": "Integridad de memoria",
-      "queHace": "Impide que código malicioso entre en procesos protegidos. Microsoft indica que puede afectar al rendimiento en algunos equipos.",
-      "recomendacion": "avanzado con riesgo",
-      "requisitos": "Reinicio. Actívala de nuevo al terminar de jugar.",
-      "riesgo": "Desactivarla deja el equipo vulnerable.",
+      "titulo": "[[gaming.catalog.cards.integridadMemoria.title]]",
+      "queHace": "[[gaming.catalog.cards.integridadMemoria.what]]",
+      "recomendacion": "[[gaming.advice.risky]]",
+      "requisitos": "[[gaming.catalog.cards.integridadMemoria.requirements]]",
+      "riesgo": "[[gaming.catalog.cards.integridadMemoria.risk]]",
       "estadoMetodo": "integridad-memoria",
-      "confirmar": "Vas a abrir Aislamiento del núcleo. Desactivar la integridad de memoria deja tu equipo vulnerable. Si lo haces, actívala de nuevo al terminar de jugar.",
+      "confirmar": "[[gaming.catalog.cards.integridadMemoria.confirm]]",
       "accion": {
         "tipo": "uri",
         "destino": "windowsdefender://coreisolation/",
-        "etiqueta": "Abrir Aislamiento del núcleo"
+        "etiqueta": "[[gaming.action.openCoreIsolation]]"
       },
       "enabled": true,
       "fuentes": ["nucleo", "hvci", "soporte-gaming", "ghacks"],
@@ -658,17 +658,17 @@
     {
       "id": "vmp",
       "grupo": "avanzado",
-      "titulo": "Plataforma de máquina virtual (VMP)",
-      "queHace": "Base de WSL2 y de otras herramientas de virtualización.",
-      "recomendacion": "avanzado con riesgo",
-      "requisitos": "Reinicio. Actívala de nuevo si vuelves a necesitarla.",
-      "riesgo": "Desactivarla rompe lo que dependa de ella.",
+      "titulo": "[[gaming.catalog.cards.vmp.title]]",
+      "queHace": "[[gaming.catalog.cards.vmp.what]]",
+      "recomendacion": "[[gaming.advice.risky]]",
+      "requisitos": "[[gaming.catalog.cards.vmp.requirements]]",
+      "riesgo": "[[gaming.catalog.cards.vmp.risk]]",
       "estadoMetodo": "vmp",
-      "confirmar": "Vas a abrir las Características de Windows. Desactivar la Plataforma de máquina virtual deja sin funcionar lo que dependa de ella.",
+      "confirmar": "[[gaming.catalog.cards.vmp.confirm]]",
       "accion": {
         "tipo": "ejecutable",
         "destino": "OptionalFeatures.exe",
-        "etiqueta": "Abrir Características de Windows"
+        "etiqueta": "[[gaming.action.openWindowsFeatures]]"
       },
       "enabled": true,
       "fuentes": [
@@ -689,8 +689,8 @@
   "checklist": [
     {
       "id": "windows-update",
-      "titulo": "Windows Update completo y drivers opcionales",
-      "explicacion": "Instala todo lo pendiente, revisa las opcionales y reinicia.",
+      "titulo": "[[gaming.catalog.steps.windowsUpdate.title]]",
+      "explicacion": "[[gaming.catalog.steps.windowsUpdate.explanation]]",
       "ajuste": "windows-update",
       "reinicio": true,
       "enabled": true,
@@ -702,8 +702,8 @@
     },
     {
       "id": "chipset",
-      "titulo": "Drivers de chipset",
-      "explicacion": "Instálalos desde la página del fabricante de tu placa o de la plataforma.",
+      "titulo": "[[gaming.catalog.steps.chipset.title]]",
+      "explicacion": "[[gaming.catalog.steps.chipset.explanation]]",
       "reinicio": true,
       "enabled": true,
       "fuentes": ["amd-chipset", "intel-dsa"],
@@ -714,8 +714,8 @@
     },
     {
       "id": "driver-gpu",
-      "titulo": "Driver de la GPU",
-      "explicacion": "Usa la página oficial del fabricante detectado.",
+      "titulo": "[[gaming.catalog.steps.driverGpu.title]]",
+      "explicacion": "[[gaming.catalog.steps.driverGpu.explanation]]",
       "ajuste": "driver-gpu",
       "reinicio": true,
       "enabled": true,
@@ -727,8 +727,8 @@
     },
     {
       "id": "bios",
-      "titulo": "BIOS: XMP o EXPO y Resizable BAR",
-      "explicacion": "Informativo. Sigue el manual de tu placa.",
+      "titulo": "[[gaming.catalog.steps.bios.title]]",
+      "explicacion": "[[gaming.catalog.steps.bios.explanation]]",
       "ajuste": "bios",
       "reinicio": true,
       "enabled": true,
@@ -740,8 +740,8 @@
     },
     {
       "id": "pantalla",
-      "titulo": "Pantalla a frecuencia máxima y VRR",
-      "explicacion": "Elige la frecuencia más alta y activa VRR si tu monitor la admite.",
+      "titulo": "[[gaming.catalog.steps.pantalla.title]]",
+      "explicacion": "[[gaming.catalog.steps.pantalla.explanation]]",
       "ajuste": "pantalla",
       "reinicio": false,
       "enabled": true,
@@ -753,8 +753,8 @@
     },
     {
       "id": "graficos",
-      "titulo": "Gráficos: GPU por app, HAGS y juegos en ventana",
-      "explicacion": "Cambia una opción cada vez. HAGS pide reiniciar.",
+      "titulo": "[[gaming.catalog.steps.graficos.title]]",
+      "explicacion": "[[gaming.catalog.steps.graficos.explanation]]",
       "ajuste": "graficos",
       "reinicio": true,
       "enabled": true,
@@ -766,8 +766,8 @@
     },
     {
       "id": "modo-juego",
-      "titulo": "Modo de juego",
-      "explicacion": "Comprueba que está activado.",
+      "titulo": "[[gaming.catalog.steps.modoJuego.title]]",
+      "explicacion": "[[gaming.catalog.steps.modoJuego.explanation]]",
       "ajuste": "modo-juego",
       "reinicio": false,
       "enabled": true,
@@ -779,8 +779,8 @@
     },
     {
       "id": "modo-energia",
-      "titulo": "Modo de energía",
-      "explicacion": "«Mejor rendimiento» en escritorio; en portátil, solo enchufado.",
+      "titulo": "[[gaming.catalog.steps.modoEnergia.title]]",
+      "explicacion": "[[gaming.catalog.steps.modoEnergia.explanation]]",
       "ajuste": "modo-energia",
       "reinicio": false,
       "autodetecta": true,
@@ -793,8 +793,8 @@
     },
     {
       "id": "game-bar",
-      "titulo": "Game Bar y capturas",
-      "explicacion": "Apaga la grabación en segundo plano si no la usas.",
+      "titulo": "[[gaming.catalog.steps.gameBar.title]]",
+      "explicacion": "[[gaming.catalog.steps.gameBar.explanation]]",
       "ajuste": "game-bar",
       "reinicio": false,
       "enabled": true,
@@ -806,8 +806,8 @@
     },
     {
       "id": "apps-inicio",
-      "titulo": "Aplicaciones de inicio",
-      "explicacion": "Deja solo lo que necesites al iniciar sesión.",
+      "titulo": "[[gaming.catalog.steps.appsInicio.title]]",
+      "explicacion": "[[gaming.catalog.steps.appsInicio.explanation]]",
       "ajuste": "apps-inicio",
       "reinicio": false,
       "enabled": true,
@@ -819,8 +819,8 @@
     },
     {
       "id": "xbox-mode",
-      "titulo": "Xbox mode",
-      "explicacion": "Solo si tu equipo lo ofrece.",
+      "titulo": "[[gaming.catalog.steps.xboxMode.title]]",
+      "explicacion": "[[gaming.catalog.steps.xboxMode.explanation]]",
       "ajuste": "xbox-mode",
       "reinicio": false,
       "enabled": false,
@@ -833,8 +833,8 @@
     },
     {
       "id": "avanzado",
-      "titulo": "Opcional: integridad de memoria y VMP",
-      "explicacion": "Solo si aceptas el riesgo. Lee las advertencias y los conflictos en «Avanzado» y reactívalas después.",
+      "titulo": "[[gaming.catalog.steps.avanzado.title]]",
+      "explicacion": "[[gaming.catalog.steps.avanzado.explanation]]",
       "reinicio": true,
       "opcional": true,
       "enabled": true,
@@ -846,8 +846,8 @@
     },
     {
       "id": "prueba",
-      "titulo": "Prueba con tus juegos",
-      "explicacion": "Compara antes y después con el overlay de tu GPU o de Game Bar. Si un cambio no mejora nada, deshazlo.",
+      "titulo": "[[gaming.catalog.steps.prueba.title]]",
+      "explicacion": "[[gaming.catalog.steps.prueba.explanation]]",
       "reinicio": false,
       "enabled": true,
       "fuentes": ["game-bar", "nvidia-app"],
@@ -860,8 +860,8 @@
   "mitos": [
     {
       "id": "bcdedit",
-      "afirmacion": "«Cambiar los temporizadores con bcdedit (useplatformclock, disabledynamictick) da más FPS.»",
-      "realidad": "Microsoft documenta esas opciones solo para depuración.",
+      "afirmacion": "[[gaming.catalog.myths.bcdedit.claim]]",
+      "realidad": "[[gaming.catalog.myths.bcdedit.fact]]",
       "fuentes": ["bcdedit"],
       "verificado": {
         "fecha": "2026-11-30",
@@ -870,8 +870,8 @@
     },
     {
       "id": "paginacion",
-      "afirmacion": "«Desactivar el archivo de paginación acelera los juegos.»",
-      "realidad": "Reduce el límite de memoria que Windows puede comprometer; las aplicaciones pueden fallar al agotarlo.",
+      "afirmacion": "[[gaming.catalog.myths.paginacion.claim]]",
+      "realidad": "[[gaming.catalog.myths.paginacion.fact]]",
       "fuentes": ["paginacion"],
       "verificado": {
         "fecha": "2026-11-30",
@@ -880,10 +880,10 @@
     }
   ],
   "noHace": [
-    "No aplica tweaks de registro ni desactiva servicios, telemetría, Copilot u otras funciones.",
-    "No ejecuta scripts de terceros ni herramientas de «debloat».",
-    "No toca el archivo de paginación.",
-    "No instala drivers ni hace overclocking.",
-    "No promete FPS."
+    "[[gaming.catalog.limits.limit1]]",
+    "[[gaming.catalog.limits.limit2]]",
+    "[[gaming.catalog.limits.limit3]]",
+    "[[gaming.catalog.limits.limit4]]",
+    "[[gaming.catalog.limits.limit5]]"
   ]
 }

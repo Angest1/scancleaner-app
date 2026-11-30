@@ -57,7 +57,8 @@ pub fn remove(app: &AppHandle) {
     tray_owner::release();
 }
 
-fn refresh(app: &AppHandle) {
+/// Also after a change of language: the next pass writes every text again.
+pub fn refresh(app: &AppHandle) {
     let state = app.state::<Background>();
     let tray = &state.tray;
     tray.schedule_stale.store(true, Ordering::SeqCst);
@@ -98,14 +99,14 @@ pub fn install(app: &AppHandle) {
         Ok(icon) => {
             match icon.with_inner_tray_icon(|i| i.window_handle() as isize) {
                 Ok(window) => tray_owner::claim(window),
-                Err(e) => diagnostics::log_warn(&format!("Ventana del ícono: {e}")),
+                Err(e) => diagnostics::log_warn(&format!("Icon window: {e}")),
             }
             app.state::<Background>()
                 .tray
                 .installed
                 .store(true, Ordering::SeqCst);
         }
-        Err(e) => diagnostics::log_error(&format!("Ícono de la bandeja no disponible: {e}")),
+        Err(e) => diagnostics::log_error(&format!("Tray icon not available: {e}")),
     }
     for event in ["scheduled-run-finished", "scheduled-config-changed"] {
         let handle = app.clone();
@@ -147,11 +148,8 @@ fn toggle_pause(app: &AppHandle) {
                 })
             };
             if let Err(e) = result {
-                diagnostics::log_warn(&format!("Pausar limpiezas programadas: {e}"));
-                super::toasts::show(&super::toasts::notice(
-                    "No se pudieron cambiar todas las tareas",
-                    &e,
-                ));
+                diagnostics::log_warn(&format!("Pause scheduled cleanups: {e}"));
+                super::toasts::show(&super::toasts::notice("[[tray.pauseFailed]]", &e));
             }
             let _ = app.emit("scheduled-config-changed", ());
         });
@@ -295,6 +293,7 @@ fn snapshot(app: &AppHandle, cache: &Cache) -> Snapshot {
     let background = app.state::<Background>();
     let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_string());
     Snapshot {
+        lang: crate::i18n::current(),
         drives: cache.drives.clone(),
         system_root: format!("{system}\\"),
         work: work(app),

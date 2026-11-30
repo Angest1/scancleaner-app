@@ -222,7 +222,7 @@ pub async fn cmd_scheduled_preview(
         let mut config = ScheduledConfig::load()?;
         let id = profile.id.clone();
         config.upsert_profile(profile, &ScheduledCatalog::load()?)?;
-        let profile = config.profile(&id).ok_or("Perfil no encontrado.")?;
+        let profile = config.profile(&id).ok_or("[[errors.profile.notFound]]")?;
         let eval = session::preview(&app, profile)?;
         Ok(PreviewDto {
             estimated_bytes: eval.estimated_bytes(),
@@ -285,7 +285,7 @@ pub async fn cmd_scheduled_delete_profile(
             config
                 .remove_profile(&profile_id)
                 .map(|_| ())
-                .ok_or_else(|| "Perfil no encontrado.".to_string())
+                .ok_or_else(|| "[[errors.profile.notFound]]".to_string())
         })
     })
     .await
@@ -306,7 +306,7 @@ pub async fn cmd_scheduled_set_paused(
             .profiles
             .iter_mut()
             .find(|p| p.id == profile_id)
-            .ok_or("Perfil no encontrado.")?
+            .ok_or("[[errors.profile.notFound]]")?
             .pausado = paused;
         config.save()?;
         // The elevated task checks the pause when it starts.
@@ -319,7 +319,7 @@ pub async fn cmd_scheduled_set_paused(
 pub async fn cmd_scheduled_run_now(profile_id: String, app: AppHandle) -> Result<String, String> {
     blocking(move || {
         session::start_run(&app, &profile_id, true)?
-            .ok_or_else(|| "Ya hay una limpieza programada en curso.".to_string())
+            .ok_or_else(|| "[[errors.scheduled.alreadyRunning]]".to_string())
     })
     .await
 }
@@ -355,7 +355,7 @@ pub async fn cmd_scheduled_set_elevated(
         let mut profile = config
             .profile(&profile_id)
             .cloned()
-            .ok_or("Perfil no encontrado.")?;
+            .ok_or("[[errors.profile.notFound]]")?;
         profile.tarea_elevada = enabled;
         if enabled {
             elevated::request_register(&profile, &ScheduledCatalog::load()?)?;
@@ -367,7 +367,7 @@ pub async fn cmd_scheduled_set_elevated(
                 .profiles
                 .iter_mut()
                 .find(|p| p.id == profile_id)
-                .ok_or("Perfil no encontrado.")?
+                .ok_or("[[errors.profile.notFound]]")?
                 .tarea_elevada = enabled;
             Ok(())
         })

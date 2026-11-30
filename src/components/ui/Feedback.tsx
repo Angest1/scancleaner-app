@@ -38,7 +38,7 @@ export function AlertBanner({
     <div
       role={tone === "danger" || tone === "warning" ? "alert" : "status"}
       aria-live={tone === "danger" || tone === "warning" ? "assertive" : "polite"}
-      className={`rounded-[10px] border px-3.5 py-2.5 flex items-start justify-between gap-3 text-[12.5px] leading-relaxed ${style.box} ${className}`}
+      className={`sc-appear rounded-[10px] border px-3.5 py-2.5 flex items-start justify-between gap-3 text-[12.5px] leading-relaxed ${style.box} ${className}`}
     >
       <div className="flex items-start gap-2.5 min-w-0">
         {style.icon}
@@ -64,11 +64,11 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`w-full flex items-center justify-center ${
+      className={`sc-reveal w-full flex items-center justify-center ${
         fullHeight ? "min-h-[calc(100vh-136px)]" : "py-10"
       }`}
     >
-      <div className="neu-card rounded-[18px] w-full max-w-[460px] px-7 py-10 text-center flex flex-col items-center gap-2.5 animate-fade-up">
+      <div className="neu-card rounded-[18px] w-full max-w-[460px] px-7 py-10 text-center flex flex-col items-center gap-2.5">
         {icon && (
           <div className="w-12 h-12 rounded-[14px] bg-accent-soft border border-accent-border grid place-items-center text-accent mb-1">
             {icon}

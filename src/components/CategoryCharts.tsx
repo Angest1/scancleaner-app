@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { colorForCategory, formatBytes } from "../lib/format";
+import { useTranslation } from "react-i18next";
+import { colorForCategory, formatBytes, formatPercent } from "../lib/format";
 import type { CategoryBreakdown } from "../lib/ipc";
+import { tx } from "../lib/messages";
 import { DonutChart } from "./charts/DonutChart";
 import { SegmentedControl } from "./ui/SegmentedControl";
 
@@ -9,14 +11,11 @@ interface CategoryChartsProps {
 }
 
 export function CategoryCharts({ breakdown }: CategoryChartsProps) {
+  const { t } = useTranslation();
   const [mode, setMode] = useState<"type" | "origin">("type");
 
   if (!breakdown) {
-    return (
-      <div className="py-6 text-[12.5px] text-fg-muted">
-        Escanea una unidad para visualizar el desglose por categorías.
-      </div>
-    );
+    return <div className="py-6 text-[12.5px] text-fg-muted">{t("categories.empty")}</div>;
   }
 
   const buckets = mode === "type" ? breakdown.byType : breakdown.byOrigin;
@@ -25,47 +24,49 @@ export function CategoryCharts({ breakdown }: CategoryChartsProps) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <SegmentedControl
-          ariaLabel="Agrupar categorías"
+          ariaLabel={t("categories.group")}
           value={mode}
           onChange={setMode}
           options={[
-            { value: "type", label: "Por tipo de archivo" },
-            { value: "origin", label: "Por origen" },
+            { value: "type", label: t("categories.byFileType") },
+            { value: "origin", label: t("categories.byOrigin") },
           ]}
         />
         <span className="mono text-[12px] text-fg-secondary">
-          Total medido:{" "}
+          {t("categories.totalMeasured")}{" "}
           <strong className="text-fg-primary">{formatBytes(breakdown.totalAllocatedBytes)}</strong>
         </span>
       </div>
 
       {/* Stacked bar summary */}
-      <div className="h-3.5 rounded-[6px] overflow-hidden flex bg-canvas border border-border-default">
-        {buckets
-          .filter((b) => b.percentage > 0.3)
-          .map((b) => (
-            <div
-              key={b.key}
-              title={`${b.label}: ${formatBytes(b.allocatedBytes)} (${b.percentage.toFixed(1)}%)`}
-              className="h-full border-r border-canvas/70 last:border-r-0"
-              style={{
-                width: `${b.percentage}%`,
-                backgroundColor: colorForCategory(b.key),
-              }}
-            />
-          ))}
+      <div className="h-3.5 rounded-[6px] overflow-hidden bg-canvas border border-border-default">
+        <div key={mode} className="sc-bar-grow h-full flex">
+          {buckets
+            .filter((b) => b.percentage > 0.3)
+            .map((b) => (
+              <div
+                key={b.key}
+                title={`${tx(b.label)}: ${formatBytes(b.allocatedBytes)} (${formatPercent(b.percentage)})`}
+                className="h-full border-r border-canvas/70 last:border-r-0"
+                style={{
+                  width: `${b.percentage}%`,
+                  backgroundColor: colorForCategory(b.key),
+                }}
+              />
+            ))}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+      <div key={mode} className="sc-stagger grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
         <div className="lg:col-span-5 p-3 rounded-[10px] bg-canvas/60 border border-border-subtle">
           <DonutChart
             size={150}
             strokeWidth={18}
             centerValue={formatBytes(breakdown.totalAllocatedBytes)}
-            centerLabel={mode === "type" ? "Por tipo" : "Por origen"}
+            centerLabel={mode === "type" ? t("categories.byType") : t("categories.byOrigin")}
             segments={buckets.map((b) => ({
               key: b.key,
-              label: b.label,
+              label: tx(b.label),
               value: b.allocatedBytes,
               valueLabel: formatBytes(b.allocatedBytes),
               color: colorForCategory(b.key),
@@ -85,7 +86,7 @@ export function CategoryCharts({ breakdown }: CategoryChartsProps) {
                   style={{ backgroundColor: colorForCategory(b.key) }}
                 />
                 <span className="font-medium text-[12.5px] text-fg-primary truncate">
-                  {b.label}
+                  {tx(b.label)}
                 </span>
               </div>
 
@@ -104,7 +105,7 @@ export function CategoryCharts({ breakdown }: CategoryChartsProps) {
               </span>
 
               <span className="mono text-right text-[11.5px] text-fg-muted">
-                {b.percentage.toFixed(1)}%
+                {formatPercent(b.percentage)}
               </span>
             </div>
           ))}

@@ -1,5 +1,7 @@
-import { colorForCategory, formatBytes } from "../lib/format";
+import { colorForCategory, formatBytes, formatPercent } from "../lib/format";
+import { t } from "../lib/i18n";
 import type { TreemapNodeDto } from "../lib/ipc";
+import { tx } from "../lib/messages";
 import type { TreemapRect } from "../lib/treemapLayout";
 
 export interface PositionedTreemapNode extends TreemapNodeDto {
@@ -10,22 +12,22 @@ export interface PositionedTreemapNode extends TreemapNodeDto {
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
-  video: "Videos",
-  image: "Imágenes",
-  audio: "Audio",
-  documents: "Documentos",
-  archives: "Comprimidos",
-  executables: "Ejecutables",
-  code: "Código y datos",
-  installedapps: "Aplicaciones",
-  system: "Sistema Windows",
-  temp: "Temporales",
-  browsercache: "Caché navegador",
-  devartifact: "Artefactos dev",
-  recyclebin: "Papelera",
-  downloads: "Descargas",
-  userother: "Archivos usuario",
-  other: "Otros",
+  video: "categories.type.video",
+  image: "categories.type.image",
+  audio: "categories.type.audio",
+  documents: "categories.type.documents",
+  archives: "categories.type.archives",
+  executables: "treemap.category.executables",
+  code: "categories.type.code",
+  installedapps: "treemap.category.apps",
+  system: "categories.origin.system",
+  temp: "categories.origin.temp",
+  browsercache: "treemap.category.browserCache",
+  devartifact: "treemap.category.devArtifact",
+  recyclebin: "treemap.category.recycleBin",
+  downloads: "categories.origin.downloads",
+  userother: "treemap.category.userFiles",
+  other: "categories.type.other",
 };
 
 function drawRoundedRect(
@@ -235,14 +237,14 @@ export function renderTreemapCanvas(
       const titleFontSize = rw > 220 && rh > 110 ? 13.5 : 12;
       ctx.font = `600 ${titleFontSize}px "Geist Sans", "Segoe UI", sans-serif`;
       const suffix = r.item.kind === "dir" ? "/" : "";
-      ctx.fillText(`${r.item.name}${suffix}`, rx + 10, ry + 20);
+      ctx.fillText(`${tx(r.item.name)}${suffix}`, rx + 10, ry + 20);
       headerBottom = ry + 26;
 
       if (rh > 48) {
         ctx.fillStyle = "rgba(248, 250, 252, 0.94)";
         ctx.font = '600 11.5px "JetBrains Mono", Consolas, monospace';
         const sizeStr = formatBytes(r.item.allocatedBytes);
-        const pctStr = rw > 135 ? ` · ${r.item.percentage.toFixed(1)}%` : "";
+        const pctStr = rw > 135 ? ` · ${formatPercent(r.item.percentage)}` : "";
         ctx.fillText(`${sizeStr}${pctStr}`, rx + 10, ry + 37);
         headerBottom = ry + 43;
       }
@@ -250,23 +252,23 @@ export function renderTreemapCanvas(
       if (rw > 135 && rh > 74) {
         ctx.fillStyle = "rgba(241, 245, 249, 0.84)";
         ctx.font = '500 11px "Geist Sans", "Segoe UI", sans-serif';
-        const catLabel = CATEGORY_LABELS[catKey] ?? catKey;
+        const catLabel = CATEGORY_LABELS[catKey] ? t(CATEGORY_LABELS[catKey]) : catKey;
         const detailLine =
           r.item.kind === "dir"
-            ? `${r.item.fileCount.toLocaleString()} archivos`
+            ? t("treemap.dirFiles", { count: r.item.fileCount })
             : r.item.isCloudOnly
-              ? "En la nube (placeholder)"
+              ? t("treemap.cloudPlaceholder")
               : catLabel;
         ctx.fillText(detailLine, rx + 10, ry + 54);
         headerBottom = ry + 60;
       }
 
       if (rw > 205 && rh > 116) {
-        const catLabel = CATEGORY_LABELS[catKey] ?? catKey;
+        const catLabel = CATEGORY_LABELS[catKey] ? t(CATEGORY_LABELS[catKey]) : catKey;
         const badgeText = r.item.isProtected
-          ? `${catLabel} · Protegida`
+          ? t("treemap.categoryProtected", { category: catLabel })
           : r.item.isCloudOnly
-            ? `${catLabel} · En la nube`
+            ? t("treemap.categoryCloud", { category: catLabel })
             : catLabel;
         ctx.font = '500 10.5px "Geist Sans", "Segoe UI", sans-serif';
         const textW = Math.min(ctx.measureText(badgeText).width + 14, rw - 24);

@@ -1,3 +1,5 @@
+import i18n, { formatNumber } from "./i18n";
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return "0 B";
@@ -5,7 +7,7 @@ export function formatBytes(bytes: number): string {
   const units = ["B", "KB", "MB", "GB", "TB", "PB"];
   const exp = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   const val = bytes / 1024 ** exp;
-  return `${val >= 100 || exp === 0 ? val.toFixed(0) : val.toFixed(2)} ${units[exp]}`;
+  return `${formatNumber(val, val >= 100 || exp === 0 ? 0 : 2)} ${units[exp]}`;
 }
 
 export function formatSignedBytes(delta: number): string {
@@ -16,17 +18,43 @@ export function formatSignedBytes(delta: number): string {
 
 export function formatUnixTs(tsSeconds: number): string {
   if (!tsSeconds || tsSeconds <= 0) return "—";
-  return new Date(tsSeconds * 1000).toLocaleDateString("es-ES", {
+  return new Date(tsSeconds * 1000).toLocaleDateString(i18n.language, {
     year: "numeric",
     month: "short",
     day: "2-digit",
   });
 }
 
+export function formatDate(value: string | number | Date): string {
+  return new Date(value).toLocaleDateString(i18n.language);
+}
+
+/** Day and month. */
+export function formatDay(value: string | number | Date): string {
+  return new Date(value).toLocaleDateString(i18n.language, { day: "2-digit", month: "short" });
+}
+
+/** Date and time of a timestamp, as the active language writes it. */
+export function formatTimestamp(value: string | number | Date): string {
+  return new Date(value).toLocaleString(i18n.language);
+}
+
+export function formatPercent(value: number, decimals = 1): string {
+  return new Intl.NumberFormat(i18n.language, {
+    style: "percent",
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value / 100);
+}
+
+export function formatSeconds(ms: number): string {
+  return `${formatNumber(ms / 1000, 1)} s`;
+}
+
 export function formatDurationMs(ms: number): string {
   if (ms < 1000) return `${ms} ms`;
   const secs = ms / 1000;
-  if (secs < 60) return `${secs.toFixed(1)} s`;
+  if (secs < 60) return `${formatNumber(secs, 1)} s`;
   const mins = Math.floor(secs / 60);
   const rem = Math.round(secs % 60);
   return `${mins}m ${rem}s`;

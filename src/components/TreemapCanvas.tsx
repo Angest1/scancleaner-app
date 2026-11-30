@@ -1,8 +1,10 @@
 import { FolderOpen, Lock, ShieldPlus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { formatBytes } from "../lib/format";
+import { useTranslation } from "react-i18next";
+import { formatBytes, formatPercent } from "../lib/format";
 import type { TreemapLayoutRectDto, TreemapNodeDto } from "../lib/ipc";
+import { tx } from "../lib/messages";
 import { type TreemapRect, layoutSquarifiedTreemap } from "../lib/treemapLayout";
 import { type PositionedTreemapNode, renderTreemapCanvas } from "./treemapRenderer";
 
@@ -35,6 +37,7 @@ export function TreemapCanvas({
   onSendToCleanup,
   onProtectPath,
 }: TreemapCanvasProps) {
+  const { t, i18n } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 800, height: 400 });
@@ -67,7 +70,7 @@ export function TreemapCanvas({
 
   // Re-render canvas when user toggles light/dark theme
   useEffect(() => {
-    const obs = new MutationObserver(() => setThemeTick((t) => t + 1));
+    const obs = new MutationObserver(() => setThemeTick((tick) => tick + 1));
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => obs.disconnect();
   }, []);
@@ -121,10 +124,11 @@ export function TreemapCanvas({
 
   useEffect(() => {
     void themeTick;
+    void i18n.language;
     const canvas = canvasRef.current;
     if (!canvas) return;
     renderTreemapCanvas(canvas, rects, size, hovered?.rect.item.id ?? null, colorBy);
-  }, [rects, size, hovered, colorBy, themeTick]);
+  }, [rects, size, hovered, colorBy, themeTick, i18n.language]);
 
   const hitTest = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
@@ -165,7 +169,7 @@ export function TreemapCanvas({
       ? createPortal(
           <div
             role="menu"
-            className="fixed z-120 min-w-[210px] rounded-[11px] bg-tile border border-border-default p-1.5 animate-popover-in"
+            className="fixed z-120 min-w-[210px] rounded-[11px] bg-tile border border-border-default p-1.5 origin-top-left animate-popover-in"
             style={{
               left: Math.max(8, Math.min(contextMenu.x, window.innerWidth - MENU_EST_W - 8)),
               top: Math.max(8, Math.min(contextMenu.y, window.innerHeight - MENU_EST_H - 8)),
@@ -186,7 +190,7 @@ export function TreemapCanvas({
               }}
             >
               <FolderOpen size={14} className="text-fg-secondary" />
-              Abrir en Explorador
+              {t("treemap.openInExplorer")}
             </button>
             <button
               type="button"
@@ -194,8 +198,8 @@ export function TreemapCanvas({
               disabled={contextMenu.node.isProtected}
               title={
                 contextMenu.node.isProtected
-                  ? (contextMenu.node.protectionReason ?? "Ruta protegida")
-                  : "Enviar a Limpieza segura"
+                  ? tx(contextMenu.node.protectionReason) || t("explorer.table.protectedPath")
+                  : t("treemap.sendToCleanup")
               }
               className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[7px] text-[12.5px] text-fg-primary text-left cursor-pointer hover:bg-elevated transition-colors duration-140 disabled:opacity-45 disabled:cursor-not-allowed"
               onClick={() => {
@@ -209,7 +213,9 @@ export function TreemapCanvas({
               ) : (
                 <Trash2 size={14} className="text-danger" />
               )}
-              {contextMenu.node.isProtected ? "Eliminación bloqueada" : "Enviar a Limpieza segura"}
+              {contextMenu.node.isProtected
+                ? t("treemap.deletionBlocked")
+                : t("treemap.sendToCleanup")}
             </button>
             {!contextMenu.node.isProtected && (
               <button
@@ -222,7 +228,7 @@ export function TreemapCanvas({
                 }}
               >
                 <ShieldPlus size={14} className="text-accent" />
-                Proteger esta ruta
+                {t("treemap.protectPath")}
               </button>
             )}
           </div>,
@@ -241,7 +247,7 @@ export function TreemapCanvas({
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        aria-label="Mapa de bloques de espacio en disco"
+        aria-label={t("treemap.label")}
         onKeyDown={(e) => {
           if (e.key === "Escape") setContextMenu(null);
         }}
@@ -308,7 +314,7 @@ export function TreemapCanvas({
 
       {hovered && tooltipPos && (
         <div
-          className="absolute z-40 rounded-[10px] bg-tile/96 border border-border-default px-3 py-2 pointer-events-none backdrop-blur-md transition-[transform] duration-75"
+          className="absolute z-40 rounded-[10px] bg-tile/96 border border-border-default px-3 py-2 pointer-events-none backdrop-blur-md sc-appear"
           style={{
             left: tooltipPos.left,
             top: tooltipPos.top,
@@ -317,22 +323,24 @@ export function TreemapCanvas({
           }}
         >
           <div className="font-semibold text-[12.5px] text-fg-primary break-words leading-snug">
-            {hovered.rect.item.name}
+            {tx(hovered.rect.item.name)}
           </div>
           <div className="mono text-[12px] text-accent mt-0.5">
             {formatBytes(hovered.rect.item.allocatedBytes)} (
-            {hovered.rect.item.percentage.toFixed(1)}%)
+            {formatPercent(hovered.rect.item.percentage)})
           </div>
           <div className="text-[11.5px] text-fg-secondary mt-0.5 tabular">
             {hovered.rect.item.kind === "dir"
-              ? `${hovered.rect.item.fileCount.toLocaleString()} archivos · Clic para entrar`
-              : "Archivo · Clic derecho para acciones"}
+              ? t("treemap.dirHint", { count: hovered.rect.item.fileCount })
+              : t("treemap.fileHint")}
           </div>
           {hovered.rect.item.isProtected && (
             <div className="flex items-center gap-1 text-[11.5px] text-warning-text mt-1">
               <Lock size={11} className="shrink-0" />
               <span className="truncate">
-                Protegida: {hovered.rect.item.protectionReason ?? "En lista negra"}
+                {t("treemap.protected", {
+                  reason: tx(hovered.rect.item.protectionReason) || t("explorer.table.blacklisted"),
+                })}
               </span>
             </div>
           )}

@@ -58,7 +58,7 @@ pub fn ensure(app: &AppHandle) {
         app.state::<AppState>(),
     ));
     if let Err(e) = loaded {
-        diagnostics::log_warn(&format!("Índice en segundo plano: {e}"));
+        diagnostics::log_warn(&format!("Background index: {e}"));
     }
 }
 
@@ -66,7 +66,7 @@ pub fn save(app: &AppHandle) {
     for slot in app.state::<AppState>().all_available_volume_slots() {
         if let Ok(g) = slot.read() {
             if let Err(e) = save_volume_snapshot(&g.tree, &default_index_dir()) {
-                diagnostics::log_warn(&format!("No se pudo guardar el índice: {e}"));
+                diagnostics::log_warn(&format!("Could not save the index: {e}"));
             }
         }
     }

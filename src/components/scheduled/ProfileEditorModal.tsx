@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { type DriveInfo, api } from "../../lib/ipc";
 import type { CleanProfile, ScheduledCatalogRule } from "../../lib/ipcScheduledTypes";
+import { tx } from "../../lib/messages";
 import { Button } from "../ui/Button";
 import { AlertBanner } from "../ui/Feedback";
 import { FieldGroup, INPUT_CLASS } from "../ui/FormFields";
@@ -30,6 +32,7 @@ export function ProfileEditorModal({
   onStoredChange,
   onClose,
 }: ProfileEditorModalProps) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(initial);
   const [promoting, setPromoting] = useState<ScheduledCatalogRule | null>(null);
   const [busy, setBusy] = useState(false);
@@ -67,23 +70,23 @@ export function ProfileEditorModal({
 
   return (
     <Modal
-      title="Perfil de limpieza"
-      subtitle="Nada se borra fuera de las reglas marcadas. Las rutas protegidas nunca se tocan."
+      title={t("scheduled.editor.title")}
+      subtitle={t("scheduled.editor.subtitle")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancelar</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="primary" disabled={busy} onClick={() => run(() => onSave(draft))}>
             {saveLabel}
           </Button>
         </>
       }
     >
-      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
-      <FieldGroup title="Nombre">
+      {error && <AlertBanner tone="danger">{tx(error)}</AlertBanner>}
+      <FieldGroup title={t("scheduled.editor.name")}>
         <input
           type="text"
-          aria-label="Nombre del perfil"
+          aria-label={t("scheduled.editor.profileName")}
           maxLength={60}
           className={`${INPUT_CLASS} w-full max-w-[360px]`}
           value={draft.nombre}

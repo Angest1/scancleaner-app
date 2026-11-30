@@ -62,7 +62,7 @@ impl SystemProcessLauncher for WinSystemProcessLauncher {
         Command::new(program)
             .args(args)
             .spawn()
-            .map_err(|e| format!("No se pudo abrir '{program}': {e}"))?;
+            .map_err(|e| crate::msg!("errors.system.open", program = program, e = e))?;
         Ok(())
     }
 
@@ -82,7 +82,7 @@ impl SystemProcessLauncher for WinSystemProcessLauncher {
         };
 
         unsafe { ShellExecuteExW(&mut sei) }
-            .map_err(|e| format!("Elevación UAC cancelada o rechazada: {e}"))?;
+            .map_err(|e| crate::msg!("errors.elevation.rejected", e = e))?;
         Ok(())
     }
 }
@@ -149,7 +149,7 @@ pub fn read_hibernation_status(hiberfil_present: bool) -> HibernationStatus {
     {
         return HibernationStatus {
             available: false,
-            label: "Estado no disponible sin elevación".to_string(),
+            label: "[[systemFiles.hibernation.unknown]]".to_string(),
             detail: None,
         };
     }
@@ -165,33 +165,24 @@ pub fn read_hibernation_status(hiberfil_present: bool) -> HibernationStatus {
     match effective_enabled {
         Some(0) => HibernationStatus {
             available: true,
-            label: "Desactivada".to_string(),
-            detail: Some("Hibernación e inicio rápido deshabilitados.".to_string()),
+            label: "[[systemFiles.hibernation.off]]".to_string(),
+            detail: Some("[[systemFiles.hibernation.offDetail]]".to_string()),
         },
         Some(_) => {
             let (label, detail) = match file_type {
                 Some(1) => (
-                    "Reducida (solo inicio rápido)".to_string(),
-                    Some(
-                        "HiberFileType=1: archivo reducido; hibernación completa desactivada."
-                            .to_string(),
-                    ),
+                    "[[systemFiles.hibernation.reduced]]".to_string(),
+                    Some("[[systemFiles.hibernation.reducedDetail]]".to_string()),
                 ),
                 Some(2) => (
-                    "Completa (hibernación + inicio rápido)".to_string(),
-                    Some("HiberFileType=2: hibernación completa habilitada.".to_string()),
+                    "[[systemFiles.hibernation.full]]".to_string(),
+                    Some("[[systemFiles.hibernation.fullDetail]]".to_string()),
                 ),
                 _ if hiberfil_present => (
-                    "Activada (configuración por defecto)".to_string(),
-                    Some(
-                        "hiberfil.sys presente; usa `powercfg /a` para ver modos soportados."
-                            .to_string(),
-                    ),
+                    "[[systemFiles.hibernation.on]]".to_string(),
+                    Some("[[systemFiles.hibernation.onDetail]]".to_string()),
                 ),
-                _ => (
-                    "Habilitada por defecto (archivo no presente)".to_string(),
-                    None,
-                ),
+                _ => ("[[systemFiles.hibernation.default]]".to_string(), None),
             };
             HibernationStatus {
                 available: true,
@@ -201,7 +192,7 @@ pub fn read_hibernation_status(hiberfil_present: bool) -> HibernationStatus {
         }
         None => HibernationStatus {
             available: false,
-            label: "No determinable desde el Registro".to_string(),
+            label: "[[systemFiles.hibernation.undetermined]]".to_string(),
             detail: None,
         },
     }
@@ -231,19 +222,19 @@ pub fn inspect_system_files(drive_filter: Option<&str>) -> SystemFilesReport {
     let specs = [
         (
             "pagefile.sys",
-            "Lo administra Windows y crece según el uso de memoria y la configuración de volcados de memoria. No se recomienda desactivarlo.",
+            "[[systemFiles.explanation.pagefile]]",
             true,
             "pagefile",
         ),
         (
             "hiberfil.sys",
-            "Archivo usado por Windows para hibernación e inicio rápido. Su tamaño depende de la RAM instalada y del modo de powercfg.",
+            "[[systemFiles.explanation.hiberfil]]",
             true,
             "hiberfil",
         ),
         (
             "swapfile.sys",
-            "Archivo de intercambio usado por las aplicaciones de la Store/UWP y administrado automáticamente por Windows.",
+            "[[systemFiles.explanation.swapfile]]",
             false,
             "none",
         ),
@@ -279,8 +270,7 @@ pub fn inspect_system_files(drive_filter: Option<&str>) -> SystemFilesReport {
         files,
         total_bytes,
         hibernation,
-        virtual_memory_instruction: "Pestaña Opciones avanzadas → Memoria virtual → Cambiar"
-            .to_string(),
+        virtual_memory_instruction: "[[systemFiles.virtualMemoryHint]]".to_string(),
     }
 }
 
@@ -299,10 +289,7 @@ pub fn open_virtual_memory_dialog(
     } else if adv.is_file() {
         adv
     } else {
-        return Err(
-            "No se encontró SystemPropertiesPerformance.exe ni SystemPropertiesAdvanced.exe en System32."
-                .to_string(),
-        );
+        return Err("[[errors.system.noVirtualMemoryTool]]".to_string());
     };
 
     let target_str = target.to_string_lossy().into_owned();

@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
+import { t } from "../lib/i18n";
 import { type DeletionJobStatus, type SyncStatusDto, api } from "../lib/ipc";
 
 interface UseAppLiveEventsOptions {
@@ -49,7 +50,7 @@ export function useAppLiveEvents({
         unsubs.push(
           await listen("apps-updated", () => {
             setSyncRevision((r) => r + 1);
-            showToast("Desinstalación detectada: inventario de aplicaciones actualizado.");
+            showToast(t("app.uninstallDetected"));
           }),
         );
         unsubs.push(
@@ -72,7 +73,7 @@ export function useAppLiveEvents({
         );
         unsubs.push(
           await listen("scheduled-run-finished", () => {
-            showToast("Limpieza programada terminada. Revisa el historial.");
+            showToast(t("app.scheduledDone"));
           }),
         );
         unsubs.push(

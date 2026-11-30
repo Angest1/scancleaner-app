@@ -1,5 +1,6 @@
 import { ExternalLink, PanelBottom } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { type AppSettings, type DriveInfo, api } from "../../lib/ipc";
 import type { AutostartStatus, CloseAction } from "../../lib/ipcBackgroundTypes";
 import { Button } from "../ui/Button";
@@ -16,12 +17,13 @@ interface BackgroundSectionProps {
 }
 
 const CLOSE_ACTIONS: { value: CloseAction; label: string }[] = [
-  { value: "ask", label: "Preguntar" },
-  { value: "tray", label: "Minimizar a la bandeja" },
-  { value: "exit", label: "Salir" },
+  { value: "ask", label: "background.ask" },
+  { value: "tray", label: "background.minimize" },
+  { value: "exit", label: "background.exit" },
 ];
 
 export function BackgroundSection({ settings, saving, drives, onUpdate }: BackgroundSectionProps) {
+  const { t } = useTranslation();
   const [autostart, setAutostart] = useState<AutostartStatus | null>(null);
   const startsWithWindows = settings.startWithWindowsTray;
 
@@ -47,15 +49,15 @@ export function BackgroundSection({ settings, saving, drives, onUpdate }: Backgr
           <PanelBottom size={18} aria-hidden="true" />
         </div>
         <div>
-          <h2 className="m-0 text-[15px] font-semibold text-fg-primary">Segundo plano</h2>
+          <h2 className="m-0 text-[15px] font-semibold text-fg-primary">{t("background.title")}</h2>
           <p className="m-0 mt-1 text-[12.5px] text-fg-secondary text-pretty max-w-[62ch]">
-            Las limpiezas programadas se ejecutan aunque ScanCleaner esté cerrada.
+            {t("background.subtitle")}
           </p>
         </div>
       </div>
 
       <label className="flex items-center justify-between flex-wrap gap-3 text-[12.5px] text-fg-primary">
-        Al cerrar la ventana
+        {t("background.onClose")}
         <select
           className={INPUT_CLASS}
           value={settings.closeAction}
@@ -63,20 +65,20 @@ export function BackgroundSection({ settings, saving, drives, onUpdate }: Backgr
         >
           {CLOSE_ACTIONS.map((a) => (
             <option key={a.value} value={a.value}>
-              {a.label}
+              {t(a.label)}
             </option>
           ))}
         </select>
       </label>
 
       <CheckRow
-        label="Minimizar a la bandeja en vez de a la barra de tareas"
+        label={t("background.minimizeToTray")}
         checked={settings.minimizeToTray}
         onChange={(minimizeToTray) => onUpdate({ minimizeToTray })}
       />
       <CheckRow
-        label="Iniciar con Windows"
-        hint="Arranca en la bandeja, sin ventana."
+        label={t("background.startWithWindows")}
+        hint={t("background.startWithWindowsHint")}
         checked={startsWithWindows}
         onChange={(startWithWindowsTray) => onUpdate({ startWithWindowsTray })}
       />
@@ -86,17 +88,16 @@ export function BackgroundSection({ settings, saving, drives, onUpdate }: Backgr
           action={
             <Button size="sm" onClick={() => void api.openStartupApps().catch(() => {})}>
               <ExternalLink size={12} aria-hidden="true" />
-              Abrir aplicaciones de inicio
+              {t("background.openStartupApps")}
             </Button>
           }
         >
-          El inicio de ScanCleaner está desactivado en el Administrador de tareas. Solo tú puedes
-          volver a activarlo ahí.
+          {t("background.startupDisabled")}
         </AlertBanner>
       )}
       <CheckRow
-        label="Mantener el índice actualizado en segundo plano"
-        hint="Si lo desactivas, la bandeja solo muestra el ícono y los cambios se sincronizan al abrir la ventana."
+        label={t("background.keepIndex")}
+        hint={t("background.keepIndexHint")}
         checked={settings.keepIndexInBackground}
         onChange={(keepIndexInBackground) => onUpdate({ keepIndexInBackground })}
       />

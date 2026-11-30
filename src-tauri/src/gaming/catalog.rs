@@ -41,7 +41,7 @@ impl Action {
         if ok {
             Ok(())
         } else {
-            Err(format!("{owner}: destino no permitido ({})", self.destino))
+            Err(format!("{owner}: target not allowed ({})", self.destino))
         }
     }
 }
@@ -192,8 +192,8 @@ pub fn tried_on_family(verification: &Verification, running_build: u32) -> bool 
 
 impl GamingCatalog {
     pub fn load() -> Result<Self, String> {
-        let catalog: Self = serde_json::from_str(EMBEDDED)
-            .map_err(|e| format!("Catálogo gaming no válido: {e}"))?;
+        let catalog: Self =
+            serde_json::from_str(EMBEDDED).map_err(|e| format!("Invalid gaming catalog: {e}"))?;
         catalog.validate()?;
         Ok(catalog)
     }
@@ -207,7 +207,7 @@ impl GamingCatalog {
     pub fn validate(&self) -> Result<(), String> {
         for (key, source) in &self.fuentes {
             if !source.url.starts_with("https://") {
-                return Err(format!("Fuente {key}: URL no válida."));
+                return Err(format!("Source {key}: invalid URL."));
             }
         }
         for a in &self.accesos {
@@ -226,7 +226,7 @@ impl GamingCatalog {
             self.check_item("paso", &s.id, s.enabled, s.todo.as_deref(), &s.fuentes)?;
             if let Some(card) = &s.ajuste {
                 if !self.ajustes.iter().any(|c| &c.id == card) {
-                    return Err(format!("Paso {}: la tarjeta {card} no existe.", s.id));
+                    return Err(format!("Step {}: card {card} does not exist.", s.id));
                 }
             }
         }
@@ -251,7 +251,7 @@ impl GamingCatalog {
             sources.push(
                 self.fuentes
                     .get(key)
-                    .ok_or_else(|| format!("{kind} {id}: fuente {key} desconocida."))?,
+                    .ok_or_else(|| format!("{kind} {id}: unknown source {key}."))?,
             );
         }
         check_sources(kind, id, enabled, todo, &sources)
@@ -287,7 +287,7 @@ fn unique<'a>(kind: &str, ids: impl Iterator<Item = &'a String>) -> Result<(), S
     let mut seen = HashSet::new();
     for id in ids {
         if !seen.insert(id) {
-            return Err(format!("{kind} duplicado: {id}"));
+            return Err(format!("duplicate {kind}: {id}"));
         }
     }
     Ok(())
@@ -301,10 +301,10 @@ pub fn check_sources(
     sources: &[&Source],
 ) -> Result<(), String> {
     if enabled && !has_readable_official(sources) {
-        return Err(format!("{kind} {id}: habilitado sin fuente oficial."));
+        return Err(format!("{kind} {id}: enabled without an official source."));
     }
     if !enabled && !todo.is_some_and(|t| t.starts_with("TODO: verificar")) {
-        return Err(format!("{kind} {id}: deshabilitado sin «TODO: verificar»."));
+        return Err(format!("{kind} {id}: disabled without «TODO: verificar»."));
     }
     Ok(())
 }
@@ -338,7 +338,7 @@ mod tests {
             spoil(&mut c);
             let err = c.validate().unwrap_err();
             assert!(
-                err.contains(kind) && err.contains("sin fuente oficial"),
+                err.contains(kind) && err.contains("without an official source"),
                 "{err}"
             );
         }

@@ -1,6 +1,8 @@
 import { BarChart3, ChevronDown } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
+import { formatNumber } from "../../lib/i18n";
 import type { InstalledApp } from "../../lib/ipc";
 import { DonutChart } from "../charts/DonutChart";
 import { HorizontalBarChart } from "../charts/HorizontalBarChart";
@@ -30,6 +32,7 @@ export function AppsAnalyticsCard({
   onFilterSource,
   onInspectApp,
 }: AppsAnalyticsCardProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(true);
   const hasData = apps.length > 0;
 
@@ -45,7 +48,7 @@ export function AppsAnalyticsCard({
           >
             <span className="flex items-center gap-2 text-[13px] font-semibold text-fg-primary group-hover:text-accent transition-colors">
               <BarChart3 size={14} className="text-accent" />
-              Resumen visual ({apps.length} apps · {formatBytes(totalBytes)})
+              {t("apps.summary", { count: apps.length, size: formatBytes(totalBytes) })}
             </span>
             <ChevronDown
               size={14}
@@ -60,19 +63,19 @@ export function AppsAnalyticsCard({
                   size={124}
                   strokeWidth={15}
                   centerValue={formatBytes(totalBytes)}
-                  centerLabel={`${apps.length} apps`}
+                  centerLabel={t("apps.count", { count: apps.length })}
                   onSelectSegment={(k) => onFilterSource(k as "win32" | "store_msix")}
                   segments={[
                     {
                       key: "win32",
-                      label: `Win32 (${win32Count})`,
+                      label: `Win32 (${formatNumber(win32Count)})`,
                       value: win32Bytes,
                       valueLabel: formatBytes(win32Bytes),
                       color: "#3b82f6",
                     },
                     {
                       key: "store_msix",
-                      label: `Store / MSIX (${msixCount})`,
+                      label: `Store / MSIX (${formatNumber(msixCount)})`,
                       value: msixBytes,
                       valueLabel: formatBytes(msixBytes),
                       color: "#8b5cf6",
@@ -81,9 +84,7 @@ export function AppsAnalyticsCard({
                 />
               </div>
               <div className="lg:col-span-7 p-2.5 rounded-[10px] bg-canvas/60 border border-border-subtle">
-                <div className="text-[11px] font-medium text-fg-muted mb-1.5">
-                  Top 6 aplicaciones más pesadas
-                </div>
+                <div className="text-[11px] font-medium text-fg-muted mb-1.5">{t("apps.top6")}</div>
                 <HorizontalBarChart
                   maxItems={6}
                   onSelectItem={(id) => {

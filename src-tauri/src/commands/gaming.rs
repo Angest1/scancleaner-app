@@ -154,7 +154,7 @@ pub async fn cmd_gaming_preview(
     state: State<'_, AppState>,
 ) -> Result<DevCleanupPlan, String> {
     if ids.is_empty() || ids.len() > MAX_SELECTION {
-        return Err("Selección no válida.".into());
+        return Err("[[errors.invalidSelection]]".into());
     }
     let plan = blocking(move || {
         let ids: HashSet<String> = ids.into_iter().collect();
@@ -178,7 +178,7 @@ pub async fn cmd_gaming_execute(
     state: State<'_, AppState>,
 ) -> Result<DevCleanupResult, String> {
     if activity::current(&WinActivity).en_juego {
-        return Err("Hay un juego o una aplicación a pantalla completa en curso. Ciérralo y vuelve a intentarlo.".into());
+        return Err("[[errors.gaming.gameRunning]]".into());
     }
     super::cmd_dev_execute(plan_id, app, state).await
 }
@@ -293,13 +293,13 @@ pub async fn cmd_gaming_open(item: String, index: usize) -> Result<(), String> {
             .zip(WinProbe.windows_build())
             .is_some_and(|(v, b)| tried_on_family(v, b));
         if !tried {
-            return Err("Este acceso aún no se ha verificado en tu versión de Windows.".into());
+            return Err("[[errors.gaming.notVerified]]".into());
         }
         let action = catalog
             .actions_of(&item)
             .into_iter()
             .nth(index)
-            .ok_or("Ese acceso no existe.")?;
+            .ok_or("[[errors.gaming.noLink]]")?;
         open_uri(&target(&action)?)
     })
     .await
@@ -309,10 +309,10 @@ fn target(action: &Action) -> Result<String, String> {
     if action.tipo != ActionKind::Ejecutable {
         return Ok(action.destino.clone());
     }
-    let root = std::env::var_os("SystemRoot").ok_or("No se encontró la carpeta de Windows.")?;
+    let root = std::env::var_os("SystemRoot").ok_or("[[errors.gaming.noWindowsFolder]]")?;
     let exe = PathBuf::from(root).join("System32").join(&action.destino);
     if !NATIVE_TOOLS.contains(&action.destino.as_str()) || !exe.is_file() {
-        return Err("Esa herramienta de Windows no está disponible.".into());
+        return Err("[[errors.gaming.toolMissing]]".into());
     }
     Ok(exe.to_string_lossy().into_owned())
 }
@@ -329,7 +329,7 @@ pub async fn cmd_gaming_open_source(url: String) -> Result<(), String> {
                 .iter()
                 .any(|r| r.fuentes.iter().any(|s| s.url == url));
         if !known {
-            return Err("Ese enlace no está en el catálogo.".into());
+            return Err("[[errors.gaming.sourceUnknown]]".into());
         }
         open_uri(&url)
     })

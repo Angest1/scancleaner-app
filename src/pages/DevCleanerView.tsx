@@ -1,9 +1,14 @@
 import { CheckSquare, Code2, RefreshCw, Search, ShieldCheck, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { DevCleanupModal } from "../components/DevCleanupModal";
 import { DevCandidateRow } from "../components/dev-cleaner/DevCandidateRow";
 import { DevProjectRootsCard } from "../components/dev-cleaner/DevProjectRootsCard";
-import { DEV_CATEGORY_COLORS, DevSummaryCharts } from "../components/dev-cleaner/DevSummaryCharts";
+import {
+  DEV_CATEGORY_COLORS,
+  DEV_CATEGORY_ORDER,
+  DevSummaryCharts,
+} from "../components/dev-cleaner/DevSummaryCharts";
 import { DockerWslCard } from "../components/dev-cleaner/DockerWslCard";
 import { InlineActivityBanner } from "../components/ui/ActionMotion";
 import { Button } from "../components/ui/Button";
@@ -13,6 +18,7 @@ import { Collapse } from "../components/ui/Collapse";
 import { AlertBanner, EmptyState } from "../components/ui/Feedback";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { SelectionActionBar } from "../components/ui/SelectionActionBar";
+import { useEntrance } from "../hooks/useEntrance";
 import { formatBytes } from "../lib/format";
 import {
   type DevCandidate,
@@ -22,6 +28,8 @@ import {
   type DevRuleCategory,
   api,
 } from "../lib/ipc";
+import { categoryLabel } from "../lib/labels";
+import { tx } from "../lib/messages";
 
 interface DevCleanerViewProps {
   isElevated: boolean;
@@ -29,37 +37,24 @@ interface DevCleanerViewProps {
   onRelaunchAdmin: () => void;
 }
 
-const CATEGORY_ORDER: DevRuleCategory[] = [
-  "Node",
-  "Python",
-  "PHP",
-  "Android",
-  "Docker",
-  "IDE",
-  "Testing",
-  "Sistema",
-];
-
-type DevScanReportState = Awaited<ReturnType<typeof api.devScan>> | null;
-
 export function DevCleanerView({
   isElevated,
   syncRevision = 0,
   onRelaunchAdmin,
 }: DevCleanerViewProps) {
+  const { t, i18n } = useTranslation();
   const [config, setConfig] = useState<DevCleanerConfig>({
     projectRoots: [],
     minProjectAgeDays: 30,
     disabledRuleIds: [],
   });
-  const [report, setReport] = useState<DevScanReportState>(null);
+  const [report, setReport] = useState<Awaited<ReturnType<typeof api.devScan>> | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [activeCat, setActiveCat] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [levelFilter, setLevelFilter] = useState<"all" | "seguro" | "revisar">("all");
 
-  // Dry-run & execution modal state
   const [useRecycleBin, setUseRecycleBin] = useState(false);
   const [activePlan, setActivePlan] = useState<DevCleanupPlan | null>(null);
   const [executing, setExecuting] = useState(false);
@@ -77,7 +72,7 @@ export function DevCleanerView({
             : new Set(res.candidates.filter((c) => c.preselected).map((c) => c.id)),
         );
       })
-      .catch((err) => alert(String(err)))
+      .catch((err) => alert(tx(err)))
       .finally(() => {
         if (!silent) setLoading(false);
       });
@@ -102,7 +97,7 @@ export function DevCleanerView({
     api
       .devSaveConfig(next)
       .then(() => rescan && runScan(next))
-      .catch((err) => alert(String(err)));
+      .catch((err) => alert(tx(err)));
   };
 
   const addRootIfNew = (root: string) => {
@@ -114,7 +109,7 @@ export function DevCleanerView({
     api
       .devPickProjectRoot()
       .then((picked) => picked && addRootIfNew(picked))
-      .catch((err) => alert(String(err)));
+      .catch((err) => alert(tx(err)));
   };
 
   const handleRemoveRoot = (root: string) =>
@@ -145,6 +140,7 @@ export function DevCleanerView({
   );
 
   const treeNodes = useMemo<CategoryTreeNode[]>(() => {
+    void i18n.language;
     const map = new Map<DevRuleCategory, DevCandidate[]>();
     for (const c of allCandidates) {
       if (levelFilter !== "all" && c.nivel !== levelFilter) continue;
@@ -152,17 +148,17 @@ export function DevCleanerView({
       list.push(c);
       map.set(c.categoria, list);
     }
-    return CATEGORY_ORDER.filter((cat) => map.has(cat)).map((cat) => {
+    return DEV_CATEGORY_ORDER.filter((cat) => map.has(cat)).map((cat) => {
       const items = map.get(cat) ?? [];
       return {
         id: cat,
-        label: cat,
+        label: categoryLabel(cat),
         count: items.length,
         bytes: items.reduce((a, b) => a + b.sizeBytes, 0),
         color: DEV_CATEGORY_COLORS[cat],
       };
     });
-  }, [allCandidates, levelFilter]);
+  }, [allCandidates, levelFilter, i18n.language]);
 
   const visibleCandidates = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -171,7 +167,7 @@ export function DevCleanerView({
       if (activeCat !== "all" && c.categoria !== activeCat) return false;
       if (!q) return true;
       return (
-        c.nombre.toLowerCase().includes(q) ||
+        tx(c.nombre).toLowerCase().includes(q) ||
         c.path.toLowerCase().includes(q) ||
         c.ruleId.toLowerCase().includes(q)
       );
@@ -195,6 +191,7 @@ export function DevCleanerView({
       return next;
     });
 
+  const rowsIn = useEntrance(visibleCandidates.length > 0, `${activeCat}-${levelFilter}`);
   const openPreview = (recycleOption: boolean) => {
     if (selectedCandidates.length === 0) return;
     setUseRecycleBin(recycleOption);
@@ -204,7 +201,7 @@ export function DevCleanerView({
         selectedCandidates.map((candidate) => ({ candidate, useRecycleBin: recycleOption })),
       )
       .then(setActivePlan)
-      .catch((err) => alert(String(err)));
+      .catch((err) => alert(tx(err)));
   };
 
   const handleExecute = () => {
@@ -213,28 +210,26 @@ export function DevCleanerView({
     api
       .devExecute(activePlan.planId)
       .then(setResult)
-      .catch((err) => alert(String(err)))
+      .catch((err) => alert(tx(err)))
       .finally(() => setExecuting(false));
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-6">
-      {/* Header */}
+    <div className="sc-stagger flex flex-col gap-4 pb-6">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="m-0 text-[18px] font-semibold tracking-[-0.02em] text-fg-primary">
-            Limpieza Dev
+            {t("dev.view.title")}
           </h1>
           <p className="m-0 mt-1 text-[13px] text-fg-secondary text-pretty">
-            Solo archivos regenerables y cachés de desarrollo. Lista negra inmutable activa (nunca
-            toca código fuente, .git, .env, keystores ni volúmenes Docker).
+            {t("dev.view.subtitle")}
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           <Button onClick={() => runScan(config)} disabled={loading}>
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-            {loading ? "Escaneando…" : "Reescanear"}
+            {loading ? t("dev.view.scanning") : t("dev.view.rescan")}
           </Button>
           <Button
             variant="primary"
@@ -242,7 +237,10 @@ export function DevCleanerView({
             onClick={() => openPreview(false)}
           >
             <ShieldCheck size={13} />
-            Dry-run ({selectedCandidates.length} · {formatBytes(selectedBytes)})
+            {t("dev.view.dryRun", {
+              count: selectedCandidates.length,
+              size: formatBytes(selectedBytes),
+            })}
           </Button>
         </div>
       </div>
@@ -251,8 +249,8 @@ export function DevCleanerView({
         active={loading}
         variant={!report ? "centered" : "floating"}
         delayMs={!report ? 180 : 280}
-        title="Escaneando artefactos y cachés de desarrollo…"
-        detail="Evaluando índices precalculados, detectores especializados y git check-ignore."
+        title={t("dev.view.loading")}
+        detail={t("dev.view.loadingHint")}
       />
 
       <DevSummaryCharts report={report} onSelectCategory={setActiveCat} />
@@ -268,20 +266,21 @@ export function DevCleanerView({
       <Collapse open={Boolean(report && report.runningDevProcesses.length > 0)}>
         {report && report.runningDevProcesses.length > 0 && (
           <AlertBanner tone="warning">
-            Procesos activos detectados:{" "}
-            <strong className="mono">{report.runningDevProcesses.join(", ")}</strong>. Las reglas
-            bloqueadas se omitirán automáticamente sin forzar cierres.
+            <Trans
+              i18nKey="dev.view.runningProcesses"
+              values={{ processes: report.runningDevProcesses.map(tx).join(", ") }}
+              components={{ b: <strong className="mono" /> }}
+            />
           </AlertBanner>
         )}
       </Collapse>
 
       <DockerWslCard info={report?.dockerWslInfo} />
 
-      {/* Main 2-column layout: Category Tree + Candidate List */}
       <div className="flex flex-col lg:flex-row gap-4 items-start">
         <CategoryTreeSidebar
-          title="Ecosistemas Dev"
-          rootLabel="Todos los ecosistemas"
+          title={t("dev.view.ecosystems")}
+          rootLabel={t("dev.view.allEcosystems")}
           totalCount={allCandidates.length}
           totalBytes={report?.totalRecoverableBytes ?? 0}
           nodes={treeNodes}
@@ -300,14 +299,14 @@ export function DevCleanerView({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar regla, herramienta o ruta…"
+                placeholder={t("dev.view.searchPlaceholder")}
                 className="w-full h-8 pl-8 pr-7 rounded-[8px] bg-canvas border border-border-default text-[12.5px] text-fg-primary placeholder:text-fg-muted focus:border-accent focus:outline-none"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  aria-label="Limpiar búsqueda"
+                  aria-label={t("common.clearSearch")}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg-primary bg-transparent border-0 p-0.5 cursor-pointer"
                 >
                   <X size={12} />
@@ -317,13 +316,13 @@ export function DevCleanerView({
 
             <div className="flex items-center gap-2 flex-wrap">
               <SegmentedControl
-                ariaLabel="Filtrar candidatos por nivel"
+                ariaLabel={t("dev.view.filterByLevel")}
                 value={levelFilter}
                 onChange={setLevelFilter}
                 options={[
-                  { value: "all", label: "Todos" },
-                  { value: "seguro", label: "Seguro" },
-                  { value: "revisar", label: "Revisar" },
+                  { value: "all", label: t("dev.view.all") },
+                  { value: "seguro", label: t("common.safe") },
+                  { value: "revisar", label: t("common.review") },
                 ]}
               />
               <Button
@@ -332,7 +331,7 @@ export function DevCleanerView({
                 disabled={selectableVisible.length === 0}
               >
                 {allVisibleSelected ? <Square size={12} /> : <CheckSquare size={12} />}
-                {allVisibleSelected ? "Deseleccionar" : "Seleccionar vista"}
+                {allVisibleSelected ? t("dev.view.deselect") : t("common.selectView")}
               </Button>
             </div>
           </Card>
@@ -340,8 +339,8 @@ export function DevCleanerView({
           {loading && !report ? null : visibleCandidates.length === 0 ? (
             <EmptyState
               icon={<Code2 size={18} />}
-              title="Sin elementos limpiables"
-              description="No se detectaron artefactos ni cachés con los filtros y categoría actual."
+              title={t("dev.view.empty")}
+              description={t("dev.view.emptyHint")}
             />
           ) : (
             <Card
@@ -349,7 +348,9 @@ export function DevCleanerView({
               padded={false}
               className="sc-reveal overflow-hidden"
             >
-              <div className="min-h-[360px] max-h-[calc(100vh-280px)] overflow-y-auto p-2.5 flex flex-col gap-1.5">
+              <div
+                className={`min-h-[360px] max-h-[calc(100vh-280px)] overflow-y-auto p-2.5 flex flex-col gap-1.5 ${rowsIn}`}
+              >
                 {visibleCandidates.map((item) => {
                   const locked = isLocked(item);
                   return (
@@ -373,8 +374,7 @@ export function DevCleanerView({
       <SelectionActionBar
         count={selectedCandidates.length}
         bytes={selectedBytes}
-        noun="elementos Dev"
-        actionLabel="Abrir Dry-run"
+        actionLabel={t("dev.view.openDryRun")}
         onClear={() => setSelectedIds(new Set())}
         onAction={() => openPreview(false)}
       />

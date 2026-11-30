@@ -9,9 +9,11 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { DonutChart } from "../components/charts/DonutChart";
 import { HorizontalBarChart } from "../components/charts/HorizontalBarChart";
 import { CleanCandidateRow } from "../components/cleaner/CleanCandidateRow";
+import { CATEGORY_META, CATEGORY_ORDER } from "../components/cleaner/categories";
 import { InlineActivityBanner } from "../components/ui/ActionMotion";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -19,7 +21,9 @@ import { type CategoryTreeNode, CategoryTreeSidebar } from "../components/ui/Cat
 import { Collapse } from "../components/ui/Collapse";
 import { AlertBanner, EmptyState } from "../components/ui/Feedback";
 import { SelectionActionBar } from "../components/ui/SelectionActionBar";
+import { useEntrance } from "../hooks/useEntrance";
 import { formatBytes } from "../lib/format";
+import { formatNumber } from "../lib/i18n";
 import {
   type CleanCandidate,
   type CleanCategory,
@@ -28,6 +32,7 @@ import {
   type CleanupTargetInput,
   api,
 } from "../lib/ipc";
+import { tx } from "../lib/messages";
 
 interface CleanerViewProps {
   isElevated: boolean;
@@ -36,30 +41,13 @@ interface CleanerViewProps {
   onStartPreview: (targets: CleanupTargetInput[], mode: CleanupMode) => void;
 }
 
-const CATEGORY_ORDER: CleanCategory[] = [
-  "user_temp",
-  "system_temp",
-  "browser_cache",
-  "dev_artifact",
-  "large_old_file",
-  "recycle_bin",
-];
-
-const CATEGORY_META: Record<CleanCategory, { label: string; color: string }> = {
-  user_temp: { label: "Temporales de usuario", color: "#3b82f6" },
-  system_temp: { label: "Temporales del sistema", color: "#f59e0b" },
-  recycle_bin: { label: "Papelera de reciclaje", color: "#ef4444" },
-  browser_cache: { label: "Cachés de navegadores", color: "#8b5cf6" },
-  dev_artifact: { label: "Artefactos de desarrollo", color: "#10b981" },
-  large_old_file: { label: "Archivos grandes y antiguos", color: "#06b6d4" },
-};
-
 export function CleanerView({
   isElevated,
   syncRevision = 0,
   onRelaunchAdmin,
   onStartPreview,
 }: CleanerViewProps) {
+  const { t } = useTranslation();
   const [report, setReport] = useState<CleanupCandidatesReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -128,20 +116,20 @@ export function CleanerView({
       const items = groupedByCat.get(cat) ?? [];
       return {
         id: cat,
-        label: CATEGORY_META[cat].label,
+        label: t(CATEGORY_META[cat].label),
         count: items.length,
         bytes: items.reduce((acc, i) => acc + i.sizeBytes, 0),
         color: CATEGORY_META[cat].color,
       };
     });
-  }, [groupedByCat]);
+  }, [groupedByCat, t]);
 
   const visibleCandidates = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allCandidates.filter((c) => {
       if (activeCat !== "all" && c.category !== activeCat) return false;
       if (!q) return true;
-      return c.displayName.toLowerCase().includes(q) || c.path.toLowerCase().includes(q);
+      return tx(c.displayName).toLowerCase().includes(q) || c.path.toLowerCase().includes(q);
     });
   }, [allCandidates, activeCat, search]);
 
@@ -164,6 +152,7 @@ export function CleanerView({
     });
   };
 
+  const rowsIn = useEntrance(visibleCandidates.length > 0, activeCat);
   const selectedCandidates = useMemo(
     () => allCandidates.filter((c) => selectedIds.has(c.id)),
     [allCandidates, selectedIds],
@@ -183,21 +172,18 @@ export function CleanerView({
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-6">
+    <div className="sc-stagger flex flex-col gap-4 pb-6">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="m-0 text-[18px] font-semibold tracking-[-0.02em] text-fg-primary">
-            Limpieza segura
+            {t("cleaner.title")}
           </h1>
-          <p className="m-0 mt-1 text-[13px] text-fg-secondary">
-            Navega por categorías desde el árbol izquierdo. Todo pasa por Dry-run y Papelera por
-            defecto.
-          </p>
+          <p className="m-0 mt-1 text-[13px] text-fg-secondary">{t("cleaner.subtitle")}</p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           <label className="text-[12px] text-fg-secondary flex items-center gap-1.5">
-            Mín. MB
+            {t("cleaner.minMb")}
             <input
               type="number"
               className="w-[68px] h-8 px-2 rounded-[7px] bg-canvas border border-border-default mono text-[12px] text-fg-primary focus:border-accent focus:outline-none"
@@ -207,7 +193,7 @@ export function CleanerView({
             />
           </label>
           <label className="text-[12px] text-fg-secondary flex items-center gap-1.5">
-            Días
+            {t("cleaner.days")}
             <input
               type="number"
               className="w-[60px] h-8 px-2 rounded-[7px] bg-canvas border border-border-default mono text-[12px] text-fg-primary focus:border-accent focus:outline-none"
@@ -218,7 +204,7 @@ export function CleanerView({
           </label>
           <Button onClick={() => loadCandidates(true)} disabled={loading}>
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-            {loading ? "Analizando…" : "Reanalizar"}
+            {loading ? t("cleaner.analyzing") : t("cleaner.reanalyze")}
           </Button>
           <Button
             variant="primary"
@@ -226,7 +212,10 @@ export function CleanerView({
             onClick={handlePreview}
           >
             <ShieldCheck size={13} />
-            Previsualizar ({selectedCandidates.length} · {formatBytes(selectedBytes)})
+            {t("cleaner.preview", {
+              count: selectedCandidates.length,
+              size: formatBytes(selectedBytes),
+            })}
           </Button>
         </div>
       </div>
@@ -235,15 +224,18 @@ export function CleanerView({
         active={loading}
         variant={!report ? "centered" : "floating"}
         delayMs={!report ? 180 : 280}
-        title="Analizando candidatos de limpieza segura…"
-        detail="Consultando índices precalculados, cachés de navegadores y Papelera."
+        title={t("cleaner.loading")}
+        detail={t("cleaner.loadingHint")}
       />
 
       <Collapse open={Boolean(report && report.runningBrowsers.length > 0)}>
         {report && report.runningBrowsers.length > 0 && (
           <AlertBanner tone="warning">
-            Navegadores en ejecución: <strong>{report.runningBrowsers.join(", ")}</strong>. Cierra
-            el navegador antes de limpiar su caché para evitar bloqueos.
+            <Trans
+              i18nKey="cleaner.runningBrowsers"
+              values={{ browsers: report.runningBrowsers.join(", ") }}
+              components={{ b: <strong /> }}
+            />
           </AlertBanner>
         )}
       </Collapse>
@@ -257,7 +249,7 @@ export function CleanerView({
                 size={128}
                 strokeWidth={16}
                 centerValue={formatBytes(totalBytes)}
-                centerLabel="Recuperable"
+                centerLabel={t("dev.charts.recoverable")}
                 onSelectSegment={(key) => setActiveCat(key)}
                 segments={treeNodes.map((n) => ({
                   key: n.id,
@@ -275,7 +267,7 @@ export function CleanerView({
                 items={treeNodes.map((n) => ({
                   key: n.id,
                   label: n.label,
-                  sublabel: `${n.count} ítems`,
+                  sublabel: t("dev.charts.items", { count: n.count }),
                   value: n.bytes ?? 0,
                   valueLabel: formatBytes(n.bytes ?? 0),
                   color: n.color ?? "var(--accent)",
@@ -289,8 +281,8 @@ export function CleanerView({
       {/* Main 2-column layout: Category Tree + Candidate List */}
       <div className="flex flex-col lg:flex-row gap-4 items-start">
         <CategoryTreeSidebar
-          title="Categorías de limpieza"
-          rootLabel="Todas las categorías"
+          title={t("cleaner.categories")}
+          rootLabel={t("categories.all")}
           totalCount={allCandidates.length}
           totalBytes={totalBytes}
           nodes={treeNodes}
@@ -299,9 +291,9 @@ export function CleanerView({
           footer={
             <div className="flex flex-col gap-2">
               <div className="text-[11.5px] text-fg-secondary tabular">
-                <strong className="text-fg-primary">Papelera:</strong>{" "}
+                <strong className="text-fg-primary">{t("cleaner.recycleBin")}</strong>{" "}
                 {report
-                  ? `${report.recycleBinItems.toLocaleString()} · ${formatBytes(report.recycleBinBytes)}`
+                  ? `${formatNumber(report.recycleBinItems)} · ${formatBytes(report.recycleBinBytes)}`
                   : "…"}
               </div>
               <Button
@@ -312,7 +304,7 @@ export function CleanerView({
                 onClick={() => onStartPreview([], "empty_recycle_bin")}
               >
                 <Trash2 size={12} />
-                Vaciar Papelera
+                {t("cleaner.emptyBin")}
               </Button>
             </div>
           }
@@ -330,14 +322,14 @@ export function CleanerView({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filtrar por nombre o ruta…"
+                placeholder={t("cleaner.filterPlaceholder")}
                 className="w-full h-8 pl-8 pr-7 rounded-[8px] bg-canvas border border-border-default text-[12.5px] text-fg-primary placeholder:text-fg-muted focus:border-accent focus:outline-none"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  aria-label="Limpiar filtro"
+                  aria-label={t("cleaner.clearFilter")}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg-primary bg-transparent border-0 p-0.5 cursor-pointer"
                 >
                   <X size={12} />
@@ -347,7 +339,7 @@ export function CleanerView({
 
             <div className="flex items-center gap-2">
               <span className="mono text-[11.5px] text-fg-muted">
-                {visibleCandidates.length} ítems
+                {t("dev.charts.items", { count: visibleCandidates.length })}
               </span>
               <Button
                 size="sm"
@@ -355,7 +347,7 @@ export function CleanerView({
                 disabled={selectableVisible.length === 0}
               >
                 {allVisibleSelected ? <Square size={12} /> : <CheckSquare size={12} />}
-                {allVisibleSelected ? "Deseleccionar vista" : "Seleccionar vista"}
+                {allVisibleSelected ? t("common.deselectView") : t("common.selectView")}
               </Button>
             </div>
           </Card>
@@ -363,12 +355,14 @@ export function CleanerView({
           {loading && !report ? null : visibleCandidates.length === 0 ? (
             <EmptyState
               icon={<Sparkles size={18} />}
-              title="Sin elementos en esta vista"
-              description="Ajusta el filtro, cambia la categoría en el árbol izquierdo o modifica los umbrales."
+              title={t("cleaner.empty")}
+              description={t("cleaner.emptyHint")}
             />
           ) : (
             <Card key={activeCat} padded={false} className="sc-reveal overflow-hidden">
-              <div className="min-h-[360px] max-h-[calc(100vh-300px)] overflow-y-auto flex flex-col divide-y divide-border-subtle">
+              <div
+                className={`min-h-[360px] max-h-[calc(100vh-300px)] overflow-y-auto flex flex-col divide-y divide-border-subtle ${rowsIn}`}
+              >
                 {visibleCandidates.map((item) => (
                   <CleanCandidateRow
                     key={item.id}
@@ -389,8 +383,7 @@ export function CleanerView({
       <SelectionActionBar
         count={selectedCandidates.length}
         bytes={selectedBytes}
-        noun="elementos seleccionados"
-        actionLabel="Previsualizar limpieza"
+        actionLabel={t("cleaner.previewCleanup")}
         onClear={() => setSelectedIds(new Set())}
         onAction={handlePreview}
       />

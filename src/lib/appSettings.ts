@@ -2,6 +2,7 @@ import type { AppSettings } from "./ipcTypes";
 
 /** Until the stored settings arrive. */
 export const DEFAULT_SETTINGS: AppSettings = {
+  language: "system",
   skipStartupAnimation: false,
   includeAds: false,
   startWithWindowsTray: false,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { DriveInfo } from "../../lib/ipc";
 import type { LowSpaceSettings, SpaceThreshold } from "../../lib/ipcBackgroundTypes";
 import { CheckRow, FieldGroup, NumberField } from "../ui/FormFields";
@@ -22,6 +23,7 @@ function Limits({
   value: SpaceThreshold;
   onChange: (next: SpaceThreshold) => void;
 }) {
+  const { t } = useTranslation();
   const [percent, setPercent] = useState<number | null>(value.percent);
   const [gb, setGb] = useState<number | null>(value.gb);
 
@@ -46,19 +48,27 @@ function Limits({
       onBlur={commit}
     >
       <NumberField
-        label="Menos de"
+        label={t("background.lowSpace.lessThan")}
         unit="%"
         min={1}
         max={90}
         value={percent}
         onChange={setPercent}
       />
-      <NumberField label="o de" unit="GB" min={0} max={100_000} value={gb} onChange={setGb} />
+      <NumberField
+        label={t("background.lowSpace.orLessThan")}
+        unit="GB"
+        min={0}
+        max={100_000}
+        value={gb}
+        onChange={setGb}
+      />
     </fieldset>
   );
 }
 
 export function LowSpaceFields({ value, drives, onChange }: LowSpaceFieldsProps) {
+  const { t } = useTranslation();
   const fixed = drives.filter((d) => d.kind === "fixed" && d.available);
   const setDrive = (root: string, own: SpaceThreshold | null) => {
     const next = { ...value.drives };
@@ -68,17 +78,17 @@ export function LowSpaceFields({ value, drives, onChange }: LowSpaceFieldsProps)
   };
 
   return (
-    <FieldGroup title="Poco espacio">
+    <FieldGroup title={t("background.lowSpace.title")}>
       <CheckRow
-        label="Avisar cuando el espacio libre sea bajo"
-        hint="Solo en la bandeja. Se usa el límite mayor de los dos, y como máximo un aviso al día por unidad salvo que siga bajando."
+        label={t("background.lowSpace.enable")}
+        hint={t("background.lowSpace.enableHint")}
         checked={value.general.enabled}
         onChange={(enabled) => onChange({ ...value, general: { ...value.general, enabled } })}
       />
       {value.general.enabled && (
-        <div className="pl-6.5 flex flex-col gap-2.5">
+        <div className="sc-stagger pl-6.5 flex flex-col gap-2.5">
           <Limits
-            label="Límite general"
+            label={t("background.lowSpace.general")}
             value={value.general}
             onChange={(general) => onChange({ ...value, general })}
           />
@@ -88,20 +98,22 @@ export function LowSpaceFields({ value, drives, onChange }: LowSpaceFieldsProps)
             return (
               <div key={root} className="flex items-center flex-wrap gap-x-4 gap-y-2 min-h-8">
                 <CheckRow
-                  label={`Límite propio para ${root.slice(0, 2)}${d.label ? ` (${d.label})` : ""}`}
+                  label={t("background.lowSpace.own", {
+                    drive: d.label ? `${root.slice(0, 2)} (${d.label})` : root.slice(0, 2),
+                  })}
                   checked={Boolean(own)}
                   onChange={(on) => setDrive(root, on ? { ...value.general, enabled: true } : null)}
                 />
                 {own && (
                   <>
                     <CheckRow
-                      label="Avisar"
+                      label={t("background.lowSpace.warn")}
                       checked={own.enabled}
                       onChange={(enabled) => setDrive(root, { ...own, enabled })}
                     />
                     {own.enabled && (
                       <Limits
-                        label={`Límite de ${root.slice(0, 2)}`}
+                        label={t("background.lowSpace.limitOf", { drive: root.slice(0, 2) })}
                         value={own}
                         onChange={(next) => setDrive(root, next)}
                       />

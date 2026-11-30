@@ -1,15 +1,18 @@
+import type { TFunction } from "i18next";
 import { AlertTriangle, ExternalLink, Info, ShieldAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { GamingAction, GamingCard, GamingStateValue } from "../../lib/ipcGamingTypes";
+import { tx } from "../../lib/messages";
 import { Badge, type BadgeTone } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { SourceList } from "./SourceList";
 
 const STATE_LABEL: Record<GamingStateValue, string> = {
-  activado: "Activado",
-  desactivado: "Desactivado",
-  "no-disponible": "No disponible",
-  desconocido: "Desconocido",
+  activado: "gaming.setting.on",
+  desactivado: "gaming.setting.off",
+  "no-disponible": "gaming.setting.notAvailable",
+  desconocido: "gaming.setting.unknown",
 };
 
 const NOTICE = {
@@ -19,13 +22,15 @@ const NOTICE = {
 } as const;
 
 /** Some states are not "on or off": the refresh rate and the power mode have their own words. */
-function stateLabel(card: GamingCard): string {
-  if (card.id === "bios") return "No se puede leer";
-  if (card.estado.valor === "desconocido" || card.id === "modo-energia") return card.estado.detalle;
-  if (card.id === "pantalla") {
-    return card.estado.valor === "activado" ? "Al máximo" : "Por debajo del máximo";
+function stateLabel(card: GamingCard, t: TFunction): string {
+  if (card.id === "bios") return t("gaming.setting.unreadable");
+  if (card.estado.valor === "desconocido" || card.id === "modo-energia") {
+    return tx(card.estado.detalle);
   }
-  return STATE_LABEL[card.estado.valor];
+  if (card.id === "pantalla") {
+    return t(card.estado.valor === "activado" ? "gaming.setting.atMax" : "gaming.setting.belowMax");
+  }
+  return t(STATE_LABEL[card.estado.valor]);
 }
 
 function stateTone(card: GamingCard): BadgeTone {
@@ -40,22 +45,25 @@ interface SettingCardProps {
 }
 
 export function SettingCard({ card, onOpen, onError }: SettingCardProps) {
+  const { t } = useTranslation();
   const showDetail = card.estado.valor !== "desconocido" && card.id !== "modo-energia";
   return (
     <Card className={`flex flex-col gap-2.5 ${card.subitems.length > 0 ? "lg:col-span-2" : ""}`}>
       <div className="flex items-start justify-between gap-2 flex-wrap">
-        <h3 className="m-0 text-[13.5px] font-semibold text-fg-primary">{card.titulo}</h3>
+        <h3 className="m-0 text-[13.5px] font-semibold text-fg-primary">{tx(card.titulo)}</h3>
         <div className="flex items-center gap-1.5 flex-wrap">
-          <Badge tone={stateTone(card)}>{stateLabel(card)}</Badge>
-          <Badge tone={card.grupo === "avanzado" ? "danger" : "accent"}>{card.recomendacion}</Badge>
+          <Badge tone={stateTone(card)}>{stateLabel(card, t)}</Badge>
+          <Badge tone={card.grupo === "avanzado" ? "danger" : "accent"}>
+            {tx(card.recomendacion)}
+          </Badge>
         </div>
       </div>
 
       <p className="m-0 text-[12.5px] leading-relaxed text-fg-secondary text-pretty">
-        {card.queHace}
+        {tx(card.queHace)}
       </p>
       {showDetail && card.estado.detalle && (
-        <p className="m-0 text-[12.5px] text-fg-primary tabular">{card.estado.detalle}</p>
+        <p className="m-0 text-[12.5px] text-fg-primary tabular">{tx(card.estado.detalle)}</p>
       )}
 
       {card.subitems.length > 0 && (
@@ -67,8 +75,8 @@ export function SettingCard({ card, onOpen, onError }: SettingCardProps) {
                 s.destacarSiHibrida ? "bg-accent-soft" : "bg-canvas"
               }`}
             >
-              <dt className="text-[12.5px] font-medium text-fg-primary">{s.titulo}</dt>
-              <dd className="m-0 mt-0.5 text-[12px] text-fg-secondary">{s.detalle}</dd>
+              <dt className="text-[12.5px] font-medium text-fg-primary">{tx(s.titulo)}</dt>
+              <dd className="m-0 mt-0.5 text-[12px] text-fg-secondary">{tx(s.detalle)}</dd>
             </div>
           ))}
         </dl>
@@ -79,15 +87,17 @@ export function SettingCard({ card, onOpen, onError }: SettingCardProps) {
         return (
           <p key={a.texto} className={`m-0 flex items-start gap-1.5 text-[12.5px] ${className}`}>
             <Icon size={14} aria-hidden="true" className="shrink-0 mt-0.5" />
-            {a.texto}
+            {tx(a.texto)}
           </p>
         );
       })}
 
       {(card.requisitos || card.riesgo) && (
         <div className="text-[12px] text-fg-secondary flex flex-col gap-0.5">
-          {card.requisitos && <span>Requisitos: {card.requisitos}</span>}
-          {card.riesgo && <span>Riesgo: {card.riesgo}</span>}
+          {card.requisitos && (
+            <span>{t("gaming.setting.requirements", { requirements: tx(card.requisitos) })}</span>
+          )}
+          {card.riesgo && <span>{t("gaming.setting.risk", { risk: tx(card.riesgo) })}</span>}
         </div>
       )}
 
@@ -97,15 +107,13 @@ export function SettingCard({ card, onOpen, onError }: SettingCardProps) {
             {card.accionesActivas.map((a) => (
               <Button key={a.indice} size="sm" onClick={() => onOpen(card, a)}>
                 <ExternalLink size={12} aria-hidden="true" />
-                {a.etiqueta}
+                {tx(a.etiqueta)}
               </Button>
             ))}
           </div>
         )}
         {!card.verificadoAqui && card.verificado.builds.length > 0 && (
-          <p className="m-0 text-[12px] text-fg-secondary">
-            TODO: verificar el acceso en tu versión de Windows.
-          </p>
+          <p className="m-0 text-[12px] text-fg-secondary">{t("gaming.cleaning.todo")}</p>
         )}
         <SourceList sources={card.fuentesDetalle} verified={card.verificado} onError={onError} />
       </div>

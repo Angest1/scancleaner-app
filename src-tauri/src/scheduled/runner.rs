@@ -207,7 +207,7 @@ impl CleanupExecutor for PipelineExecutor<'_> {
             || ItemOutcome {
                 status: "failed".to_string(),
                 freed: 0,
-                detail: Some("El pipeline no devolvió resultado.".to_string()),
+                detail: Some("[[errors.scheduled.noResult]]".to_string()),
             },
             |o| ItemOutcome {
                 status: o.status,
@@ -223,11 +223,13 @@ impl CleanupExecutor for PipelineExecutor<'_> {
             .and_then(Path::file_name)
             .is_some_and(|n| n.eq_ignore_ascii_case(TRASH_STAGING_DIR_NAME));
         if !parent_ok || is_reparse_point(path) {
-            return Err("No es una carpeta de borrado pendiente.".to_string());
+            return Err("[[errors.scheduled.notTrash]]".to_string());
         }
         let prot = is_protected_default(path);
         if prot.protected {
-            return Err(prot.reason.unwrap_or_else(|| "Ruta protegida.".to_string()));
+            return Err(prot
+                .reason
+                .unwrap_or_else(|| "[[guard.protectedPath]]".to_string()));
         }
         delete_tree_parallel_fast(path, None, None, true).map(|_| ())
     }
@@ -349,7 +351,7 @@ fn run_item(deps: &RunDeps, item: &EvalItem, run_id: &str) -> Vec<ItemOutcome> {
                 let out = ItemOutcome {
                     status: "skipped".to_string(),
                     freed: 0,
-                    detail: Some("En uso o modificado desde el análisis.".to_string()),
+                    detail: Some("[[errors.scheduled.inUse]]".to_string()),
                 };
                 let _ =
                     append_cleanup_log(&deps.log_dir, &log_entry(run_id, &item.candidate, &out));
@@ -449,7 +451,7 @@ fn execute(
                             "{}: {}",
                             item.candidate.path,
                             out.detail
-                                .unwrap_or_else(|| "error desconocido".to_string())
+                                .unwrap_or_else(|| "[[errors.unknown]]".to_string())
                         ));
                     }
                 }
@@ -483,7 +485,7 @@ pub fn run_profile(
         if drives.is_empty() {
             return s.finish(
                 RunOutcome::Omitida,
-                Some("Ninguna unidad cumple las condiciones del perfil.".to_string()),
+                Some("[[scheduled.skip.noDrive]]".to_string()),
             );
         }
 
@@ -518,19 +520,27 @@ pub fn run_profile(
                         StopReason::Game => RunOutcome::Pospuesta,
                         _ => RunOutcome::Parcial,
                     },
-                    Some(format!(
-                        "{reason_text} Quedan {pending} elementos pendientes."
+                    Some(crate::msg!(
+                        "scheduled.result.stopped",
+                        reason = reason_text,
+                        count = crate::i18n::count(pending)
                     )),
                 )
             }
             (None, 0, _) => s.finish(RunOutcome::Exito, None),
             (None, failed, 0) => s.finish(
                 RunOutcome::Error,
-                Some(format!("No se pudo limpiar ningún elemento ({failed}).")),
+                Some(crate::msg!(
+                    "scheduled.result.allFailed",
+                    count = crate::i18n::count(failed)
+                )),
             ),
             (None, failed, _) => s.finish(
                 RunOutcome::Parcial,
-                Some(format!("{failed} elementos no se pudieron limpiar.")),
+                Some(crate::msg!(
+                    "scheduled.result.someFailed",
+                    count = crate::i18n::count(failed)
+                )),
             ),
         }
     })

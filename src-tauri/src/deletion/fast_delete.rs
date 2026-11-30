@@ -39,13 +39,12 @@ pub fn ensure_trash_root(target: &Path, sandbox_root: Option<&Path>) -> Result<P
         sb.join(TRASH_STAGING_DIR_NAME)
     } else {
         let vol = volume_root_of_path(target)
-            .ok_or_else(|| format!("No se pudo determinar el volumen de {}", target.display()))?;
+            .ok_or_else(|| crate::msg!("errors.delete.volume", path = target.display()))?;
         PathBuf::from(vol).join(TRASH_STAGING_DIR_NAME)
     };
 
     if !base.exists() {
-        fs::create_dir_all(&base)
-            .map_err(|e| format!("No se pudo crear carpeta temporal de borrado: {e}"))?;
+        fs::create_dir_all(&base).map_err(|e| crate::msg!("errors.delete.createTemp", e = e))?;
         let wide = to_extended_wide(&base);
         unsafe {
             let _ = SetFileAttributesW(
@@ -67,10 +66,10 @@ pub fn stage_to_same_volume_trash(
     sandbox_root: Option<&Path>,
 ) -> Result<PathBuf, String> {
     if !target.exists() {
-        return Err("La ruta ya no existe.".to_string());
+        return Err("[[errors.pathMissing]]".to_string());
     }
     if is_reparse_point(target) {
-        return Err("Reparse point bloqueado antes de renombrar a trash.".to_string());
+        return Err("[[errors.delete.reparseBeforeRename]]".to_string());
     }
 
     // Mandatory `isProtected()` & guardrail check right before rename
@@ -80,7 +79,7 @@ pub fn stage_to_same_volume_trash(
         if prot.protected {
             return Err(prot
                 .reason
-                .unwrap_or_else(|| "Ruta protegida por lista negra antes de rename.".to_string()));
+                .unwrap_or_else(|| "[[guard.blacklistedBeforeRename]]".to_string()));
         }
     } else {
         // `validate_target_path` invokes `is_protected_default()` internally (avoids double 5k-entry walk)
@@ -89,7 +88,8 @@ pub fn stage_to_same_volume_trash(
 
     let trash_root = ensure_trash_root(target, sandbox_root)?;
     let job_dir = trash_root.join(job_id);
-    fs::create_dir_all(&job_dir).map_err(|e| format!("No se pudo crear subcarpeta trash: {e}"))?;
+    fs::create_dir_all(&job_dir)
+        .map_err(|e| crate::msg!("errors.delete.createSubfolder", e = e))?;
 
     let leaf = target
         .file_name()
@@ -106,7 +106,7 @@ pub fn stage_to_same_volume_trash(
             MOVEFILE_REPLACE_EXISTING,
         )
     }
-    .map_err(|e| format!("Rename instantáneo a .scancleaner-trash falló: {e}"))?;
+    .map_err(|e| crate::msg!("errors.delete.rename", e = e))?;
 
     Ok(staged_path)
 }
@@ -180,11 +180,16 @@ pub fn delete_single_entry_fast(path: &Path, is_dir: bool) -> Result<(), String>
     }
 
     if is_dir {
-        unsafe { RemoveDirectoryW(PCWSTR(wide.as_ptr())) }
-            .map_err(|e| format!("RemoveDirectoryW falló en {}: {e}", path.display()))
+        unsafe { RemoveDirectoryW(PCWSTR(wide.as_ptr())) }.map_err(|e| {
+            crate::msg!(
+                "errors.delete.removeDirectory",
+                path = path.display(),
+                e = e
+            )
+        })
     } else {
         unsafe { DeleteFileW(PCWSTR(wide.as_ptr())) }
-            .map_err(|e| format!("DeleteFileW falló en {}: {e}", path.display()))
+            .map_err(|e| crate::msg!("errors.delete.deleteFile", path = path.display(), e = e))
     }
 }
 
@@ -206,7 +211,7 @@ pub fn delete_tree_parallel_fast(
         return Ok(0);
     }
     if is_reparse_point(root) {
-        return Err("Reparse point bloqueado durante borrado paralelo.".to_string());
+        return Err("[[errors.delete.reparseParallel]]".to_string());
     }
     if enforce_protection {
         validate_target_path(root).map_err(|v| v.reason)?;
@@ -214,7 +219,7 @@ pub fn delete_tree_parallel_fast(
         if prot.protected {
             return Err(prot
                 .reason
-                .unwrap_or_else(|| "Ruta protegida por lista negra.".to_string()));
+                .unwrap_or_else(|| "[[guard.blacklisted]]".to_string()));
         }
     }
 
@@ -234,7 +239,7 @@ pub fn delete_tree_parallel_fast(
 
     while current_depth < dirs_by_depth.len() {
         if cancel_flag.is_some_and(|f| f.load(Ordering::Relaxed)) {
-            return Err("Borrado cancelado por el usuario.".to_string());
+            return Err("[[errors.delete.cancelled]]".to_string());
         }
         let level_dirs = dirs_by_depth[current_depth].clone();
         let scan_results: Vec<(Vec<PathBuf>, Vec<PathBuf>)> = level_dirs
@@ -297,7 +302,7 @@ pub fn delete_tree_parallel_fast(
     });
 
     if cancel_flag.is_some_and(|f| f.load(Ordering::Relaxed)) {
-        return Err("Borrado cancelado por el usuario.".to_string());
+        return Err("[[errors.delete.cancelled]]".to_string());
     }
 
     // Delete directories bottom-up (deepest level first) in parallel per level

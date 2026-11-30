@@ -1,4 +1,5 @@
 import { AlertTriangle, HardDrive, Plus, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { formatBytes, formatDurationMs } from "../../lib/format";
 import type { DriveInfo, ScanSummary } from "../../lib/ipc";
 import { Badge } from "../ui/Badge";
@@ -26,13 +27,14 @@ export function DriveSwitcherCard({
   onRescanDrive,
   onToggleDenied,
 }: DriveSwitcherCardProps) {
+  const { t } = useTranslation();
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div
           className="flex items-center gap-1.5 flex-wrap"
           role="tablist"
-          aria-label="Unidades disponibles"
+          aria-label={t("explorer.drives.available")}
         >
           {availableDrives.map((d) => {
             const key = d.rootPath.toUpperCase();
@@ -49,8 +51,11 @@ export function DriveSwitcherCard({
                 onClick={() => onSelectDrive(d.rootPath)}
                 title={
                   isIndexed
-                    ? `Cambiar a ${d.rootPath} (${formatBytes(d.usedBytes)} usados)`
-                    : `Indexar y abrir ${d.rootPath}`
+                    ? t("explorer.drives.switchTo", {
+                        drive: d.rootPath,
+                        used: formatBytes(d.usedBytes),
+                      })
+                    : t("explorer.drives.indexAndOpen", { drive: d.rootPath })
                 }
                 className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-medium border cursor-pointer transition-colors duration-140 ${
                   isActive
@@ -69,7 +74,9 @@ export function DriveSwitcherCard({
                 )}
                 <span className="mono">{d.rootPath.replace("\\", "")}</span>
                 {d.label && <span className="hidden sm:inline opacity-85">({d.label})</span>}
-                {!isIndexed && <span className="text-[10.5px] opacity-80">Escanear</span>}
+                {!isIndexed && (
+                  <span className="text-[10.5px] opacity-80">{t("explorer.drives.scan")}</span>
+                )}
               </button>
             );
           })}
@@ -80,7 +87,7 @@ export function DriveSwitcherCard({
             size="sm"
             disabled={Boolean(scanningDrive)}
             onClick={() => onRescanDrive(scanSummary.rootPath)}
-            title={`Reescanear ${scanSummary.rootPath}`}
+            title={t("explorer.drives.rescanDrive", { drive: scanSummary.rootPath })}
           >
             <RefreshCw
               size={12}
@@ -90,12 +97,12 @@ export function DriveSwitcherCard({
                   : ""
               }
             />
-            Reescanear
+            {t("explorer.drives.rescan")}
           </Button>
           {scanSummary.stats.accessDeniedCount > 0 && (
             <Button variant="warning" size="sm" onClick={onToggleDenied}>
               <AlertTriangle size={13} />
-              Sin acceso ({scanSummary.stats.accessDeniedCount})
+              {t("explorer.drives.noAccess", { count: scanSummary.stats.accessDeniedCount })}
             </Button>
           )}
         </div>
@@ -110,23 +117,26 @@ export function DriveSwitcherCard({
           <strong className="mono font-semibold text-fg-primary">
             {formatBytes(scanSummary.stats.totalAllocatedBytes)}
           </strong>{" "}
-          <span className="text-fg-secondary">en disco</span>
+          <span className="text-fg-secondary">{t("explorer.drives.onDisk")}</span>
         </span>
         <span className="text-fg-secondary">
-          {scanSummary.stats.totalFiles.toLocaleString()} archivos
+          {t("explorer.drives.files", { count: scanSummary.stats.totalFiles })}
         </span>
         <span className="text-fg-secondary">
-          {scanSummary.stats.totalDirs.toLocaleString()} carpetas
+          {t("explorer.drives.dirs", { count: scanSummary.stats.totalDirs })}
         </span>
         <span className="text-fg-secondary">
-          Duración: <span className="mono">{formatDurationMs(scanSummary.stats.durationMs)}</span>
+          {t("explorer.drives.duration")}{" "}
+          <span className="mono">{formatDurationMs(scanSummary.stats.durationMs)}</span>
         </span>
         {scanSummary.stats.hardlinksDeduplicated > 0 && (
           <Badge tone="accent">
-            {scanSummary.stats.hardlinksDeduplicated.toLocaleString()} hardlinks deduplicados
+            {t("explorer.drives.hardlinks", { count: scanSummary.stats.hardlinksDeduplicated })}
           </Badge>
         )}
-        {skippedLinks > 0 && <Badge>{skippedLinks.toLocaleString()} enlaces omitidos</Badge>}
+        {skippedLinks > 0 && (
+          <Badge>{t("explorer.drives.skippedLinks", { count: skippedLinks })}</Badge>
+        )}
       </div>
     </Card>
   );

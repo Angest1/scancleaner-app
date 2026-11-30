@@ -537,7 +537,7 @@ fn walk_dir_work_stealing<'scope, F>(
                 .map(|u| ((bytes_total as f64) / (u as f64)).min(0.95));
             (state.on_progress)(ScanProgress {
                 drive_root: state.root_str.clone(),
-                phase: format!("Escaneando {}…", state.root_str),
+                phase: crate::msg!("scan.phase.scanning", path = state.root_str),
                 engine_mode: ScanEngineMode::FallbackWorkStealing,
                 scanned_files: files_total,
                 scanned_dirs: state.scanned_dirs.load(Ordering::Relaxed),
@@ -629,7 +629,7 @@ where
 
     on_progress(ScanProgress {
         drive_root: root_str.clone(),
-        phase: "Calculando categorías…".to_string(),
+        phase: "[[scan.phase.categories]]".to_string(),
         engine_mode: ScanEngineMode::FallbackWorkStealing,
         scanned_files: state.scanned_files.load(Ordering::Relaxed),
         scanned_dirs: state.scanned_dirs.load(Ordering::Relaxed),
@@ -649,7 +649,7 @@ where
 
     on_progress(ScanProgress {
         drive_root: root_str.clone(),
-        phase: "Preparando limpieza…".to_string(),
+        phase: "[[scan.phase.preparingCleanup]]".to_string(),
         engine_mode: ScanEngineMode::FallbackWorkStealing,
         scanned_files: tree.stats.total_files,
         scanned_dirs: tree.stats.total_dirs,
@@ -1110,8 +1110,13 @@ fn reconcile_path_incremental(
                     );
                     tree.set_type_cat(cid, tcat);
                     tree.set_origin_cat(cid, ocat);
-                    tree.derived
-                        .apply_file_delta(tcat, ocat, alloc as i64, entry.logical_size as i64, 1);
+                    tree.derived.apply_file_delta(
+                        tcat,
+                        ocat,
+                        alloc as i64,
+                        entry.logical_size as i64,
+                        1,
+                    );
                 }
             }
         }

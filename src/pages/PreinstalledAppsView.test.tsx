@@ -39,7 +39,7 @@ async function openDialog() {
   render(<PreinstalledAppsView />);
   await screen.findByText("Tiempo");
   fireEvent.click(checkbox("Tiempo"));
-  fireEvent.click(screen.getByText(/Desinstalar seleccionadas/));
+  fireEvent.click(screen.getByText(/Desinstalar seleccionada/));
 }
 
 describe("PreinstalledAppsView", () => {

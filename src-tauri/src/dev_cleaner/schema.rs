@@ -182,7 +182,7 @@ pub struct DevRulesCatalog {
 impl DevRulesCatalog {
     pub fn load_embedded() -> Result<Self, String> {
         let catalog: Self = serde_json::from_str(EMBEDDED_RULES_JSON)
-            .map_err(|e| format!("Error deserializando rules.json embebido: {e}"))?;
+            .map_err(|e| format!("Error deserializing embedded rules.json: {e}"))?;
         catalog.validate()?;
         Ok(catalog)
     }
@@ -191,14 +191,14 @@ impl DevRulesCatalog {
         let mut seen = std::collections::HashSet::new();
         for rule in &self.rules {
             if rule.id.trim().is_empty() {
-                return Err("Regla con id vacío.".to_string());
+                return Err("Rule with an empty id.".to_string());
             }
             if !seen.insert(rule.id.clone()) {
-                return Err(format!("ID de regla duplicado: {}", rule.id));
+                return Err(format!("Duplicate rule id: {}", rule.id));
             }
             if rule.nombre.trim().is_empty() || rule.como_regenerar.trim().is_empty() {
                 return Err(format!(
-                    "Regla '{}' debe tener nombre y comoRegenerar.",
+                    "Rule '{}' must have nombre and comoRegenerar.",
                     rule.id
                 ));
             }
@@ -210,7 +210,7 @@ impl DevRulesCatalog {
                     .is_none_or(|cmd| cmd.is_empty())
             {
                 return Err(format!(
-                    "Regla '{}' usa comando-oficial pero no define comando.",
+                    "Rule '{}' uses comando-oficial but defines no command.",
                     rule.id
                 ));
             }

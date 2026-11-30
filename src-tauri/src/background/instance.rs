@@ -134,10 +134,7 @@ pub fn send(req: &AppRequest) -> bool {
 }
 
 pub fn explain_unresponsive() {
-    let text = wide(
-        "ScanCleaner ya está abierta pero no responde. Ciérrala desde el Administrador de tareas \
-         y vuelve a intentarlo.",
-    );
+    let text = wide(&crate::t!("app.unresponsive"));
     let title = wide("ScanCleaner");
     unsafe {
         MessageBoxW(

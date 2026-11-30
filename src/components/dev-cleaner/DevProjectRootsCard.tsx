@@ -1,5 +1,6 @@
 import { FolderPlus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { DevCleanerConfig } from "../../lib/ipc";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
@@ -19,6 +20,7 @@ export function DevProjectRootsCard({
   onRemoveRoot,
   onChangeAgeDays,
 }: DevProjectRootsCardProps) {
+  const { t } = useTranslation();
   const [manualRoot, setManualRoot] = useState("");
 
   const handleSubmit = () => {
@@ -32,16 +34,11 @@ export function DevProjectRootsCard({
     <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
-          <div className="font-semibold text-[13.5px] text-fg-primary">
-            Raíces de proyectos para artefactos (node_modules, vendor, .venv, build, target)
-          </div>
-          <div className="text-[12px] text-fg-secondary mt-0.5">
-            Solo se escanean estas carpetas (nunca el disco completo ni dentro de artefactos o
-            symlinks).
-          </div>
+          <div className="font-semibold text-[13.5px] text-fg-primary">{t("dev.roots.title")}</div>
+          <div className="text-[12px] text-fg-secondary mt-0.5">{t("dev.roots.hint")}</div>
         </div>
         <label className="text-[12px] text-fg-secondary flex items-center gap-1.5 shrink-0">
-          Antigüedad mín. (días)
+          {t("dev.roots.minAge")}
           <input
             type="number"
             className="w-[68px] h-8 px-2 rounded-[7px] bg-canvas border border-border-default mono text-[12px] text-fg-primary focus:border-accent focus:outline-none"
@@ -55,23 +52,23 @@ export function DevProjectRootsCard({
       <div className="flex items-center gap-2 flex-wrap">
         <Button onClick={onPickFolder}>
           <FolderPlus size={13} />
-          Elegir carpeta...
+          {t("dev.roots.pick")}
         </Button>
         <input
           type="text"
           name="project-root"
           autoComplete="off"
           spellCheck={false}
-          aria-label="Ruta de carpeta de proyectos"
+          aria-label={t("dev.roots.path")}
           className="flex-1 min-w-[220px] h-8 px-2.5 rounded-[7px] bg-canvas border border-border-default mono text-[12px] text-fg-primary placeholder:text-fg-muted focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
-          placeholder="O pega una ruta (ej. D:\proyectos)"
+          placeholder={t("dev.roots.placeholder")}
           value={manualRoot}
           onChange={(e) => setManualRoot(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") handleSubmit();
           }}
         />
-        <Button onClick={handleSubmit}>Agregar</Button>
+        <Button onClick={handleSubmit}>{t("dev.roots.add")}</Button>
       </div>
 
       {config.projectRoots.length > 0 && (
@@ -79,14 +76,14 @@ export function DevProjectRootsCard({
           {config.projectRoots.map((root) => (
             <span
               key={root}
-              className="inline-flex items-center gap-1.5 mono text-[11.5px] px-2.5 py-1 rounded-[6px] bg-canvas border border-border-default text-fg-secondary"
+              className="sc-appear inline-flex items-center gap-1.5 mono text-[11.5px] px-2.5 py-1 rounded-[6px] bg-canvas border border-border-default text-fg-secondary"
             >
               <span>{root}</span>
               <button
                 type="button"
                 onClick={() => onRemoveRoot(root)}
-                title="Quitar raíz"
-                aria-label={`Quitar raíz ${root}`}
+                title={t("dev.roots.remove")}
+                aria-label={t("dev.roots.removeRoot", { root })}
                 className="inline-flex text-fg-muted hover:text-danger bg-transparent border-0 p-0 cursor-pointer transition-colors"
               >
                 <Trash2 size={12} />

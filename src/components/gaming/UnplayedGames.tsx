@@ -1,7 +1,10 @@
 import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useEntrance } from "../../hooks/useEntrance";
 import { formatBytes, formatUnixTs } from "../../lib/format";
 import type { GamingAccess, InstalledGame } from "../../lib/ipcGamingTypes";
+import { tx } from "../../lib/messages";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
@@ -31,8 +34,10 @@ export function UnplayedGames({
   onOpen,
   onError,
 }: UnplayedGamesProps) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState<number | null>(days);
   useEffect(() => setDraft(days), [days]);
+  const rowsIn = useEntrance(games.length > 0);
 
   const commit = () => {
     if (draft === days) return;
@@ -44,9 +49,9 @@ export function UnplayedGames({
     <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <h2 className="m-0 text-[15px] font-semibold text-fg-primary">{access.titulo}</h2>
+          <h2 className="m-0 text-[15px] font-semibold text-fg-primary">{tx(access.titulo)}</h2>
           <p className="m-0 mt-1 text-[12.5px] text-fg-secondary text-pretty max-w-[72ch]">
-            {access.queHace}
+            {tx(access.queHace)}
           </p>
         </div>
         <form
@@ -57,29 +62,24 @@ export function UnplayedGames({
           }}
         >
           <NumberField
-            label="Sugerir si llevan"
+            label={t("gaming.unplayed.suggestAfter")}
             value={draft}
             min={MIN_DAYS}
             max={MAX_DAYS}
-            unit="días"
+            unit={t("common.days")}
             onChange={setDraft}
           />
         </form>
       </div>
 
-      <p className="m-0 text-[12.5px] text-warning-text">
-        Al desinstalar puedes perder partidas guardadas locales y mods si el juego no usa
-        sincronización en la nube.
-      </p>
+      <p className="m-0 text-[12.5px] text-warning-text">{t("gaming.unplayed.warning")}</p>
 
       {games.length === 0 ? (
         <p className="m-0 text-[12.5px] text-fg-secondary">
-          {steamFound
-            ? "Steam no tiene juegos instalados."
-            : "No se detectó Steam. Otros launchers están pendientes de verificar."}
+          {steamFound ? t("gaming.unplayed.noGames") : t("gaming.unplayed.noSteam")}
         </p>
       ) : (
-        <ul className="m-0 p-0 list-none flex flex-col gap-1.5">
+        <ul className={`${rowsIn} m-0 p-0 list-none flex flex-col gap-1.5`}>
           {games.map((g) => (
             <li
               key={g.appId}
@@ -88,12 +88,16 @@ export function UnplayedGames({
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 flex-wrap text-[13px] font-medium text-fg-primary">
                   {g.nombre}
-                  {g.sugerido && <Badge tone="warning">Sin jugar hace {g.diasSinJugar} días</Badge>}
+                  {g.sugerido && (
+                    <Badge tone="warning">
+                      {t("gaming.unplayed.notPlayed", { count: g.diasSinJugar ?? 0 })}
+                    </Badge>
+                  )}
                 </span>
                 <span className="block text-[12px] text-fg-secondary">
                   {g.ultimaPartida
-                    ? `Última partida: ${formatUnixTs(g.ultimaPartida)}`
-                    : "Sin partidas registradas"}{" "}
+                    ? t("gaming.unplayed.lastPlayed", { date: formatUnixTs(g.ultimaPartida) })
+                    : t("gaming.unplayed.neverPlayed")}{" "}
                   · {g.biblioteca}
                 </span>
               </span>
@@ -106,16 +110,16 @@ export function UnplayedGames({
       )}
 
       <div className="text-[12.5px] text-fg-secondary flex flex-col gap-0.5">
-        <span>Para desinstalar:</span>
+        <span>{t("gaming.unplayed.howTo")}</span>
         {access.pasos.map((p) => (
-          <span key={p}>{p}</span>
+          <span key={p}>{tx(p)}</span>
         ))}
       </div>
       {access.accionDisponible && access.accion && (
         <div>
           <Button size="sm" onClick={onOpen}>
             <ExternalLink size={12} aria-hidden="true" />
-            {access.accion.etiqueta}
+            {tx(access.accion.etiqueta)}
           </Button>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
 import type { InstalledApp } from "../../lib/ipc";
 import { Badge } from "../ui/Badge";
@@ -13,10 +14,11 @@ interface AppDetailDrawerProps {
 }
 
 export function AppDetailDrawer({ app, onClose, onUninstall }: AppDetailDrawerProps) {
+  const { t } = useTranslation();
   return (
     <DetailDrawer
       title={app.name}
-      subtitle={app.publisher || "Editor desconocido"}
+      subtitle={app.publisher || t("apps.unknownPublisher")}
       badge={
         <Badge tone={app.source === "store_msix" ? "accent" : "neutral"}>
           {app.source === "store_msix" ? "Store / MSIX" : "Win32"}
@@ -25,7 +27,7 @@ export function AppDetailDrawer({ app, onClose, onUninstall }: AppDetailDrawerPr
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cerrar</Button>
+          <Button onClick={onClose}>{t("common.close")}</Button>
           <Button
             variant="danger"
             onClick={() => {
@@ -34,39 +36,39 @@ export function AppDetailDrawer({ app, onClose, onUninstall }: AppDetailDrawerPr
             }}
           >
             <Trash2 size={13} />
-            Desinstalar (nativo)
+            {t("apps.uninstallNative")}
           </Button>
         </>
       }
     >
-      <DetailField label="Tamaño">
+      <DetailField label={t("apps.size")}>
         <span className="mono text-[18px] font-semibold text-accent">
-          {app.sizeSource === "unknown" ? "No disponible" : formatBytes(app.sizeBytes)}
+          {app.sizeSource === "unknown" ? t("common.notAvailable") : formatBytes(app.sizeBytes)}
         </span>
         <span className="ml-2 text-[12px] text-fg-muted">
           (
           {app.sizeSource === "measured"
-            ? "Medido en disco"
+            ? t("apps.measuredOnDisk")
             : app.sizeSource === "estimated"
-              ? "Estimado por Registro"
-              : "Acceso restringido"}
+              ? t("apps.estimatedByRegistry")
+              : t("apps.restrictedAccess")}
           )
         </span>
       </DetailField>
       {app.version && (
-        <DetailField label="Versión">
+        <DetailField label={t("apps.version")}>
           <span className="mono">{app.version}</span>
         </DetailField>
       )}
       {app.installLocation && (
-        <DetailField label="Carpeta de instalación">
+        <DetailField label={t("apps.installFolder")}>
           <div className="p-2.5 rounded-[8px] bg-canvas border border-border-default">
             <PathDisplay path={app.installLocation} maxChars={90} />
           </div>
         </DetailField>
       )}
       {app.uninstallString && (
-        <DetailField label="Comando de desinstalación nativo">
+        <DetailField label={t("apps.uninstallCommand")}>
           <div className="p-2.5 rounded-[8px] bg-canvas border border-border-default mono text-[11.5px] text-fg-secondary break-all">
             {app.uninstallString}
           </div>

@@ -56,7 +56,7 @@ fn array_value(value: &VARIANT) -> Result<Vec<u32>, String> {
         }
         // "Nothing running" is `{0}`; no elements means no answer.
         if out.is_empty() {
-            return Err("respuesta vacía".into());
+            return Err("empty response".into());
         }
         Ok(out)
     }
@@ -77,7 +77,7 @@ fn query<T: Send + 'static>(
         result
     })
     .join()
-    .map_err(|_| "La consulta WMI falló.".to_string())?
+    .map_err(|_| "The WMI query failed.".to_string())?
 }
 
 unsafe fn first_value<T>(
@@ -87,7 +87,7 @@ unsafe fn first_value<T>(
     read: fn(&VARIANT) -> Result<T, String>,
 ) -> Result<T, String> {
     let object = first_object(namespace, wql).map_err(text)?;
-    let object = object.ok_or_else(|| "sin resultados".to_string())?;
+    let object = object.ok_or_else(|| "no results".to_string())?;
     let name: Vec<u16> = property.encode_utf16().chain(Some(0)).collect();
     let mut value = VARIANT::default();
     object

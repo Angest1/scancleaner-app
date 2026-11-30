@@ -42,7 +42,7 @@
   "rules": [
     {
       "id": "node-npm-cache",
-      "nombre": "Caché global de npm",
+      "nombre": "[[rules.node-npm-cache.name]]",
       "categoria": "Node",
       "tipo": "cache-global",
       "ubicacion": {
@@ -67,11 +67,11 @@
         "requiresAdmin": false
       },
       "rutasAfectadas": ["%LOCALAPPDATA%\\npm-cache"],
-      "comoRegenerar": "Se regenera automáticamente en el próximo `npm install`."
+      "comoRegenerar": "[[rules.node-npm-cache.regenerate]]"
     },
     {
       "id": "node-pnpm-store",
-      "nombre": "Store global de pnpm",
+      "nombre": "[[rules.node-pnpm-store.name]]",
       "categoria": "Node",
       "tipo": "cache-global",
       "ubicacion": {
@@ -96,11 +96,11 @@
         "requiresAdmin": false
       },
       "rutasAfectadas": ["%LOCALAPPDATA%\\pnpm\\store", "%LOCALAPPDATA%\\pnpm-store"],
-      "comoRegenerar": "Solo elimina paquetes no referenciados; `pnpm install` vuelve a descargar lo necesario."
+      "comoRegenerar": "[[rules.node-pnpm-store.regenerate]]"
     },
     {
       "id": "node-yarn-cache",
-      "nombre": "Caché global de Yarn",
+      "nombre": "[[rules.node-yarn-cache.name]]",
       "categoria": "Node",
       "tipo": "cache-global",
       "ubicacion": {
@@ -124,11 +124,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se regenera automáticamente en el próximo `yarn install`."
+      "comoRegenerar": "[[rules.node-yarn-cache.regenerate]]"
     },
     {
       "id": "node-bun-cache",
-      "nombre": "Caché global de Bun",
+      "nombre": "[[rules.node-bun-cache.name]]",
       "categoria": "Node",
       "tipo": "cache-global",
       "ubicacion": {
@@ -152,11 +152,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se regenera automáticamente en el próximo `bun install`."
+      "comoRegenerar": "[[rules.node-bun-cache.regenerate]]"
     },
     {
       "id": "node-gyp-cache",
-      "nombre": "Caché de node-gyp",
+      "nombre": "[[rules.node-gyp-cache.name]]",
       "categoria": "Node",
       "tipo": "cache-global",
       "ubicacion": {
@@ -177,11 +177,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se vuelve a descargar al compilar módulos nativos de Node."
+      "comoRegenerar": "[[rules.node-gyp-cache.regenerate]]"
     },
     {
       "id": "node-electron-cache",
-      "nombre": "Caché de binarios de Electron",
+      "nombre": "[[rules.node-electron-cache.name]]",
       "categoria": "Node",
       "tipo": "cache-global",
       "ubicacion": {
@@ -202,11 +202,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se vuelve a descargar al instalar proyectos con Electron."
+      "comoRegenerar": "[[rules.node-electron-cache.regenerate]]"
     },
     {
       "id": "py-pip-cache",
-      "nombre": "Caché global de pip",
+      "nombre": "[[rules.py-pip-cache.name]]",
       "categoria": "Python",
       "tipo": "cache-global",
       "ubicacion": {
@@ -231,11 +231,11 @@
         "requiresAdmin": false
       },
       "rutasAfectadas": ["%LOCALAPPDATA%\\pip\\Cache"],
-      "comoRegenerar": "Se regenera automáticamente al ejecutar `pip install`."
+      "comoRegenerar": "[[rules.py-pip-cache.regenerate]]"
     },
     {
       "id": "py-uv-cache",
-      "nombre": "Caché global de uv",
+      "nombre": "[[rules.py-uv-cache.name]]",
       "categoria": "Python",
       "tipo": "cache-global",
       "ubicacion": {
@@ -259,11 +259,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se regenera al ejecutar `uv sync` o `uv pip install`."
+      "comoRegenerar": "[[rules.py-uv-cache.regenerate]]"
     },
     {
       "id": "py-poetry-cache",
-      "nombre": "Caché global de Poetry",
+      "nombre": "[[rules.py-poetry-cache.name]]",
       "categoria": "Python",
       "tipo": "cache-global",
       "ubicacion": {
@@ -287,11 +287,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se regenera al ejecutar `poetry install`."
+      "comoRegenerar": "[[rules.py-poetry-cache.regenerate]]"
     },
     {
       "id": "php-composer-cache",
-      "nombre": "Caché global de Composer",
+      "nombre": "[[rules.php-composer-cache.name]]",
       "categoria": "PHP",
       "tipo": "cache-global",
       "ubicacion": {
@@ -316,11 +316,11 @@
         "requiresAdmin": false
       },
       "rutasAfectadas": ["%LOCALAPPDATA%\\Composer"],
-      "comoRegenerar": "Se regenera automáticamente con `composer install`."
+      "comoRegenerar": "[[rules.php-composer-cache.regenerate]]"
     },
     {
       "id": "android-gradle-caches",
-      "nombre": "Cachés globales de Gradle",
+      "nombre": "[[rules.android-gradle-caches.name]]",
       "categoria": "Android",
       "tipo": "cache-global",
       "ubicacion": {
@@ -341,11 +341,11 @@
         "preCommands": [["gradle", "--stop"]],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Gradle vuelve a descargar dependencias en el próximo build o Sync."
+      "comoRegenerar": "[[rules.android-gradle-caches.regenerate]]"
     },
     {
       "id": "android-gradle-daemon-logs",
-      "nombre": "Logs del daemon de Gradle",
+      "nombre": "[[rules.android-gradle-daemon-logs.name]]",
       "categoria": "Android",
       "tipo": "cache-global",
       "ubicacion": {
@@ -367,11 +367,11 @@
         "preCommands": [["gradle", "--stop"]],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Gradle crea nuevos logs al arrancar el daemon."
+      "comoRegenerar": "[[rules.android-gradle-daemon-logs.regenerate]]"
     },
     {
       "id": "android-gradle-wrapper-dists",
-      "nombre": "Distribuciones antiguas de Gradle Wrapper",
+      "nombre": "[[rules.android-gradle-wrapper-dists.name]]",
       "categoria": "Android",
       "tipo": "cache-global",
       "ubicacion": {
@@ -393,11 +393,11 @@
         "preCommands": [["gradle", "--stop"]],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se conserva la versión más reciente; `./gradlew` descarga cualquier otra si la necesita."
+      "comoRegenerar": "[[rules.android-gradle-wrapper-dists.regenerate]]"
     },
     {
       "id": "java-maven-repo",
-      "nombre": "Repositorio local de Maven (~/.m2/repository)",
+      "nombre": "[[rules.java-maven-repo.name]]",
       "categoria": "Android",
       "tipo": "cache-global",
       "ubicacion": {
@@ -418,11 +418,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Maven/Gradle vuelve a descargar artefactos en el próximo build."
+      "comoRegenerar": "[[rules.java-maven-repo.regenerate]]"
     },
     {
       "id": "dotnet-nuget-cache",
-      "nombre": "Cachés globales de NuGet (.NET)",
+      "nombre": "[[rules.dotnet-nuget-cache.name]]",
       "categoria": "Sistema",
       "tipo": "cache-global",
       "ubicacion": {
@@ -445,11 +445,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se regenera con `dotnet restore`."
+      "comoRegenerar": "[[rules.dotnet-nuget-cache.regenerate]]"
     },
     {
       "id": "test-playwright",
-      "nombre": "Navegadores de Playwright",
+      "nombre": "[[rules.test-playwright.name]]",
       "categoria": "Testing",
       "tipo": "cache-global",
       "ubicacion": {
@@ -470,11 +470,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Ejecuta `npx playwright install` para volver a descargar los navegadores."
+      "comoRegenerar": "[[rules.test-playwright.regenerate]]"
     },
     {
       "id": "test-cypress",
-      "nombre": "Caché de binarios de Cypress",
+      "nombre": "[[rules.test-cypress.name]]",
       "categoria": "Testing",
       "tipo": "cache-global",
       "ubicacion": {
@@ -495,11 +495,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Ejecuta `npx cypress install`."
+      "comoRegenerar": "[[rules.test-cypress.regenerate]]"
     },
     {
       "id": "test-puppeteer",
-      "nombre": "Caché de navegadores de Puppeteer",
+      "nombre": "[[rules.test-puppeteer.name]]",
       "categoria": "Testing",
       "tipo": "cache-global",
       "ubicacion": {
@@ -520,11 +520,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se vuelve a descargar al ejecutar `npm install` o `npx puppeteer browsers install`."
+      "comoRegenerar": "[[rules.test-puppeteer.regenerate]]"
     },
     {
       "id": "ide-vscode-caches",
-      "nombre": "Cachés y logs de VS Code",
+      "nombre": "[[rules.ide-vscode-caches.name]]",
       "categoria": "IDE",
       "tipo": "cache-global",
       "ubicacion": {
@@ -550,11 +550,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "VS Code recrea sus cachés y logs automáticamente al iniciar."
+      "comoRegenerar": "[[rules.ide-vscode-caches.regenerate]]"
     },
     {
       "id": "ide-vscode-orphan-ws",
-      "nombre": "workspaceStorage huérfanos de VS Code",
+      "nombre": "[[rules.ide-vscode-orphan-ws.name]]",
       "categoria": "IDE",
       "tipo": "cache-global",
       "ubicacion": {
@@ -576,11 +576,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Pertenecen a carpetas de proyectos que ya no existen en disco."
+      "comoRegenerar": "[[rules.ide-vscode-orphan-ws.regenerate]]"
     },
     {
       "id": "ide-vscode-old-exts",
-      "nombre": "Versiones antiguas duplicadas de extensiones VS Code",
+      "nombre": "[[rules.ide-vscode-old-exts.name]]",
       "categoria": "IDE",
       "tipo": "cache-global",
       "ubicacion": {
@@ -602,11 +602,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se conserva la versión más reciente de cada extensión; VS Code puede reinstalar cualquiera."
+      "comoRegenerar": "[[rules.ide-vscode-old-exts.regenerate]]"
     },
     {
       "id": "ide-android-studio-cache",
-      "nombre": "Cachés y logs de Android Studio / JetBrains",
+      "nombre": "[[rules.ide-android-studio-cache.name]]",
       "categoria": "IDE",
       "tipo": "cache-global",
       "ubicacion": {
@@ -634,11 +634,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "El IDE reindexa los proyectos automáticamente al abrirlos."
+      "comoRegenerar": "[[rules.ide-android-studio-cache.regenerate]]"
     },
     {
       "id": "ide-android-studio-old-ver",
-      "nombre": "Carpetas de versiones antiguas de Android Studio / JetBrains",
+      "nombre": "[[rules.ide-android-studio-old-ver.name]]",
       "categoria": "IDE",
       "tipo": "cache-global",
       "ubicacion": {
@@ -666,11 +666,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Versiones anteriores a la instalada actualmente; si vuelves a instalar una versión vieja recreará su carpeta."
+      "comoRegenerar": "[[rules.ide-android-studio-old-ver.regenerate]]"
     },
     {
       "id": "android-sdk-unused",
-      "nombre": "Componentes antiguos de Android SDK (vía sdkmanager)",
+      "nombre": "[[rules.android-sdk-unused.name]]",
       "categoria": "Android",
       "tipo": "cache-global",
       "ubicacion": {
@@ -695,11 +695,11 @@
         "requiresAdmin": false
       },
       "rutasAfectadas": ["%ANDROID_HOME%", "%ANDROID_SDK_ROOT%", "%LOCALAPPDATA%\\Android\\Sdk"],
-      "comoRegenerar": "Reinstalable desde Android Studio SDK Manager o `sdkmanager --install`."
+      "comoRegenerar": "[[rules.android-sdk-unused.regenerate]]"
     },
     {
       "id": "android-avds",
-      "nombre": "Emuladores Android (AVD)",
+      "nombre": "[[rules.android-avds.name]]",
       "categoria": "Android",
       "tipo": "cache-global",
       "ubicacion": {
@@ -721,11 +721,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Recrear desde Device Manager en Android Studio."
+      "comoRegenerar": "[[rules.android-avds.regenerate]]"
     },
     {
       "id": "docker-builder-prune",
-      "nombre": "Caché de build de Docker (builder prune)",
+      "nombre": "[[rules.docker-builder-prune.name]]",
       "categoria": "Docker",
       "tipo": "cache-global",
       "ubicacion": {
@@ -753,11 +753,11 @@
         "%LOCALAPPDATA%\\Docker\\wsl\\disk\\docker_data.vhdx",
         "%LOCALAPPDATA%\\Docker\\wsl\\data\\ext4.vhdx"
       ],
-      "comoRegenerar": "Las capas de caché se reconstruyen en el próximo `docker build`."
+      "comoRegenerar": "[[rules.docker-builder-prune.regenerate]]"
     },
     {
       "id": "docker-dangling-images",
-      "nombre": "Imágenes dangling de Docker (<none>)",
+      "nombre": "[[rules.docker-dangling-images.name]]",
       "categoria": "Docker",
       "tipo": "cache-global",
       "ubicacion": {
@@ -781,11 +781,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Solo elimina capas sin etiqueta; `docker pull` / `docker build` recupera imágenes."
+      "comoRegenerar": "[[rules.docker-dangling-images.regenerate]]"
     },
     {
       "id": "docker-stopped-containers",
-      "nombre": "Contenedores detenidos de Docker",
+      "nombre": "[[rules.docker-stopped-containers.name]]",
       "categoria": "Docker",
       "tipo": "cache-global",
       "ubicacion": {
@@ -809,11 +809,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Recrear con `docker compose up` o `docker run` (los volúmenes nunca se tocan)."
+      "comoRegenerar": "[[rules.docker-stopped-containers.regenerate]]"
     },
     {
       "id": "sys-user-temp",
-      "nombre": "Temporales del usuario (%TEMP%)",
+      "nombre": "[[rules.sys-user-temp.name]]",
       "categoria": "Sistema",
       "tipo": "sistema",
       "ubicacion": {
@@ -835,11 +835,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Archivos temporales creados por aplicaciones y compiladores."
+      "comoRegenerar": "[[rules.sys-user-temp.regenerate]]"
     },
     {
       "id": "sys-win-temp",
-      "nombre": "Temporales del sistema (C:\\Windows\\Temp)",
+      "nombre": "[[rules.sys-win-temp.name]]",
       "categoria": "Sistema",
       "tipo": "sistema",
       "ubicacion": {
@@ -861,11 +861,11 @@
         "preCommands": [],
         "requiresAdmin": true
       },
-      "comoRegenerar": "Temporales del sistema; requiere permisos de administrador."
+      "comoRegenerar": "[[rules.sys-win-temp.regenerate]]"
     },
     {
       "id": "sys-crash-dumps",
-      "nombre": "Volcados de fallos (CrashDumps)",
+      "nombre": "[[rules.sys-crash-dumps.name]]",
       "categoria": "Sistema",
       "tipo": "sistema",
       "ubicacion": {
@@ -887,11 +887,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Reportes de diagnóstico generados únicamente tras un fallo de aplicación."
+      "comoRegenerar": "[[rules.sys-crash-dumps.regenerate]]"
     },
     {
       "id": "sys-wer-user",
-      "nombre": "Reportes WER del usuario",
+      "nombre": "[[rules.sys-wer-user.name]]",
       "categoria": "Sistema",
       "tipo": "sistema",
       "ubicacion": {
@@ -913,11 +913,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Reportes de Windows Error Reporting; no afectan al sistema."
+      "comoRegenerar": "[[rules.sys-wer-user.regenerate]]"
     },
     {
       "id": "sys-wer-programdata",
-      "nombre": "Reportes WER del sistema (ProgramData)",
+      "nombre": "[[rules.sys-wer-programdata.name]]",
       "categoria": "Sistema",
       "tipo": "sistema",
       "ubicacion": {
@@ -943,11 +943,11 @@
         "preCommands": [],
         "requiresAdmin": true
       },
-      "comoRegenerar": "Reportes de Windows Error Reporting del sistema."
+      "comoRegenerar": "[[rules.sys-wer-programdata.regenerate]]"
     },
     {
       "id": "sys-recycle-bin",
-      "nombre": "Papelera de reciclaje",
+      "nombre": "[[rules.sys-recycle-bin.name]]",
       "categoria": "Sistema",
       "tipo": "sistema",
       "ubicacion": {
@@ -971,11 +971,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Vacía definitivamente los archivos que ya enviaste a la Papelera."
+      "comoRegenerar": "[[rules.sys-recycle-bin.regenerate]]"
     },
     {
       "id": "sys-dism-cleanup",
-      "nombre": "Limpieza de componentes de Windows Update (DISM)",
+      "nombre": "[[rules.sys-dism-cleanup.name]]",
       "categoria": "Sistema",
       "tipo": "sistema",
       "ubicacion": {
@@ -1000,11 +1000,11 @@
         "requiresAdmin": true
       },
       "rutasAfectadas": ["%SystemRoot%\\WinSxS"],
-      "comoRegenerar": "Limpia versiones obsoletas del almacén WinSxS de forma oficial (puede tardar varios minutos)."
+      "comoRegenerar": "[[rules.sys-dism-cleanup.regenerate]]"
     },
     {
       "id": "proj-node-modules",
-      "nombre": "Dependencias Node (node_modules)",
+      "nombre": "[[rules.proj-node-modules.name]]",
       "categoria": "Node",
       "tipo": "artefacto-proyecto",
       "ubicacion": {
@@ -1025,11 +1025,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Ejecuta `npm install`, `pnpm install` o `yarn` en la raíz del proyecto."
+      "comoRegenerar": "[[rules.proj-node-modules.regenerate]]"
     },
     {
       "id": "proj-web-builds",
-      "nombre": "Artefactos de build/test web (.next, .nuxt, .turbo, .vite, dist, coverage)",
+      "nombre": "[[rules.proj-web-builds.name]]",
       "categoria": "Node",
       "tipo": "artefacto-proyecto",
       "ubicacion": {
@@ -1050,11 +1050,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Ejecuta `npm run build` o `npm test` en el proyecto."
+      "comoRegenerar": "[[rules.proj-web-builds.regenerate]]"
     },
     {
       "id": "proj-php-vendor",
-      "nombre": "Dependencias PHP (vendor)",
+      "nombre": "[[rules.proj-php-vendor.name]]",
       "categoria": "PHP",
       "tipo": "artefacto-proyecto",
       "ubicacion": {
@@ -1075,11 +1075,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Ejecuta `composer install` en la raíz del proyecto."
+      "comoRegenerar": "[[rules.proj-php-vendor.regenerate]]"
     },
     {
       "id": "proj-py-venv",
-      "nombre": "Entorno virtual Python (.venv / venv)",
+      "nombre": "[[rules.proj-py-venv.name]]",
       "categoria": "Python",
       "tipo": "artefacto-proyecto",
       "ubicacion": {
@@ -1100,11 +1100,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Ejecuta `python -m venv .venv` y reinstala dependencias (`pip install -r requirements.txt` / `uv sync`)."
+      "comoRegenerar": "[[rules.proj-py-venv.regenerate]]"
     },
     {
       "id": "proj-py-caches",
-      "nombre": "Cachés de Python (__pycache__, .pytest_cache, .mypy_cache)",
+      "nombre": "[[rules.proj-py-caches.name]]",
       "categoria": "Python",
       "tipo": "artefacto-proyecto",
       "ubicacion": {
@@ -1125,11 +1125,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Se regenera automáticamente al ejecutar Python, pytest o mypy."
+      "comoRegenerar": "[[rules.proj-py-caches.regenerate]]"
     },
     {
       "id": "proj-android-build",
-      "nombre": "Artefactos de build Android (build, app/build, .gradle, .cxx)",
+      "nombre": "[[rules.proj-android-build.name]]",
       "categoria": "Android",
       "tipo": "artefacto-proyecto",
       "ubicacion": {
@@ -1155,11 +1155,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Ejecuta `./gradlew assembleDebug` o Sync en Android Studio."
+      "comoRegenerar": "[[rules.proj-android-build.regenerate]]"
     },
     {
       "id": "proj-dotnet-bin-obj",
-      "nombre": "Artefactos .NET (bin / obj)",
+      "nombre": "[[rules.proj-dotnet-bin-obj.name]]",
       "categoria": "Sistema",
       "tipo": "artefacto-proyecto",
       "ubicacion": {
@@ -1180,11 +1180,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Ejecuta `dotnet build` en el proyecto."
+      "comoRegenerar": "[[rules.proj-dotnet-bin-obj.regenerate]]"
     },
     {
       "id": "proj-rust-maven-target",
-      "nombre": "Artefactos Rust / Maven (target)",
+      "nombre": "[[rules.proj-rust-maven-target.name]]",
       "categoria": "Sistema",
       "tipo": "artefacto-proyecto",
       "ubicacion": {
@@ -1205,13 +1205,13 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Ejecuta `cargo build` o `mvn compile`."
+      "comoRegenerar": "[[rules.proj-rust-maven-target.regenerate]]"
     }
   ],
   "scheduledRules": [
     {
       "id": "prog-papelera-antigua",
-      "nombre": "Papelera: elementos antiguos",
+      "nombre": "[[rules.prog-papelera-antigua.name]]",
       "categoria": "Sistema",
       "tipo": "sistema",
       "ubicacion": {
@@ -1233,11 +1233,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Elimina definitivamente solo lo que lleva en la Papelera más tiempo del indicado."
+      "comoRegenerar": "[[rules.prog-papelera-antigua.regenerate]]"
     },
     {
       "id": "prog-trash-pendiente",
-      "nombre": "Borrados pendientes (.scancleaner-trash)",
+      "nombre": "[[rules.prog-trash-pendiente.name]]",
       "categoria": "Sistema",
       "tipo": "sistema",
       "ubicacion": {
@@ -1259,11 +1259,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Termina de borrar lo que ya se había eliminado con ScanCleaner."
+      "comoRegenerar": "[[rules.prog-trash-pendiente.regenerate]]"
     },
     {
       "id": "prog-gradle-caches-poda",
-      "nombre": "Caché de Gradle sin uso reciente",
+      "nombre": "[[rules.prog-gradle-caches-poda.name]]",
       "categoria": "Android",
       "tipo": "cache-global",
       "ubicacion": {
@@ -1285,11 +1285,11 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Gradle vuelve a crear las entradas que necesite en el próximo build."
+      "comoRegenerar": "[[rules.prog-gradle-caches-poda.regenerate]]"
     },
     {
       "id": "prog-docker-builder-poda",
-      "nombre": "Caché de build de Docker (más de 7 días)",
+      "nombre": "[[rules.prog-docker-builder-poda.name]]",
       "categoria": "Docker",
       "tipo": "cache-global",
       "ubicacion": {
@@ -1317,11 +1317,11 @@
         "%LOCALAPPDATA%\\Docker\\wsl\\disk\\docker_data.vhdx",
         "%LOCALAPPDATA%\\Docker\\wsl\\data\\ext4.vhdx"
       ],
-      "comoRegenerar": "Las capas de caché se reconstruyen en el próximo `docker build`."
+      "comoRegenerar": "[[rules.prog-docker-builder-poda.regenerate]]"
     },
     {
       "id": "prog-ide-logs",
-      "nombre": "Logs antiguos de los IDE",
+      "nombre": "[[rules.prog-ide-logs.name]]",
       "categoria": "IDE",
       "tipo": "cache-global",
       "ubicacion": {
@@ -1349,13 +1349,13 @@
         "preCommands": [],
         "requiresAdmin": false
       },
-      "comoRegenerar": "Los IDE crean logs nuevos al iniciar."
+      "comoRegenerar": "[[rules.prog-ide-logs.regenerate]]"
     }
   ],
   "gamingRules": [
     {
       "id": "gaming-nvidia-shader-cache",
-      "nombre": "Caché de shaders de NVIDIA",
+      "nombre": "[[rules.gaming-nvidia-shader-cache.name]]",
       "categoria": "Gaming",
       "tipo": "cache-global",
       "ubicacion": {
@@ -1373,21 +1373,21 @@
         "allowRecycleBinOption": true
       },
       "precondiciones": {
-        "blockingProcesses": ["juego en curso"],
+        "blockingProcesses": ["[[gaming.running]]"],
         "preCommands": [],
         "requiresAdmin": false
       },
       "rutasAfectadas": ["%LOCALAPPDATA%\\NVIDIA\\DXCache", "%LOCALAPPDATA%\\NVIDIA\\GLCache"],
-      "comoRegenerar": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos. El tamaño máximo se controla en «Shader Cache Size» del panel del driver; ScanCleaner no lo cambia.",
+      "comoRegenerar": "[[rules.gaming-nvidia-shader-cache.regenerate]]",
       "enabled": false,
       "todo": "TODO: verificar en un equipo con GPU NVIDIA (DXCache, GLCache y LocalLow\\NVIDIA\\PerDriverVersion\\DXCache). El artículo oficial no se pudo leer directamente (403) y pide apagar antes «Shader Cache Size» y reiniciar.",
       "fuentes": [
         {
           "tipo": "oficial",
-          "titulo": "NVIDIA Support: borrar la caché de shaders",
+          "titulo": "[[rules.gaming-nvidia-shader-cache.source.title]]",
           "url": "https://nvidia.custhelp.com/app/answers/detail/a_id/5735",
           "soloIndice": true,
-          "nota": "Vista solo a través del índice de búsqueda; la página rechaza la lectura automática (403)."
+          "nota": "[[gaming.sources.indexOnly]]"
         }
       ],
       "verificado": {
@@ -1397,7 +1397,7 @@
     },
     {
       "id": "gaming-intel-shader-cache",
-      "nombre": "Caché de shaders de Intel",
+      "nombre": "[[rules.gaming-intel-shader-cache.name]]",
       "categoria": "Gaming",
       "tipo": "cache-global",
       "ubicacion": {
@@ -1415,12 +1415,12 @@
         "allowRecycleBinOption": true
       },
       "precondiciones": {
-        "blockingProcesses": ["juego en curso"],
+        "blockingProcesses": ["[[gaming.running]]"],
         "preCommands": [],
         "requiresAdmin": false
       },
       "rutasAfectadas": ["%USERPROFILE%\\AppData\\LocalLow\\Intel\\ShaderCache"],
-      "comoRegenerar": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos.",
+      "comoRegenerar": "[[rules.gaming-intel-shader-cache.regenerate]]",
       "enabled": false,
       "todo": "TODO: verificar en un equipo con GPU Intel. El artículo oficial da la ruta solo para un juego concreto.",
       "fuentes": [
@@ -1428,7 +1428,7 @@
           "tipo": "oficial",
           "titulo": "Intel Support 000100668",
           "url": "https://www.intel.com/content/www/us/en/support/articles/000100668.html",
-          "nota": "Artículo específico de un juego."
+          "nota": "[[rules.gaming-intel-shader-cache.source.note]]"
         }
       ],
       "verificado": {
@@ -1438,7 +1438,7 @@
     },
     {
       "id": "gaming-steam-shader-cache",
-      "nombre": "Caché de shaders de Steam por juego",
+      "nombre": "[[rules.gaming-steam-shader-cache.name]]",
       "categoria": "Gaming",
       "tipo": "cache-global",
       "ubicacion": {
@@ -1455,20 +1455,20 @@
         "allowRecycleBinOption": true
       },
       "precondiciones": {
-        "blockingProcesses": ["juego en curso", "steam.exe"],
+        "blockingProcesses": ["[[gaming.running]]", "steam.exe"],
         "preCommands": [],
         "requiresAdmin": false
       },
       "rutasAfectadas": [],
-      "comoRegenerar": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos.",
+      "comoRegenerar": "[[rules.gaming-steam-shader-cache.regenerate]]",
       "enabled": false,
       "todo": "TODO: verificar. No hay artículo oficial de Valve sobre el borrado manual de steamapps\\shadercache; solo incidencias en su GitHub. Sin fuente oficial no se habilita.",
       "fuentes": [
         {
           "tipo": "contraste",
-          "titulo": "ValveSoftware/steam-for-linux, incidencia 7533",
+          "titulo": "[[rules.gaming-steam-shader-cache.source.title]]",
           "url": "https://github.com/ValveSoftware/steam-for-linux/issues/7533",
-          "nota": "Repositorio de Valve, pero contenido de usuarios y de Linux."
+          "nota": "[[rules.gaming-steam-shader-cache.source.note]]"
         }
       ],
       "verificado": {
@@ -1478,7 +1478,7 @@
     },
     {
       "id": "gaming-epic-webcache",
-      "nombre": "Caché web del launcher de Epic Games",
+      "nombre": "[[rules.gaming-epic-webcache.name]]",
       "categoria": "Gaming",
       "tipo": "cache-global",
       "ubicacion": {
@@ -1500,21 +1500,21 @@
         "allowRecycleBinOption": true
       },
       "precondiciones": {
-        "blockingProcesses": ["juego en curso", "epicgameslauncher.exe"],
+        "blockingProcesses": ["[[gaming.running]]", "epicgameslauncher.exe"],
         "preCommands": [],
         "requiresAdmin": false
       },
       "rutasAfectadas": ["%LOCALAPPDATA%\\EpicGamesLauncher\\Saved"],
-      "comoRegenerar": "El launcher recrea su caché web al abrirse y puede pedir iniciar sesión de nuevo.",
+      "comoRegenerar": "[[rules.gaming-epic-webcache.regenerate]]",
       "enabled": false,
       "todo": "TODO: verificar en un equipo con el launcher de Epic Games instalado.",
       "fuentes": [
         {
           "tipo": "oficial",
-          "titulo": "Epic Games Support: vaciar la webcache del launcher",
+          "titulo": "[[rules.gaming-epic-webcache.source.title]]",
           "url": "https://www.epicgames.com/help/c-202300000001636/a202300000013316",
           "soloIndice": true,
-          "nota": "Vista solo a través del índice de búsqueda; la página rechaza la lectura automática (403)."
+          "nota": "[[gaming.sources.indexOnly]]"
         }
       ],
       "verificado": {

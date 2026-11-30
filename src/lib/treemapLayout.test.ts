@@ -34,10 +34,10 @@ describe("layoutSquarifiedTreemap", () => {
 describe("format helpers", () => {
   it("formats bytes, signed deltas and durations", () => {
     expect(formatBytes(0)).toBe("0 B");
-    expect(formatBytes(1024)).toBe("1.00 KB");
-    expect(formatBytes(1024 ** 3 * 2.5)).toBe("2.50 GB");
-    expect(formatSignedBytes(2048)).toBe("+2.00 KB");
-    expect(formatSignedBytes(-1024)).toBe("-1.00 KB");
+    expect(formatBytes(1024)).toBe("1,00 KB");
+    expect(formatBytes(1024 ** 3 * 2.5)).toBe("2,50 GB");
+    expect(formatSignedBytes(2048)).toBe("+2,00 KB");
+    expect(formatSignedBytes(-1024)).toBe("-1,00 KB");
     expect(formatDurationMs(450)).toBe("450 ms");
     expect(formatDurationMs(65_000)).toBe("1m 5s");
   });

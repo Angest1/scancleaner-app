@@ -95,24 +95,16 @@ impl InstallError {
 
     pub fn message(self) -> &'static str {
         match self {
-            Self::InvalidArguments => "Argumentos de instalación no válidos.",
-            Self::NotElevated => "La acción requiere permisos de administrador.",
-            Self::MissingPayload => {
-                "Esta compilación no incluye el servicio de indexación (compílala con `pnpm tauri build`)."
-            }
-            Self::UnsafeLocation => {
-                "La carpeta de instalación del servicio no es segura; no se instaló nada."
-            }
-            Self::StopFailed => "El servicio no se detuvo a tiempo.",
-            Self::RemoveFailed => "No se pudo eliminar el registro del servicio anterior.",
-            Self::WriteFailed => "No se pudo escribir o verificar el binario del servicio.",
-            Self::RegisterFailed => "No se pudo registrar el servicio en Windows.",
-            Self::StartFailed => {
-                "El servicio no pudo iniciarse y se ha retirado. Revisa el Visor de eventos."
-            }
-            Self::ResidualFiles => {
-                "El servicio se desinstaló, pero quedan archivos en su carpeta que debes revisar."
-            }
+            Self::InvalidArguments => "[[service.install.invalidArguments]]",
+            Self::NotElevated => "[[service.install.notElevated]]",
+            Self::MissingPayload => "[[service.install.missingPayload]]",
+            Self::UnsafeLocation => "[[service.install.unsafeLocation]]",
+            Self::StopFailed => "[[service.install.stopFailed]]",
+            Self::RemoveFailed => "[[service.install.removeFailed]]",
+            Self::WriteFailed => "[[service.install.writeFailed]]",
+            Self::RegisterFailed => "[[service.install.registerFailed]]",
+            Self::StartFailed => "[[service.install.startFailed]]",
+            Self::ResidualFiles => "[[service.install.residualFiles]]",
         }
     }
 }
@@ -170,7 +162,7 @@ impl Drop for ScHandle {
 fn open_scm(access: u32) -> Result<ScHandle, String> {
     unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), access) }
         .map(ScHandle)
-        .map_err(|e| format!("OpenSCManagerW falló: {e}"))
+        .map_err(|e| format!("OpenSCManagerW failed: {e}"))
 }
 
 /// `Ok(None)` when the service is not registered.
@@ -179,7 +171,7 @@ fn open_service(scm: &ScHandle, access: u32) -> Result<Option<ScHandle>, String>
     match unsafe { OpenServiceW(scm.0, PCWSTR(name_w.as_ptr()), access) } {
         Ok(h) => Ok(Some(ScHandle(h))),
         Err(e) if e.code() == ERROR_SERVICE_DOES_NOT_EXIST.to_hresult() => Ok(None),
-        Err(e) => Err(format!("OpenServiceW falló: {e}")),
+        Err(e) => Err(format!("OpenServiceW failed: {e}")),
     }
 }
 
@@ -257,22 +249,20 @@ pub fn request_service_action_uac(install: bool) -> Result<(), String> {
         ..Default::default()
     };
     unsafe { ShellExecuteExW(&mut sei) }
-        .map_err(|e| format!("Elevación UAC cancelada o rechazada: {e}"))?;
+        .map_err(|e| crate::msg!("errors.elevation.rejected", e = e))?;
     let process = OwnedHandle(sei.hProcess);
 
     let waited = unsafe { WaitForSingleObject(process.0, UAC_ACTION_TIMEOUT.as_millis() as u32) };
     if waited != WAIT_OBJECT_0 {
-        return Err(
-            "La acción elevada sigue en curso; comprueba el estado en unos segundos.".to_string(),
-        );
+        return Err("[[errors.service.stillRunning]]".to_string());
     }
     let mut code = 1u32;
     unsafe { GetExitCodeProcess(process.0, &mut code) }
-        .map_err(|e| format!("GetExitCodeProcess falló: {e}"))?;
+        .map_err(|e| format!("GetExitCodeProcess failed: {e}"))?;
     match (code, InstallError::from_code(code)) {
         (0, _) => Ok(()),
         (_, Some(kind)) => Err(kind.message().to_string()),
-        (other, None) => Err(format!("La acción elevada terminó con el código {other}.")),
+        (other, None) => Err(crate::msg!("errors.service.exitCode", other = other)),
     }
 }
 
@@ -304,7 +294,7 @@ pub fn install_service_elevated(allowed_sid: &str) -> InstallResult {
     let outcome = write_service_binary(&dir, &exe).and_then(|()| register_and_start(&exe, &sid));
     match outcome {
         Ok(()) => {
-            report(Severity::Info, "Servicio de indexación instalado.");
+            report(Severity::Info, "Indexing service installed.");
             Ok(())
         }
         Err(e) => {
@@ -334,7 +324,7 @@ fn write_service_binary(dir: &Path, exe: &Path) -> InstallResult {
     if fs::read(exe).map_err(io)? != SERVICE_BINARY {
         return Err((
             InstallError::WriteFailed,
-            "El binario escrito no coincide con el original.".to_string(),
+            "The written binary does not match the original.".to_string(),
         ));
     }
     Ok(())
@@ -368,14 +358,14 @@ fn register_and_start(exe: &Path, sid: &str) -> InstallResult {
         )
     }
     .map(ScHandle)
-    .map_err(|e| register(format!("CreateServiceW falló: {e}")))?;
+    .map_err(|e| register(format!("CreateServiceW failed: {e}")))?;
 
     // Every other privilege of the account is removed from the service token.
     let mut privileges_w: Vec<u16> = "SeChangeNotifyPrivilege\0\0".encode_utf16().collect();
     let privileges = SERVICE_REQUIRED_PRIVILEGES_INFOW {
         pmszRequiredPrivileges: PWSTR(privileges_w.as_mut_ptr()),
     };
-    let mut description_w = wide("Lectura de metadatos NTFS (MFT y USN) para ScanCleaner.");
+    let mut description_w = wide("Reads NTFS metadata (MFT and USN) for ScanCleaner.");
     let description = SERVICE_DESCRIPTIONW {
         lpDescription: PWSTR(description_w.as_mut_ptr()),
     };
@@ -385,7 +375,7 @@ fn register_and_start(exe: &Path, sid: &str) -> InstallResult {
             SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO,
             Some((&privileges as *const SERVICE_REQUIRED_PRIVILEGES_INFOW).cast()),
         )
-        .map_err(|e| register(format!("No se pudieron limitar los privilegios: {e}")))?;
+        .map_err(|e| register(format!("Could not limit the privileges: {e}")))?;
         let _ = ChangeServiceConfig2W(
             svc.0,
             SERVICE_CONFIG_DESCRIPTION,
@@ -394,14 +384,14 @@ fn register_and_start(exe: &Path, sid: &str) -> InstallResult {
         StartServiceW(svc.0, None).map_err(|e| {
             (
                 InstallError::StartFailed,
-                format!("StartServiceW falló: {e}"),
+                format!("StartServiceW failed: {e}"),
             )
         })?;
     }
     if !wait_for_state(&svc, SERVICE_RUNNING, Some(SERVICE_STOPPED), START_TIMEOUT) {
         return Err((
             InstallError::StartFailed,
-            "El servicio no llegó a ejecutarse.".to_string(),
+            "The service did not start running.".to_string(),
         ));
     }
     Ok(())
@@ -421,7 +411,7 @@ pub fn uninstall_service_elevated() -> InstallResult {
         }
     }
     if leftovers.is_empty() {
-        report(Severity::Info, "Servicio de indexación desinstalado.");
+        report(Severity::Info, "Indexing service uninstalled.");
         Ok(())
     } else {
         Err((InstallError::ResidualFiles, leftovers.join(" ")))
@@ -447,7 +437,7 @@ fn remove_registration() -> InstallResult {
     match unsafe { DeleteService(svc.0) } {
         Ok(()) => {}
         Err(e) if e.code() == ERROR_SERVICE_MARKED_FOR_DELETE.to_hresult() => {}
-        Err(e) => return Err(remove(format!("DeleteService falló: {e}"))),
+        Err(e) => return Err(remove(format!("DeleteService failed: {e}"))),
     }
     drop(svc);
 
@@ -459,7 +449,7 @@ fn remove_registration() -> InstallResult {
     {
         if Instant::now() >= deadline {
             return Err(remove(
-                "Otro programa mantiene abierto el servicio; ciérralo y reintenta.".to_string(),
+                "Another program keeps the service open; close it and try again.".to_string(),
             ));
         }
         std::thread::sleep(Duration::from_millis(100));
@@ -477,7 +467,7 @@ fn remove_service_files(dir: &Path) -> Result<(), String> {
         return Ok(());
     };
     if meta.file_attributes() & REPARSE_POINT != 0 {
-        return Err(format!("{} es un enlace; no se tocó.", dir.display()));
+        return Err(format!("{} is a link; it was not touched.", dir.display()));
     }
     let exe = dir.join(BINARY_NAME);
     match fs::remove_file(&exe) {

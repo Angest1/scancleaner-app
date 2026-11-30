@@ -142,7 +142,7 @@ pub fn build_cleanup_plan(req: PreviewCleanupRequest) -> CleanupPlan {
         let (rb_bytes, rb_items) = super::detectors::query_recycle_bin();
         if rb_items > 0 {
             items.push(PlannedItem {
-                path: "$Recycle.Bin (Papelera del sistema)".to_string(),
+                path: "$Recycle.Bin".to_string(),
                 category: "recycle_bin".to_string(),
                 bytes: rb_bytes,
             });
@@ -158,10 +158,7 @@ pub fn build_cleanup_plan(req: PreviewCleanupRequest) -> CleanupPlan {
     }
 
     if req.mode == CleanupMode::Permanent {
-        warnings.push(
-            "Modo de borrado PERMANENTE seleccionado: los archivos no podrán recuperarse desde la Papelera."
-                .to_string(),
-        );
+        warnings.push("[[cleanup.warning.permanent]]".to_string());
     }
 
     for target in req.targets {
@@ -240,11 +237,7 @@ pub(crate) fn delete_to_recycle_bin_sta(paths: &[PathBuf]) -> Vec<Result<(), Str
         results
     })
     .join()
-    .unwrap_or_else(|_| {
-        vec![Err(
-            "Hilo STA de limpieza falló inesperadamente.".to_string()
-        )]
-    })
+    .unwrap_or_else(|_| vec![Err("[[errors.cleanup.staThread]]".to_string())])
 }
 
 fn recycle_batch_com(paths: &[PathBuf]) -> Vec<Result<(), String>> {
@@ -261,7 +254,7 @@ fn recycle_batch_com(paths: &[PathBuf]) -> Vec<Result<(), String>> {
             Err(e) => {
                 return paths
                     .iter()
-                    .map(|_| Err(format!("Error inicializando IFileOperation: {e}")))
+                    .map(|_| Err(crate::msg!("errors.cleanup.fileOperationInit", e = e)))
                     .collect();
             }
         };
@@ -272,7 +265,7 @@ fn recycle_batch_com(paths: &[PathBuf]) -> Vec<Result<(), String>> {
 
     for (idx, p) in paths.iter().enumerate() {
         if !p.exists() {
-            results[idx] = Err("El archivo ya no existe.".to_string());
+            results[idx] = Err("[[errors.cleanup.fileGone]]".to_string());
             continue;
         }
         let wide: Vec<u16> = p
@@ -286,13 +279,13 @@ fn recycle_batch_com(paths: &[PathBuf]) -> Vec<Result<(), String>> {
         } {
             Ok(shell_item) => {
                 if let Err(e) = unsafe { file_op.DeleteItem(&shell_item, None) } {
-                    results[idx] = Err(format!("DeleteItem falló: {e}"));
+                    results[idx] = Err(crate::msg!("errors.cleanup.deleteItem", e = e));
                 } else {
                     queued_indices.push(idx);
                 }
             }
             Err(e) => {
-                results[idx] = Err(format!("No se pudo crear IShellItem: {e}"));
+                results[idx] = Err(crate::msg!("errors.cleanup.shellItem", e = e));
             }
         }
     }
@@ -311,8 +304,7 @@ fn recycle_batch_com(paths: &[PathBuf]) -> Vec<Result<(), String>> {
         let mut any_leftover = false;
         for &idx in &queued_indices {
             if paths[idx].exists() {
-                results[idx] =
-                    Err("El elemento sigue en disco tras solicitar Papelera.".to_string());
+                results[idx] = Err("[[errors.cleanup.stillOnDisk]]".to_string());
                 any_leftover = true;
             }
         }
@@ -341,7 +333,7 @@ fn recycle_single_item_fresh(
         return Ok(());
     }
     let file_op: IFileOperation = unsafe { CoCreateInstance(&FileOperation, None, CLSCTX_ALL) }
-        .map_err(|e| format!("IFileOperation fallback error: {e}"))?;
+        .map_err(|e| crate::msg!("errors.cleanup.fileOperation", e = e))?;
     let _ = unsafe { file_op.SetOperationFlags(flags) };
     let wide: Vec<u16> = path
         .as_os_str()
@@ -351,21 +343,21 @@ fn recycle_single_item_fresh(
         .collect();
     let shell_item: IShellItem =
         unsafe { SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None) }
-            .map_err(|e| format!("No se pudo crear IShellItem: {e}"))?;
+            .map_err(|e| crate::msg!("errors.cleanup.shellItem", e = e))?;
     unsafe {
         file_op
             .DeleteItem(&shell_item, None)
-            .map_err(|e| format!("DeleteItem falló: {e}"))?;
+            .map_err(|e| crate::msg!("errors.cleanup.deleteItem", e = e))?;
         file_op
             .PerformOperations()
-            .map_err(|e| format!("La Papelera rechazó el elemento: {e}"))?;
+            .map_err(|e| crate::msg!("errors.cleanup.recycleRejected", e = e))?;
         let aborted = file_op.GetAnyOperationsAborted().unwrap_or(true.into());
         if aborted.as_bool() {
-            return Err("Operación abortada por Windows.".to_string());
+            return Err("[[errors.cleanup.aborted]]".to_string());
         }
     }
     if path.exists() {
-        return Err("El elemento sigue en disco tras solicitar Papelera.".to_string());
+        return Err("[[errors.cleanup.stillOnDisk]]".to_string());
     }
     Ok(())
 }
@@ -439,7 +431,7 @@ pub fn execute_cleanup_plan_with_progress(
     on_progress: Option<&(dyn Fn(CleanupProgressEvent) + Sync)>,
 ) -> Result<(CleanupResult, Vec<PathBuf>), String> {
     if plan.mode == CleanupMode::Permanent && !confirmed_permanent {
-        return Err("El borrado permanente requiere confirmación explícita.".to_string());
+        return Err("[[errors.cleanup.permanentNeedsConfirmation]]".to_string());
     }
 
     let total_items = plan.items.len().max(1);
@@ -457,14 +449,7 @@ pub fn execute_cleanup_plan_with_progress(
             });
         }
     };
-    emit(
-        "preparing",
-        "Validando guardrails de limpieza…",
-        "",
-        0,
-        0,
-        0,
-    );
+    emit("preparing", "[[cleanup.phase.validating]]", "", 0, 0, 0);
 
     let log_dir = log_dir_override.map(PathBuf::from).unwrap_or_else(logs_dir);
     let space_provider = WinDiskSpaceProvider;
@@ -482,7 +467,7 @@ pub fn execute_cleanup_plan_with_progress(
     if plan.mode == CleanupMode::EmptyRecycleBin {
         emit(
             "deleting",
-            "Vaciando Papelera de reciclaje…",
+            "[[cleanup.phase.emptyingBin]]",
             "$Recycle.Bin",
             0,
             0,
@@ -506,7 +491,10 @@ pub fn execute_cleanup_plan_with_progress(
         } else {
             (
                 "failed",
-                Some(format!("SHEmptyRecycleBinW error: {hr:?}")),
+                Some(crate::msg!(
+                    "errors.cleanup.emptyBin",
+                    hr = format!("{:?}", hr)
+                )),
                 0,
             )
         };
@@ -614,7 +602,10 @@ pub fn execute_cleanup_plan_with_progress(
     if plan.mode == CleanupMode::RecycleBin {
         emit(
             "deleting",
-            &format!("Enviando {} elementos a la Papelera…", valid_items.len()),
+            &crate::msg!(
+                "cleanup.phase.sendingToBin",
+                count = crate::i18n::count(valid_items.len())
+            ),
             valid_items.first().map(|i| i.path.as_str()).unwrap_or(""),
             skipped_count,
             0,
@@ -644,7 +635,7 @@ pub fn execute_cleanup_plan_with_progress(
             if idx % 10 == 0 || idx + 1 == paths.len() {
                 emit(
                     "deleting",
-                    "Registrando elementos en Papelera…",
+                    "[[cleanup.phase.registering]]",
                     &item.path,
                     skipped_count + idx + 1,
                     freed_bytes,
@@ -656,7 +647,7 @@ pub fn execute_cleanup_plan_with_progress(
         for (idx, item) in valid_items.into_iter().enumerate() {
             emit(
                 "deleting",
-                "Eliminando de forma segura…",
+                "[[cleanup.phase.deleting]]",
                 &item.path,
                 skipped_count + idx,
                 freed_bytes,
@@ -698,7 +689,7 @@ pub fn execute_cleanup_plan_with_progress(
             });
             emit(
                 "deleting",
-                "Procesando lote de limpieza…",
+                "[[cleanup.phase.batch]]",
                 &item.path,
                 skipped_count + idx + 1,
                 freed_bytes,
@@ -708,7 +699,7 @@ pub fn execute_cleanup_plan_with_progress(
     }
     emit(
         "finalizing",
-        "Midiendo espacio liberado y guardando auditoría…",
+        "[[cleanup.phase.measuring]]",
         "",
         total_items,
         freed_bytes,

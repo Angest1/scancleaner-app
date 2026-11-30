@@ -5,7 +5,7 @@ use windows::UI::Notifications::{NotificationSetting, ToastNotificationManager};
 
 use crate::diagnostics;
 use crate::scheduled::activation::{self, AUMID};
-use crate::scheduled::toast::{escape, human_bytes, show as show_xml};
+use crate::scheduled::toast::{escape, show as show_xml};
 use crate::startup::{OPEN_URI_PREFIX, QUICK_CLEAN_URI_PREFIX};
 
 use super::alerts::Recoverable;
@@ -30,12 +30,10 @@ fn quick_clean(token: &str) -> String {
 
 pub fn first_hint() -> Toast {
     Toast {
-        title: "ScanCleaner sigue ejecutándose en segundo plano".to_string(),
+        title: "[[toast.background.title]]".to_string(),
         lines: vec![
-            "Puedes abrirla o salir desde el ícono de la bandeja.".to_string(),
-            "Si no lo ves, está en el área de íconos ocultos (^). Arrástralo a la barra de tareas \
-             para tenerlo siempre a la vista."
-                .to_string(),
+            "[[toast.background.body]]".to_string(),
+            "[[toast.background.hidden]]".to_string(),
         ],
         launch: page("home"),
         actions: Vec::new(),
@@ -44,39 +42,37 @@ pub fn first_hint() -> Toast {
 
 pub fn low_space(drive: &TrayDrive, found: Recoverable, token: &str) -> Toast {
     let letter = drive.root.trim_end_matches('\\');
-    let mut lines = vec![format!(
-        "Quedan {} libres de {}.",
-        human_bytes(drive.free),
-        human_bytes(drive.total)
+    let mut lines = vec![crate::msg!(
+        "toast.lowSpace.free",
+        free = crate::i18n::bytes(drive.free),
+        total = crate::i18n::bytes(drive.total)
     )];
     if found.safe > 0 || found.review > 0 {
-        lines.push(format!(
-            "Se pueden recuperar {} seguros y {} por revisar.",
-            human_bytes(found.safe),
-            human_bytes(found.review)
+        lines.push(crate::msg!(
+            "toast.lowSpace.recoverable",
+            safe = crate::i18n::bytes(found.safe),
+            review = crate::i18n::bytes(found.review)
         ));
     }
     Toast {
-        title: format!("Poco espacio en {letter}"),
+        title: crate::msg!("toast.lowSpace.title", letter = letter),
         lines,
         launch: page("dev_cleaner"),
         actions: vec![
-            ("Limpieza rápida", quick_clean(token)),
-            ("Ver detalle", page("dev_cleaner")),
+            ("[[quickClean.title]]", quick_clean(token)),
+            ("[[toast.viewDetail]]", page("dev_cleaner")),
         ],
     }
 }
 
 pub fn confirm_quick_clean(bytes: u64, token: &str) -> Toast {
     Toast {
-        title: format!("Limpieza rápida: {}", human_bytes(bytes)),
-        lines: vec![
-            "Solo se eliminan elementos de nivel seguro del perfil predeterminado.".to_string(),
-        ],
+        title: crate::msg!("toast.quickClean.title", size = crate::i18n::bytes(bytes)),
+        lines: vec!["[[toast.quickClean.body]]".to_string()],
         launch: page("dev_cleaner"),
         actions: vec![
-            ("Limpiar ahora", quick_clean(token)),
-            ("Ver detalle", page("dev_cleaner")),
+            ("[[toast.quickClean.action]]", quick_clean(token)),
+            ("[[toast.viewDetail]]", page("dev_cleaner")),
         ],
     }
 }
@@ -127,7 +123,7 @@ pub fn show(t: &Toast) -> bool {
         return false;
     }
     if let Err(e) = show_xml(&xml(t)) {
-        diagnostics::log_warn(&format!("No se pudo mostrar la notificación: {e}"));
+        diagnostics::log_warn(&format!("Could not show the notification: {e}"));
         return false;
     }
     // Windows only knows the app, and its notification settings, after the first toast.
@@ -183,15 +179,17 @@ mod tests {
             review: 12 * GIB,
         };
         let t = low_space(&drive(), found, TOKEN);
-        assert_eq!(t.title, "Poco espacio en C:");
+        let es = |m: &str| crate::i18n::resolve_in("es", m);
+        assert_eq!(es(&t.title), "Poco espacio en C:");
+        let lines: Vec<_> = t.lines.iter().map(|l| es(l)).collect();
         assert_eq!(
-            t.lines,
+            lines,
             [
                 "Quedan 9,0 GB libres de 500 GB.",
                 "Se pueden recuperar 3,0 GB seguros y 12,0 GB por revisar."
             ]
         );
-        let labels: Vec<_> = t.actions.iter().map(|a| a.0).collect();
+        let labels: Vec<_> = t.actions.iter().map(|a| es(a.0)).collect();
         assert_eq!(labels, ["Limpieza rápida", "Ver detalle"]);
         // Without an index it does not invent figures.
         assert_eq!(
@@ -200,6 +198,13 @@ mod tests {
                 .len(),
             1
         );
+    }
+
+    #[test]
+    fn the_xml_has_the_text_in_the_language_of_the_app() {
+        let out = xml(&confirm_quick_clean(3 * GIB, TOKEN));
+        assert!(out.contains("<text>Quick clean: 3.0 GB</text>"), "{out}");
+        assert!(out.contains("content=\"Clean now\"") && !out.contains("[["));
     }
 
     #[test]

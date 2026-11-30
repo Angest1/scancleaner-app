@@ -43,5 +43,8 @@
   - `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`
   - Hover en tiles squircle: `translateY(-4px) scale(1.02)` en `200ms var(--ease-out)` con transición de sombra neumórfica.
   - Presión táctil: `scale(0.97)` en `120ms`.
-  - Entrada coreografiada en Inicio (`stagger` sutil de `35ms` por bloque, `opacity` + `translateY(8px)`).
+  - Entrada coreografiada en **todas** las vistas, no solo en Inicio: los bloques entran en orden (`--stagger: 35ms`, `--enter: 260ms`, `opacity` + `translate` de 10px) al abrir la vista, al cambiar de pestaña y **cuando llegan los datos**, con un tope de 5 pasos.
+  - Listas largas: solo las primeras filas y solo al entrar; buscar, ordenar o hacer scroll no anima filas.
+  - Avisos, insignias y opciones que aparecen: `--enter-fast: 180ms`. Gráficos: `--enter-chart: 420ms` (muestran magnitud, una vez).
+  - Opción activa (pestañas y barra lateral): marcador que se desliza `220ms`. Todo modal o panel sale animado, también desde sus botones.
   - `prefers-reduced-motion: reduce`: desactiva parallax, animaciones de entrada y transiciones no esenciales.

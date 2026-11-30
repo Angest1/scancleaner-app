@@ -20,7 +20,7 @@ export function Disclosure({ label, heading = false, className = "", children }:
       aria-expanded={open}
       aria-controls={panelId}
       onClick={() => setOpen((v) => !v)}
-      className={`inline-flex items-center gap-1.5 min-h-7 px-1 -ml-1 rounded-[8px] bg-transparent border-0 text-left cursor-pointer hover:text-fg-primary ${
+      className={`inline-flex items-center gap-1.5 min-h-7 px-1 -ml-1 rounded-[8px] bg-transparent border-0 text-left cursor-pointer transition-colors duration-140 hover:text-fg-primary ${
         className || "text-[12px] font-medium text-fg-secondary"
       }`}
     >
@@ -28,7 +28,7 @@ export function Disclosure({ label, heading = false, className = "", children }:
       <ChevronDown
         size={13}
         aria-hidden="true"
-        className={`shrink-0 transition-transform duration-140 ${open ? "rotate-180" : ""}`}
+        className={`shrink-0 transition-transform duration-200 ease-[var(--ease-out)] ${open ? "rotate-180" : ""}`}
       />
     </button>
   );

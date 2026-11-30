@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 export interface BarChartItem {
   key: string;
   label: string;
@@ -16,20 +17,21 @@ interface HorizontalBarChartProps {
 
 export function HorizontalBarChart({
   items,
-  emptyText = "Sin datos suficientes para graficar.",
+  emptyText,
   maxItems = 8,
   onSelectItem,
 }: HorizontalBarChartProps) {
+  const { t } = useTranslation();
   const visible = items.filter((i) => i.value > 0).slice(0, maxItems);
   const maxVal = visible.reduce((m, i) => Math.max(m, i.value), 0);
 
   if (visible.length === 0) {
-    return <div className="py-4 text-[12px] text-fg-muted">{emptyText}</div>;
+    return <div className="py-4 text-[12px] text-fg-muted">{emptyText ?? t("charts.empty")}</div>;
   }
 
   return (
     <div className="flex flex-col gap-2">
-      {visible.map((item) => {
+      {visible.map((item, idx) => {
         const ratio = maxVal > 0 ? Math.max(0.03, Math.min(1, item.value / maxVal)) : 0;
         const InteractiveTag = onSelectItem ? "button" : "div";
         return (
@@ -70,6 +72,7 @@ export function HorizontalBarChart({
                 style={{
                   backgroundColor: item.color,
                   transform: `scaleX(${ratio})`,
+                  animationDelay: `${idx * 35}ms`,
                 }}
               />
             </div>

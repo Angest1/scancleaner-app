@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
 import { api } from "../../lib/ipc";
 import type { PreinstalledApp, PreinstalledRemoval } from "../../lib/ipcScheduledTypes";
+import { tx } from "../../lib/messages";
 import { Button } from "../ui/Button";
 import { AlertBanner } from "../ui/Feedback";
 import { CheckRow } from "../ui/FormFields";
@@ -22,6 +24,7 @@ export function RemovePreinstalledModal({
   onRemoved,
   onFailed,
 }: RemovePreinstalledModalProps) {
+  const { t } = useTranslation();
   const [restorePoint, setRestorePoint] = useState(true);
   const [phase, setPhase] = useState<Phase>("confirm");
   const [error, setError] = useState<string | null>(null);
@@ -63,47 +66,47 @@ export function RemovePreinstalledModal({
   const total = apps.reduce((sum, a) => sum + (a.sizeBytes ?? 0), 0);
   return (
     <Modal
-      title={`Desinstalar ${apps.length} ${apps.length === 1 ? "app" : "apps"}`}
-      subtitle={`${formatBytes(total)} · solo para tu usuario`}
+      title={t("preinstalled.modal.title", { count: apps.length })}
+      subtitle={t("preinstalled.modal.subtitle", { total: formatBytes(total) })}
       maxWidthClass="max-w-[560px]"
       onClose={close}
       footer={
         <>
-          <Button onClick={close}>{phase === "removing" ? "Cerrar" : "Cancelar"}</Button>
+          <Button onClick={close}>
+            {phase === "removing" ? t("common.close") : t("common.cancel")}
+          </Button>
           <Button
             variant="danger"
             disabled={working}
             onClick={phase === "restore_failed" ? remove : start}
           >
             {phase === "restore"
-              ? "Creando el punto…"
+              ? t("preinstalled.modal.creatingPoint")
               : phase === "removing"
-                ? "Desinstalando…"
+                ? t("preinstalled.modal.uninstalling")
                 : phase === "restore_failed"
-                  ? "Continuar sin punto de restauración"
-                  : "Desinstalar"}
+                  ? t("preinstalled.modal.continueWithout")
+                  : t("preinstalled.modal.uninstall")}
           </Button>
         </>
       }
     >
       {phase === "restore_failed" ? (
         <AlertBanner tone="warning">
-          No se creó el punto de restauración. {error} Puedes continuar sin él o cancelar.
+          {t("preinstalled.modal.pointFailed", { error: tx(error) })}
         </AlertBanner>
       ) : (
-        error && <AlertBanner tone="danger">{error}</AlertBanner>
+        error && <AlertBanner tone="danger">{tx(error)}</AlertBanner>
       )}
       <ul className="m-0 pl-4 list-disc text-[12.5px] text-fg-primary">
         {apps.map((a) => (
           <li key={a.fullName}>{a.name}</li>
         ))}
       </ul>
-      <p className="m-0 text-[12px] text-fg-secondary">
-        Sus datos en tu usuario se pierden. Windows puede reinstalarlas en una actualización.
-      </p>
+      <p className="m-0 text-[12px] text-fg-secondary">{t("preinstalled.modal.dataLost")}</p>
       <CheckRow
-        label="Crear antes un punto de restauración del sistema"
-        hint="Windows pedirá permiso de administrador."
+        label={t("preinstalled.modal.createPoint")}
+        hint={t("preinstalled.modal.createPointHint")}
         checked={restorePoint}
         disabled={phase !== "confirm"}
         onChange={setRestorePoint}

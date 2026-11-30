@@ -41,11 +41,8 @@ type SetRestorePoint =
 pub fn result_from_exit_code(code: i32) -> Result<(), String> {
     match code {
         EXIT_OK => Ok(()),
-        EXIT_DISABLED => Err(
-            "La protección del sistema está desactivada: Windows no crea puntos de restauración."
-                .to_string(),
-        ),
-        _ => Err("Windows no pudo crear el punto de restauración.".to_string()),
+        EXIT_DISABLED => Err("[[errors.restorePoint.disabled]]".to_string()),
+        _ => Err("[[errors.restorePoint.failed]]".to_string()),
     }
 }
 
@@ -90,8 +87,9 @@ pub fn create_elevated() -> i32 {
             sequence: 0,
             description: [0; 256],
         };
-        let text: Vec<u16> = "ScanCleaner: antes de desinstalar apps"
+        let text: Vec<u16> = crate::t!("apps.restorePoint")
             .encode_utf16()
+            .take(255)
             .collect();
         let mut description = [0u16; 256];
         description[..text.len()].copy_from_slice(&text);
@@ -124,9 +122,8 @@ mod tests {
     #[test]
     fn only_a_clean_exit_counts_as_created() {
         assert!(result_from_exit_code(EXIT_OK).is_ok());
-        assert!(result_from_exit_code(EXIT_DISABLED)
-            .unwrap_err()
-            .contains("desactivada"));
+        let disabled = result_from_exit_code(EXIT_DISABLED).unwrap_err();
+        assert!(crate::i18n::resolve_in("es", &disabled).contains("desactivada"));
         assert!(result_from_exit_code(1).is_err());
     }
 }

@@ -74,7 +74,7 @@ pub fn validate_request(req: &ServiceRequest) -> Result<(), String> {
         } => {
             validate_drive_letter(*drive_letter)?;
             if *start_usn < 0 {
-                return Err("start_usn no puede ser negativo.".to_string());
+                return Err("start_usn cannot be negative.".to_string());
             }
             Ok(())
         }
@@ -85,7 +85,7 @@ pub fn validate_drive_letter(ch: char) -> Result<(), String> {
     if ch.is_ascii_alphabetic() {
         Ok(())
     } else {
-        Err(format!("Letra de unidad inválida: '{ch}'"))
+        Err(format!("Invalid drive letter: '{ch}'"))
     }
 }
 
@@ -93,7 +93,7 @@ pub fn validate_drive_letter(ch: char) -> Result<(), String> {
 /// sub-authorities) or Entra ID (`S-1-12-1-…`, four). Groups and well-known SIDs such as
 /// Everyone, Users or Administrators are rejected.
 pub fn parse_user_sid(raw: &str) -> Result<String, String> {
-    let err = || "SID de usuario inválido.".to_string();
+    let err = || "Invalid user SID.".to_string();
     let sid = raw.trim();
     let parts: Vec<&str> = sid
         .strip_prefix("S-1-")
@@ -127,7 +127,7 @@ pub fn build_pipe_sddl(allowed_user_sid: &str) -> Result<String, String> {
 
 pub fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, String> {
     if payload.len() > MAX_RESPONSE_FRAME_BYTES {
-        return Err("Frame supera el límite máximo permitido.".to_string());
+        return Err("The frame exceeds the maximum size.".to_string());
     }
     let mut out = Vec::with_capacity(4 + payload.len());
     out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
@@ -137,10 +137,10 @@ pub fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, String> {
 
 pub fn decode_request_frame(raw: &[u8]) -> Result<ServiceRequest, String> {
     if raw.len() > MAX_REQUEST_FRAME_BYTES {
-        return Err("Solicitud excede MAX_REQUEST_FRAME_BYTES.".to_string());
+        return Err("The request exceeds MAX_REQUEST_FRAME_BYTES.".to_string());
     }
     let req: ServiceRequest =
-        serde_json::from_slice(raw).map_err(|e| format!("JSON de solicitud inválido: {e}"))?;
+        serde_json::from_slice(raw).map_err(|e| format!("Invalid request JSON: {e}"))?;
     validate_request(&req)?;
     Ok(req)
 }

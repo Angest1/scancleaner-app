@@ -1,5 +1,6 @@
 pub mod background;
 pub mod gaming;
+pub mod language;
 pub mod preinstalled;
 pub mod scheduled;
 
@@ -342,7 +343,7 @@ pub async fn cmd_bootstrap_startup(
 
     if drives.is_empty() {
         let _ = on_event.send(StartupBootstrapEvent::Error {
-            message: "No se detectaron unidades locales disponibles.".to_string(),
+            message: "[[errors.scan.noDrives]]".to_string(),
             has_previous_index: false,
         });
         return Ok(());
@@ -374,7 +375,7 @@ pub async fn cmd_bootstrap_startup(
                 label: d.label.clone(),
                 used_bytes: d.used_bytes,
                 progress_ratio: Some(0.15),
-                phase: "Abriendo snapshot…".to_string(),
+                phase: "[[scan.phase.openingSnapshot]]".to_string(),
                 files: 0,
                 allocated_bytes: 0,
                 done: false,
@@ -387,7 +388,7 @@ pub async fn cmd_bootstrap_startup(
     if let Ok(items) = snap_progress_state.lock() {
         let _ = on_event.send(StartupBootstrapEvent::Progress {
             global_ratio: Some(0.12),
-            phase: format!("Cargando índices locales (0/{})…", drives.len()),
+            phase: crate::msg!("scan.phase.loadingIndexes", done = 0, total = drives.len()),
             total_files: 0,
             total_allocated_bytes: 0,
             drives: items.clone(),
@@ -398,74 +399,78 @@ pub async fn cmd_bootstrap_startup(
     let on_event_snap = on_event.clone();
     let snap_state_clone = snap_progress_state.clone();
     let total_drives_count = drives.len();
-    let loaded_snaps: Vec<(DriveInfo, Option<(crate::scanner::model::ScanTree, i64, u64)>)> =
-        tauri::async_runtime::spawn_blocking(move || {
-            // Load sequentially (`into_iter`) so only ONE LZ4 decompression buffer exists at a time
-            drives_for_load
-                .into_iter()
-                .enumerate()
-                .map(|(idx, d)| {
-                    if let Ok(mut items) = snap_state_clone.lock() {
-                        if let Some(it) = items.get_mut(idx) {
-                            it.phase = "Descomprimiendo…".to_string();
-                            it.progress_ratio = Some(0.45);
+    let loaded_snaps: Vec<(
+        DriveInfo,
+        Option<(crate::scanner::model::ScanTree, i64, u64)>,
+    )> = tauri::async_runtime::spawn_blocking(move || {
+        // Load sequentially (`into_iter`) so only ONE LZ4 decompression buffer exists at a time
+        drives_for_load
+            .into_iter()
+            .enumerate()
+            .map(|(idx, d)| {
+                if let Ok(mut items) = snap_state_clone.lock() {
+                    if let Some(it) = items.get_mut(idx) {
+                        it.phase = "[[scan.phase.decompressing]]".to_string();
+                        it.progress_ratio = Some(0.45);
+                    }
+                }
+
+                let path = default_snapshot_path(&d.root_path, d.volume_serial);
+                let disk_bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                let loaded = load_volume_snapshot(&path, Some(d.volume_serial))
+                    .ok()
+                    .filter(|(t, _)| t.include_ads == include_ads)
+                    .map(|(t, meta)| (t, meta.created_ts, disk_bytes));
+
+                if let Ok(mut items) = snap_state_clone.lock() {
+                    if let Some(it) = items.get_mut(idx) {
+                        it.done = true;
+                        it.progress_ratio = Some(1.0);
+                        if let Some((ref tree, _, _)) = loaded {
+                            it.files = tree.stats.total_files;
+                            it.allocated_bytes = tree.stats.total_allocated_bytes;
+                            it.phase = "[[scan.phase.ready]]".to_string();
+                        } else {
+                            it.phase = "[[scan.phase.needsScan]]".to_string();
                         }
                     }
 
-                    let path = default_snapshot_path(&d.root_path, d.volume_serial);
-                    let disk_bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                    let loaded = load_volume_snapshot(&path, Some(d.volume_serial))
-                        .ok()
-                        .filter(|(t, _)| t.include_ads == include_ads)
-                        .map(|(t, meta)| (t, meta.created_ts, disk_bytes));
+                    let done_count = items.iter().filter(|i| i.done).count();
+                    let total_files: u64 = items.iter().map(|i| i.files).sum();
+                    let total_alloc: u64 = items.iter().map(|i| i.allocated_bytes).sum();
+                    let weighted_done: f64 = items
+                        .iter()
+                        .map(|i| {
+                            let w = i.used_bytes.max(1024 * 1024) as f64;
+                            w * i.progress_ratio.unwrap_or(0.0)
+                        })
+                        .sum();
+                    let global_ratio =
+                        (0.12 + 0.84 * (weighted_done / total_snap_weight as f64)).min(0.96);
 
-                    if let Ok(mut items) = snap_state_clone.lock() {
-                        if let Some(it) = items.get_mut(idx) {
-                            it.done = true;
-                            it.progress_ratio = Some(1.0);
-                            if let Some((ref tree, _, _)) = loaded {
-                                it.files = tree.stats.total_files;
-                                it.allocated_bytes = tree.stats.total_allocated_bytes;
-                                it.phase = "Listo".to_string();
-                            } else {
-                                it.phase = "Requiere escaneo".to_string();
-                            }
-                        }
+                    let _ = on_event_snap.send(StartupBootstrapEvent::Progress {
+                        global_ratio: Some(global_ratio),
+                        phase: if done_count < total_drives_count {
+                            crate::msg!(
+                                "scan.phase.loadingIndexes",
+                                done = done_count,
+                                total = total_drives_count
+                            )
+                        } else {
+                            "[[scan.phase.preparingWorkspace]]".to_string()
+                        },
+                        total_files,
+                        total_allocated_bytes: total_alloc,
+                        drives: items.clone(),
+                    });
+                }
 
-                        let done_count = items.iter().filter(|i| i.done).count();
-                        let total_files: u64 = items.iter().map(|i| i.files).sum();
-                        let total_alloc: u64 = items.iter().map(|i| i.allocated_bytes).sum();
-                        let weighted_done: f64 = items
-                            .iter()
-                            .map(|i| {
-                                let w = i.used_bytes.max(1024 * 1024) as f64;
-                                w * i.progress_ratio.unwrap_or(0.0)
-                            })
-                            .sum();
-                        let global_ratio =
-                            (0.12 + 0.84 * (weighted_done / total_snap_weight as f64)).min(0.96);
-
-                        let _ = on_event_snap.send(StartupBootstrapEvent::Progress {
-                            global_ratio: Some(global_ratio),
-                            phase: if done_count < total_drives_count {
-                                format!(
-                                    "Cargando índices locales ({done_count}/{total_drives_count})…"
-                                )
-                            } else {
-                                "Preparando espacio de trabajo…".to_string()
-                            },
-                            total_files,
-                            total_allocated_bytes: total_alloc,
-                            drives: items.clone(),
-                        });
-                    }
-
-                    (d, loaded)
-                })
-                .collect()
-        })
-        .await
-        .map_err(|e| e.to_string())?;
+                (d, loaded)
+            })
+            .collect()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
 
     let any_loaded = loaded_snaps.iter().any(|(_, t)| t.is_some());
     let has_fast_usn = is_elevated() || ping_service();
@@ -482,7 +487,9 @@ pub async fn cmd_bootstrap_startup(
                 let age_secs = now_unix.saturating_sub(created_ts);
                 let stale = !has_fast_usn && age_secs > 6 * 3600;
                 tree.stats.stale = stale;
-                let expected_raw_max = (tree.len() as u64).saturating_mul(90).saturating_add(4 * 1024 * 1024);
+                let expected_raw_max = (tree.len() as u64)
+                    .saturating_mul(90)
+                    .saturating_add(4 * 1024 * 1024);
                 let was_bloated_on_disk = disk_bytes > expected_raw_max;
                 let summary = ScanSummary {
                     root_path: tree.root_path.to_string_lossy().into_owned(),
@@ -503,10 +510,7 @@ pub async fn cmd_bootstrap_startup(
                 .iter()
                 .any(|(_, ts, _)| now_unix.saturating_sub(*ts) > 6 * 3600)
         {
-            observations.push(
-                "Algunos snapshots tienen más de 6 horas sin servicio MFT/USN: se refrescan suavemente en segundo plano."
-                    .to_string(),
-            );
+            observations.push("[[scan.note.oldSnapshots]]".to_string());
         }
 
         let elapsed = t0.elapsed().as_millis() as u64;
@@ -705,7 +709,7 @@ pub async fn cmd_bootstrap_startup(
                 label: d.label.clone(),
                 used_bytes: d.used_bytes,
                 progress_ratio: Some(0.0),
-                phase: format!("Pendiente {}", d.root_path),
+                phase: crate::msg!("scan.phase.pending", drive = d.root_path),
                 files: 0,
                 allocated_bytes: 0,
                 done: false,
@@ -789,7 +793,7 @@ pub async fn cmd_bootstrap_startup(
                         slot.progress_ratio = Some(1.0);
                         slot.files = tree.stats.total_files;
                         slot.allocated_bytes = tree.stats.total_allocated_bytes;
-                        slot.phase = "Completado".to_string();
+                        slot.phase = "[[scan.phase.completed]]".to_string();
                     }
                 }
                 trees.push(tree);
@@ -807,9 +811,10 @@ pub async fn cmd_bootstrap_startup(
         let root_s = tree.root_path.to_string_lossy().into_owned();
         if tree.stats.access_denied_count > 0 {
             partial = true;
-            observations.push(format!(
-                "{root_s}: {} carpetas sin permiso de lectura (instala el servicio de indexación en Ajustes para lectura MFT completa).",
-                tree.stats.access_denied_count
+            observations.push(crate::msg!(
+                "scan.note.accessDenied",
+                drive = root_s,
+                count = crate::i18n::count(tree.stats.access_denied_count)
             ));
         }
         if tree.stats.engine_mode == ScanEngineMode::FallbackWorkStealing
@@ -830,10 +835,7 @@ pub async fn cmd_bootstrap_startup(
     }
 
     if partial && observations.is_empty() {
-        observations.push(
-            "Escaneo completado con la ruta de respaldo (sin privilegios MFT). Puedes activar el servicio opcional en Ajustes para escaneos instantáneos."
-                .to_string(),
-        );
+        observations.push("[[scan.note.fallbackUsed]]".to_string());
     }
 
     let elapsed = t0.elapsed().as_millis() as u64;
@@ -925,7 +927,7 @@ pub async fn cmd_start_scan(
         )
     })
     .await
-    .map_err(|e| format!("Error ejecutando el escaneo: {e}"))?;
+    .map_err(|e| crate::msg!("errors.scan.failed", e = e))?;
 
     let breakdown = tree
         .derived
@@ -999,7 +1001,7 @@ pub async fn cmd_get_treemap_layout(
 ) -> Result<TreemapLayoutDto, String> {
     let slot = state
         .get_volume_slot(drive_root.as_deref())
-        .ok_or_else(|| "No hay ningún escaneo activo.".to_string())?;
+        .ok_or_else(|| "[[errors.scan.none]]".to_string())?;
     let limit = max_items.unwrap_or(140).clamp(10, 400);
     let min_p = min_px.unwrap_or(3.0);
     tauri::async_runtime::spawn_blocking(move || {
@@ -1020,7 +1022,7 @@ pub async fn cmd_get_treemap_children(
     let limit = max_items.unwrap_or(140).clamp(10, 400);
     let slot = state
         .get_volume_slot(drive_root.as_deref())
-        .ok_or_else(|| "No hay ningún escaneo activo.".to_string())?;
+        .ok_or_else(|| "[[errors.scan.none]]".to_string())?;
 
     tauri::async_runtime::spawn_blocking(move || {
         let guard = slot.read().map_err(|e| e.to_string())?;
@@ -1028,7 +1030,7 @@ pub async fn cmd_get_treemap_children(
 
         let idx = node_id as usize;
         if idx >= tree.len() {
-            return Err("Nodo fuera de rango.".to_string());
+            return Err("[[errors.scan.nodeOutOfRange]]".to_string());
         }
 
         let total_alloc = tree.allocated_size[idx].max(1);
@@ -1105,7 +1107,7 @@ pub async fn cmd_get_treemap_children(
         if other_count > 0 && other_bytes > 0 {
             children.push(TreemapNodeDto {
                 node_id: None,
-                name: format!("Otros ({other_count} elementos)"),
+                name: crate::msg!("treemap.others", count = crate::i18n::count(other_count)),
                 full_path: tree
                     .reconstruct_path(node_id)
                     .to_string_lossy()
@@ -1152,7 +1154,7 @@ pub async fn cmd_get_top_entries(
     let max_rows = limit.unwrap_or(100).clamp(1, 500);
     let slot = state
         .get_volume_slot(drive_root.as_deref())
-        .ok_or_else(|| "No hay ningún escaneo activo.".to_string())?;
+        .ok_or_else(|| "[[errors.scan.none]]".to_string())?;
 
     tauri::async_runtime::spawn_blocking(move || {
         let guard = slot.read().map_err(|e| e.to_string())?;
@@ -1251,7 +1253,7 @@ pub async fn cmd_search_volume(
 ) -> Result<Vec<SearchHitDto>, String> {
     let slot = state
         .get_volume_slot(drive_root.as_deref())
-        .ok_or_else(|| "No hay ningún escaneo activo.".to_string())?;
+        .ok_or_else(|| "[[errors.scan.none]]".to_string())?;
     let max_hits = limit.unwrap_or(100).clamp(1, 300);
     tauri::async_runtime::spawn_blocking(move || {
         let guard = slot.read().map_err(|e| e.to_string())?;
@@ -1280,7 +1282,7 @@ pub async fn cmd_get_category_breakdown(
 ) -> Result<CategoryBreakdown, String> {
     let slot = state
         .get_volume_slot(drive_root.as_deref())
-        .ok_or_else(|| "No hay ningún escaneo activo.".to_string())?;
+        .ok_or_else(|| "[[errors.scan.none]]".to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         let guard = slot.read().map_err(|e| e.to_string())?;
         Ok(guard
@@ -1299,7 +1301,7 @@ pub async fn cmd_reload_rules(
 ) -> Result<CategoryBreakdown, String> {
     let slot = state
         .get_volume_slot(drive_root.as_deref())
-        .ok_or_else(|| "No hay ningún escaneo activo.".to_string())?;
+        .ok_or_else(|| "[[errors.scan.none]]".to_string())?;
     let breakdown = tauri::async_runtime::spawn_blocking(move || {
         let mut guard = slot.write().map_err(|e| e.to_string())?;
         let rules = RulesConfig::load();
@@ -1341,12 +1343,12 @@ pub async fn cmd_get_access_denied(
 pub fn cmd_open_in_explorer(path: String) -> Result<(), String> {
     let p = PathBuf::from(&path);
     if !p.exists() {
-        return Err("La ruta ya no existe en disco.".to_string());
+        return Err("[[errors.pathGone]]".to_string());
     }
     Command::new("explorer.exe")
         .arg(format!("/select,{path}"))
         .spawn()
-        .map_err(|e| format!("No se pudo abrir el Explorador: {e}"))?;
+        .map_err(|e| crate::msg!("errors.openExplorer", e = e))?;
     Ok(())
 }
 
@@ -1374,7 +1376,7 @@ pub async fn cmd_list_installed_apps(
         apps
     })
     .await
-    .map_err(|e| format!("Error listando aplicaciones: {e}"))
+    .map_err(|e| crate::msg!("errors.apps.list", e = e))
 }
 
 #[tauri::command]
@@ -1481,7 +1483,7 @@ pub async fn cmd_discover_cleanup_candidates(
         discover_cleanup_candidates_from_trees(&refs, mb, days)
     })
     .await
-    .map_err(|e| format!("Error analizando candidatos de limpieza: {e}"))
+    .map_err(|e| crate::msg!("errors.cleanup.analyze", e = e))
 }
 
 #[tauri::command]
@@ -1491,7 +1493,7 @@ pub async fn cmd_preview_cleanup(
 ) -> Result<CleanupPlan, String> {
     let plan = tauri::async_runtime::spawn_blocking(move || build_cleanup_plan(request))
         .await
-        .map_err(|e| format!("Error generando vista previa: {e}"))?;
+        .map_err(|e| crate::msg!("errors.cleanup.preview", e = e))?;
 
     let mut guard = state.pending_plans.lock().map_err(|e| e.to_string())?;
     guard.insert(plan.plan_id.clone(), plan.clone());
@@ -1504,7 +1506,7 @@ fn begin_cleaning(
     let background = app.state::<Background>();
     let cleaning = Arc::new(background.activity.begin());
     if background.lifecycle.leaving() {
-        return Err("La app se está cerrando.".to_string());
+        return Err("[[errors.appClosing]]".to_string());
     }
     Ok(cleaning)
 }
@@ -1522,7 +1524,7 @@ pub async fn cmd_execute_cleanup(
         let mut guard = state.pending_plans.lock().map_err(|e| e.to_string())?;
         guard
             .remove(&plan_id)
-            .ok_or_else(|| "El plan de limpieza expiró o ya fue ejecutado.".to_string())?
+            .ok_or_else(|| "[[errors.cleanup.planExpired]]".to_string())?
     };
 
     // 1. Optimistic UI tree update: hide targeted nodes immediately and subtract from parents!
@@ -1562,7 +1564,7 @@ pub async fn cmd_execute_cleanup(
         )
     })
     .await
-    .map_err(|e| format!("Error ejecutando limpieza: {e}"))??;
+    .map_err(|e| crate::msg!("errors.cleanup.run", e = e))??;
 
     // 2. Revert optimistic hide for any item that failed or was blocked!
     let failed_paths: std::collections::HashSet<String> = result
@@ -1744,7 +1746,7 @@ pub fn cmd_dev_save_config(config: DevCleanerConfig) -> Result<DevCleanerConfig,
 pub async fn cmd_dev_pick_project_root() -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(pick_folder_native)
         .await
-        .map_err(|e| format!("Error abriendo selector de carpetas: {e}"))?
+        .map_err(|e| crate::msg!("errors.dev.folderPicker", e = e))?
 }
 
 #[tauri::command]
@@ -1760,7 +1762,7 @@ pub async fn cmd_dev_scan(
         scan_dev_cleanup_from_trees(&cfg, &refs)
     })
     .await
-    .map_err(|e| format!("Error ejecutando escaneo Dev: {e}"))?
+    .map_err(|e| crate::msg!("errors.dev.scan", e = e))?
 }
 
 #[tauri::command]
@@ -1774,7 +1776,7 @@ pub async fn cmd_dev_preview(
         Ok(build_dev_cleanup_plan(request, &catalog, &runner))
     })
     .await
-    .map_err(|e| format!("Error generando dry-run Dev: {e}"))??;
+    .map_err(|e| crate::msg!("errors.dev.preview", e = e))??;
 
     let mut guard = state.pending_dev_plans.lock().map_err(|e| e.to_string())?;
     guard.insert(plan.plan_id.clone(), plan.clone());
@@ -1793,7 +1795,7 @@ pub async fn cmd_dev_execute(
         let mut guard = state.pending_dev_plans.lock().map_err(|e| e.to_string())?;
         guard
             .remove(&plan_id)
-            .ok_or_else(|| "El plan de Limpieza Dev expiró o ya fue ejecutado.".to_string())?
+            .ok_or_else(|| "[[errors.dev.planExpired]]".to_string())?
     };
 
     // Optimistically hide targeted filesystem paths immediately
@@ -1836,7 +1838,7 @@ pub async fn cmd_dev_execute(
         },
     )
     .await
-    .map_err(|e| format!("Error ejecutando Limpieza Dev: {e}"))??;
+    .map_err(|e| crate::msg!("errors.dev.run", e = e))??;
 
     // Drain staged `.scancleaner-trash` folders in background so Dev cleanup completes immediately!
     if !staged_paths.is_empty() {
@@ -1968,7 +1970,7 @@ pub fn cmd_protection_add(
 ) -> Result<Vec<ProtectedEntry>, String> {
     let trimmed = patron.trim();
     if trimmed.is_empty() {
-        return Err("El patrón o ruta no puede estar vacío.".to_string());
+        return Err("[[errors.protection.emptyPattern]]".to_string());
     }
     let mut engine = ProtectionEngine::load_default();
     let entry = ProtectedEntry {
@@ -1977,7 +1979,7 @@ pub fn cmd_protection_add(
         tipo,
         origen: ProtectionOrigin::Usuario,
         motivo: if motivo.trim().is_empty() {
-            "Protegida manualmente por el usuario.".to_string()
+            "[[protection.userDefaultReason]]".to_string()
         } else {
             motivo.trim().to_string()
         },
@@ -1992,12 +1994,12 @@ pub fn cmd_protection_add(
 pub fn cmd_protection_remove(id: String) -> Result<Vec<ProtectedEntry>, String> {
     let mut engine = ProtectionEngine::load_default();
     if engine.critical_entries.iter().any(|e| e.id == id) {
-        return Err("Las entradas críticas de fábrica no se pueden eliminar.".to_string());
+        return Err("[[errors.protection.factoryEntry]]".to_string());
     }
     let before = engine.user_entries.len();
     engine.user_entries.retain(|e| e.id != id);
     if engine.user_entries.len() == before {
-        return Err("Entrada de usuario no encontrada.".to_string());
+        return Err("[[errors.protection.entryNotFound]]".to_string());
     }
     engine.save_user_entries(&user_protection_config_path())?;
     Ok(engine.all_entries())
@@ -2047,7 +2049,7 @@ pub async fn cmd_protection_preview_matches(
 pub async fn cmd_pick_file() -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(pick_file_native)
         .await
-        .map_err(|e| format!("Error abriendo selector de archivos: {e}"))?
+        .map_err(|e| crate::msg!("errors.filePicker", e = e))?
 }
 
 #[tauri::command]
@@ -2100,9 +2102,11 @@ pub fn cmd_get_app_settings(state: State<'_, AppState>) -> AppSettings {
 
 #[tauri::command]
 pub fn cmd_save_app_settings(
-    settings: AppSettings,
+    mut settings: AppSettings,
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<AppSettings, String> {
+    settings.check_language();
     let prev_tray = state
         .settings
         .read()
@@ -2117,6 +2121,7 @@ pub fn cmd_save_app_settings(
     if let Ok(mut g) = state.settings.write() {
         *g = settings.clone();
     }
+    language::apply(&app, &settings.language);
     Ok(settings)
 }
 
@@ -2218,10 +2223,7 @@ pub async fn cmd_trigger_focus_sync(
             if path_str.to_ascii_lowercase().ends_with("pagefile.sys")
                 && after_bytes == before_bytes
             {
-                notice = Some(
-                    "El tamaño de pagefile.sys no cambió todavía: los ajustes de memoria virtual suelen requerir reiniciar Windows para aplicarse."
-                        .to_string(),
-                );
+                notice = Some("[[systemFiles.pagefileNotChanged]]".to_string());
             }
             if let Some(vol) = volume_root_of_path(&pb) {
                 if let Ok(mut q) = queue_arc.lock() {
@@ -2297,7 +2299,7 @@ pub fn cmd_open_logs_folder() -> Result<(), String> {
     Command::new("explorer.exe")
         .arg(&dir)
         .spawn()
-        .map_err(|e| format!("No se pudo abrir la carpeta de logs: {e}"))?;
+        .map_err(|e| crate::msg!("errors.openLogs", e = e))?;
     Ok(())
 }
 
@@ -2310,7 +2312,7 @@ pub async fn cmd_resolve_valid_node(
 ) -> Result<(NodeId, bool, String), String> {
     let slot = state
         .get_volume_slot(drive_root.as_deref())
-        .ok_or_else(|| "No hay ningún escaneo activo.".to_string())?;
+        .ok_or_else(|| "[[errors.scan.none]]".to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         let guard = slot.read().map_err(|e| e.to_string())?;
         let pb = Path::new(&full_path);

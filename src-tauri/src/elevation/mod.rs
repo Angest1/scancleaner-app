@@ -60,8 +60,7 @@ pub fn relaunch_as_admin(active_drive: Option<String>) -> Result<(), String> {
     if is_elevated() {
         return Ok(());
     }
-    let exe = std::env::current_exe()
-        .map_err(|e| format!("No se pudo resolver el ejecutable actual: {e}"))?;
+    let exe = std::env::current_exe().map_err(|e| crate::msg!("errors.elevation.exe", e = e))?;
     let exe_str = exe.to_string_lossy().into_owned();
     let params = crate::startup::relaunch_parameters(active_drive.as_deref());
 
@@ -80,7 +79,7 @@ pub fn relaunch_as_admin(active_drive: Option<String>) -> Result<(), String> {
     };
 
     unsafe { ShellExecuteExW(&mut sei) }
-        .map_err(|e| format!("Elevación UAC cancelada o rechazada: {e}"))?;
+        .map_err(|e| crate::msg!("errors.elevation.rejected", e = e))?;
 
     Ok(())
 }

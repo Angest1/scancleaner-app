@@ -112,7 +112,7 @@ fn client_whose_token_is_not_the_allowed_user_gets_nothing() {
     let cfg = test_config("S-1-5-21-1-2-3-1001");
     let events = with_server(&cfg, || {
         let err = exchange(&connect(&cfg), &ServiceRequest::Ping, soon()).unwrap_err();
-        assert!(err.contains("conexión cerrada"), "{err}");
+        assert!(err.contains("connection closed"), "{err}");
     });
     assert_eq!(events, vec![AuditEvent::PeerRejected]);
 }
@@ -158,7 +158,7 @@ fn silent_clients_neither_block_others_nor_hold_their_slot() {
         assert_ping_works(&cfg);
     });
     assert!(events.contains(&AuditEvent::RequestRejected {
-        reason: "sin solicitud a tiempo".to_string()
+        reason: "no request in time".to_string()
     }));
 }
 
@@ -195,7 +195,7 @@ fn oversized_truncated_and_unknown_frames_are_rejected() {
         assert_ping_works(&cfg);
     });
     assert!(events.contains(&AuditEvent::RequestRejected {
-        reason: "solicitud incompleta".to_string()
+        reason: "incomplete request".to_string()
     }));
 }
 
@@ -208,7 +208,7 @@ fn client_gives_up_on_a_server_that_never_answers() {
     let started = Instant::now();
     let deadline = started + Duration::from_millis(300);
     let err = exchange(&connect(&cfg), &ServiceRequest::Ping, deadline).unwrap_err();
-    assert!(err.contains("tiempo de espera agotado"), "{err}");
+    assert!(err.contains("timed out"), "{err}");
     assert!(started.elapsed() < Duration::from_secs(2));
 }
 

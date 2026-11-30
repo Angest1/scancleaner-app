@@ -1,5 +1,7 @@
 import { Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { type DeletionJobStatus, api } from "../lib/ipc";
+import { tx } from "../lib/messages";
 import type { NavPage } from "./AppHeader";
 import { Button } from "./ui/Button";
 import { Collapse } from "./ui/Collapse";
@@ -20,6 +22,7 @@ export function AppStatusBanners({
   onGoSettings,
   onDismissPartial,
 }: AppStatusBannersProps) {
+  const { t } = useTranslation();
   return (
     <>
       <Collapse open={showPartial && Boolean(partialMessage)}>
@@ -29,15 +32,15 @@ export function AppStatusBanners({
             action={
               <div className="flex items-center gap-1.5">
                 <Button size="sm" onClick={() => onGoSettings("settings")}>
-                  Configurar servicio MFT
+                  {t("app.configureService")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={onDismissPartial}>
-                  Ocultar
+                  {t("common.hide")}
                 </Button>
               </div>
             }
           >
-            {partialMessage}
+            {tx(partialMessage)}
           </AlertBanner>
         )}
       </Collapse>
@@ -54,13 +57,13 @@ export function AppStatusBanners({
                   variant="danger"
                   onClick={() => api.cancelDeletionJob(job.jobId).catch(() => {})}
                 >
-                  Cancelar
+                  {t("common.cancel")}
                 </Button>
               }
             >
               <span className="inline-flex items-center gap-1.5">
                 <Trash2 size={13} aria-hidden="true" />
-                Vaciando en segundo plano ({job.completedItems}/{job.totalItems} lotes)…
+                {t("app.emptying", { completed: job.completedItems, total: job.totalItems })}
               </span>
             </AlertBanner>
           ))}

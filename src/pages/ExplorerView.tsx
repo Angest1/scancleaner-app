@@ -1,5 +1,6 @@
 import { FolderTree, Home, RefreshCw, ShieldAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { BreadcrumbBar } from "../components/BreadcrumbBar";
 import { CategoryCharts } from "../components/CategoryCharts";
 import { SystemFilesPanel } from "../components/SystemFilesPanel";
@@ -13,6 +14,7 @@ import { Collapse } from "../components/ui/Collapse";
 import { EmptyState } from "../components/ui/Feedback";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { colorForCategory, formatBytes } from "../lib/format";
+import i18n from "../lib/i18n";
 import {
   type CategoryBreakdown,
   type DriveInfo,
@@ -22,6 +24,7 @@ import {
   type TreemapNodeDto,
   api,
 } from "../lib/ipc";
+import { tx } from "../lib/messages";
 
 interface ExplorerViewProps {
   scanSummary: ScanSummary | null;
@@ -54,6 +57,7 @@ export function ExplorerView({
   onQueueCleanup,
   onToast,
 }: ExplorerViewProps) {
+  const { t } = useTranslation();
   const [nodeId, setNodeId] = useState(0);
   const [treemapLayout, setTreemapLayout] = useState<TreemapLayoutDto | null>(null);
   const [loadingTreemap, setLoadingTreemap] = useState(true);
@@ -114,9 +118,7 @@ export function ExplorerView({
         .then(([resolvedId, stillExists, resolvedPath]) => {
           if (!stillExists) {
             setNodeId(resolvedId);
-            onToastRef.current(
-              `La carpeta abierta dejó de existir; se navegó al ancestro más cercano (${resolvedPath}).`,
-            );
+            onToastRef.current(i18n.t("explorer.folderGone", { path: resolvedPath }));
           }
         })
         .catch(() => {});
@@ -155,12 +157,12 @@ export function ExplorerView({
       <EmptyState
         fullHeight
         icon={<FolderTree size={20} />}
-        title="No hay ningún escaneo cargado"
-        description="Ve a Inicio y escanea una unidad para explorar su Treemap, ranking de espacio y categorías."
+        title={t("explorer.empty")}
+        description={t("explorer.emptyHint")}
         action={
           <Button variant="primary" onClick={onGoHome}>
             <Home size={13} />
-            Ir a Inicio
+            {t("nav.goHome")}
           </Button>
         }
       />
@@ -168,14 +170,14 @@ export function ExplorerView({
   }
 
   const handleOpenExplorer = (path: string) => {
-    api.openInExplorer(path).catch((err) => alert(String(err)));
+    api.openInExplorer(path).catch((err) => alert(tx(err)));
   };
 
   const handleReloadRules = () => {
     api
       .reloadRules()
       .then(setBreakdown)
-      .catch((err) => alert(String(err)));
+      .catch((err) => alert(tx(err)));
   };
 
   const handleProtectPath = (fullPath: string, isDir: boolean) => {
@@ -183,17 +185,17 @@ export function ExplorerView({
       .protectionAdd(
         fullPath,
         isDir ? "carpeta-recursiva" : "archivo",
-        "Protegida desde el Explorador.",
+        t("explorer.protectedFromExplorer"),
         false,
       )
       .then(() => setProtectionRevision((v) => v + 1))
-      .catch((err) => alert(String(err)));
+      .catch((err) => alert(tx(err)));
   };
 
   const skippedLinks = scanSummary.stats.symlinksSkipped + scanSummary.stats.junctionsSkipped;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="sc-stagger flex flex-col gap-4">
       {/* Multi-drive switcher + Scan summary strip */}
       <DriveSwitcherCard
         scanSummary={scanSummary}
@@ -211,11 +213,11 @@ export function ExplorerView({
           <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
             <div className="flex items-center gap-2 font-semibold text-[13px] text-fg-primary">
               <ShieldAlert size={15} className="text-warning" />
-              Rutas sin acceso durante el escaneo (mostrando hasta {deniedPaths.length})
+              {t("explorer.deniedPaths", { count: deniedPaths.length })}
             </div>
             {!isElevated && (
               <Button variant="warning" size="sm" onClick={onRelaunchAdmin}>
-                Reiniciar como admin para acceso amplio
+                {t("explorer.restartAsAdmin")}
               </Button>
             )}
           </div>
@@ -237,14 +239,14 @@ export function ExplorerView({
             onSelectNode={(id) => setNodeId(id)}
           />
           <div className="flex items-center gap-2">
-            <span className="text-[12px] text-fg-muted">Color por</span>
+            <span className="text-[12px] text-fg-muted">{t("explorer.colorBy")}</span>
             <SegmentedControl
-              ariaLabel="Colorear treemap por"
+              ariaLabel={t("explorer.colorTreemapBy")}
               value={colorBy}
               onChange={setColorBy}
               options={[
-                { value: "type", label: "Tipo" },
-                { value: "origin", label: "Origen" },
+                { value: "type", label: t("explorer.type") },
+                { value: "origin", label: t("explorer.origin") },
               ]}
             />
           </div>
@@ -266,24 +268,24 @@ export function ExplorerView({
       <Card className="flex flex-col gap-3.5">
         <div className="flex items-center justify-between flex-wrap gap-2.5">
           <SegmentedControl
-            ariaLabel="Panel de análisis"
+            ariaLabel={t("explorer.analysisPanel")}
             value={tab}
             onChange={setTab}
             options={[
-              { value: "ranking", label: "Ranking Top 100" },
-              { value: "categories", label: "Categorías" },
-              { value: "system", label: "Sistema (no eliminable)" },
+              { value: "ranking", label: t("explorer.ranking") },
+              { value: "categories", label: t("explorer.categories") },
+              { value: "system", label: t("systemFiles.title") },
             ]}
           />
 
           {tab === "ranking" ? (
             <SegmentedControl
-              ariaLabel="Tipo de ranking"
+              ariaLabel={t("explorer.rankingType")}
               value={rankingKind}
               onChange={setRankingKind}
               options={[
-                { value: "dirs", label: "Carpetas" },
-                { value: "files", label: "Archivos" },
+                { value: "dirs", label: t("explorer.folders") },
+                { value: "files", label: t("explorer.files") },
               ]}
             />
           ) : (
@@ -293,20 +295,19 @@ export function ExplorerView({
               </span>
               <Button size="sm" onClick={handleReloadRules}>
                 <RefreshCw size={12} />
-                Recargar reglas
+                {t("explorer.reloadRules")}
               </Button>
             </div>
           )}
         </div>
 
-        <div key={tab} className="animate-view-in">
+        <div key={tab} className="sc-stagger">
           {tab === "ranking" ? (
-            <div className="flex flex-col gap-4">
+            <div className="sc-stagger flex flex-col gap-4">
               {topEntries.length > 0 && (
                 <div className="p-3 rounded-[10px] bg-canvas/60 border border-border-subtle">
                   <div className="text-[11.5px] font-medium text-fg-muted mb-2">
-                    Top 6 {rankingKind === "dirs" ? "carpetas" : "archivos"} por tamaño en este
-                    nivel
+                    {rankingKind === "dirs" ? t("explorer.topDirs") : t("explorer.topFiles")}
                   </div>
                   <HorizontalBarChart
                     maxItems={6}
@@ -316,7 +317,7 @@ export function ExplorerView({
                       label: e.name,
                       sublabel:
                         rankingKind === "dirs"
-                          ? `${e.fileCount.toLocaleString()} arch.`
+                          ? t("explorer.filesShort", { count: e.fileCount })
                           : undefined,
                       value: e.allocatedBytes,
                       valueLabel: formatBytes(e.allocatedBytes),

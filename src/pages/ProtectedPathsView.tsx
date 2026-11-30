@@ -1,5 +1,6 @@
 import { ChevronDown, Globe, Lock, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { DonutChart } from "../components/charts/DonutChart";
 import { HorizontalBarChart } from "../components/charts/HorizontalBarChart";
 import { ProtectedRuleForms } from "../components/protection/ProtectedRuleForms";
@@ -10,15 +11,18 @@ import { Card } from "../components/ui/Card";
 import { type CategoryTreeNode, CategoryTreeSidebar } from "../components/ui/CategoryTreeSidebar";
 import { Collapse } from "../components/ui/Collapse";
 import { AlertBanner, EmptyState } from "../components/ui/Feedback";
+import { useEntrance } from "../hooks/useEntrance";
 import { type ProtectedEntry, type ProtectionType, api } from "../lib/ipc";
+import { tx } from "../lib/messages";
 
 const TYPE_LABELS: Record<ProtectionType, { label: string; color: string }> = {
-  "carpeta-recursiva": { label: "Carpeta recursiva", color: "#3b82f6" },
-  archivo: { label: "Archivo exacto", color: "#10b981" },
-  glob: { label: "Patrón glob", color: "#a855f7" },
+  "carpeta-recursiva": { label: "protection.form.recursive", color: "#3b82f6" },
+  archivo: { label: "protection.form.exact", color: "#10b981" },
+  glob: { label: "protection.view.globType", color: "#a855f7" },
 };
 
 export function ProtectedPathsView() {
+  const { t } = useTranslation();
   const [entries, setEntries] = useState<ProtectedEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedNode, setSelectedNode] = useState<string>("all");
@@ -54,45 +58,45 @@ export function ProtectedPathsView() {
     const types: ProtectionType[] = ["carpeta-recursiva", "archivo", "glob"];
     const makeChildren = (prefix: string, list: ProtectedEntry[]) =>
       types
-        .map((t) => ({
-          id: `${prefix}:${t}`,
-          label: TYPE_LABELS[t].label,
-          count: list.filter((e) => e.tipo === t).length,
-          color: TYPE_LABELS[t].color,
+        .map((tipo) => ({
+          id: `${prefix}:${tipo}`,
+          label: t(TYPE_LABELS[tipo].label),
+          count: list.filter((e) => e.tipo === tipo).length,
+          color: TYPE_LABELS[tipo].color,
         }))
         .filter((c) => c.count > 0);
 
     return [
       {
         id: "usuario",
-        label: "Reglas del usuario",
+        label: t("protection.view.userRules"),
         count: userEntries.length,
         color: "#3b82f6",
         children: makeChildren("usuario", userEntries),
       },
       {
         id: "crítica",
-        label: "Críticas de fábrica",
+        label: t("protection.view.factory"),
         count: criticalEntries.length,
         color: "#f59e0b",
         children: makeChildren("crítica", criticalEntries),
       },
     ];
-  }, [userEntries, criticalEntries]);
+  }, [userEntries, criticalEntries, t]);
 
   const typeStats = useMemo(() => {
     const types: ProtectionType[] = ["carpeta-recursiva", "archivo", "glob"];
-    return types.map((t) => {
-      const count = entries.filter((e) => e.tipo === t).length;
+    return types.map((tipo) => {
+      const count = entries.filter((e) => e.tipo === tipo).length;
       return {
-        key: t,
-        label: TYPE_LABELS[t].label,
+        key: tipo,
+        label: t(TYPE_LABELS[tipo].label),
         value: count,
-        valueLabel: `${count} reglas`,
-        color: TYPE_LABELS[t].color,
+        valueLabel: t("protection.view.ruleCount", { count }),
+        color: TYPE_LABELS[tipo].color,
       };
     });
-  }, [entries]);
+  }, [entries, t]);
 
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -104,26 +108,26 @@ export function ProtectedPathsView() {
         if (e.origen !== orig || e.tipo !== tipo) return false;
       }
       if (!q) return true;
-      return e.patron.toLowerCase().includes(q) || e.motivo.toLowerCase().includes(q);
+      return e.patron.toLowerCase().includes(q) || tx(e.motivo).toLowerCase().includes(q);
     });
   }, [entries, selectedNode, search]);
+  const rowsIn = useEntrance(filteredEntries.length > 0, selectedNode);
 
   return (
-    <div className="flex flex-col gap-4 min-h-[calc(100vh-110px)]">
+    <div className="sc-stagger flex flex-col gap-4 min-h-[calc(100vh-110px)]">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="m-0 text-[18px] font-semibold tracking-[-0.02em] text-fg-primary">
-            Rutas protegidas
+            {t("protection.view.title")}
           </h1>
           <p className="m-0 mt-1 text-[13px] text-fg-secondary text-pretty">
-            Ninguna limpieza (Manual, Automática ni Dev) puede tocar rutas coincidentes con estas
-            reglas.
+            {t("protection.view.subtitle")}
           </p>
         </div>
 
         <Button variant="primary" size="sm" onClick={() => setShowForms((v) => !v)}>
           <Plus size={13} />
-          {showForms ? "Ocultar formulario" : "Agregar o probar ruta"}
+          {showForms ? t("protection.view.hideForm") : t("protection.view.showForm")}
           <ChevronDown
             size={13}
             className={`transition-transform duration-150 ${showForms ? "rotate-180" : "rotate-0"}`}
@@ -132,15 +136,15 @@ export function ProtectedPathsView() {
       </div>
 
       <Collapse open={Boolean(errorMsg)}>
-        {errorMsg && <AlertBanner tone="danger">{errorMsg}</AlertBanner>}
+        {errorMsg && <AlertBanner tone="danger">{tx(errorMsg)}</AlertBanner>}
       </Collapse>
 
       <InlineActivityBanner
         active={loading}
         variant={entries.length === 0 ? "centered" : "floating"}
         delayMs={entries.length === 0 ? 180 : 280}
-        title="Cargando motor de protección…"
-        detail="Leyendo reglas críticas de fábrica y reglas personalizadas del usuario."
+        title={t("protection.view.loading")}
+        detail={t("protection.view.loadingHint")}
       />
 
       <Collapse open={showForms}>
@@ -164,19 +168,19 @@ export function ProtectedPathsView() {
                 size={118}
                 strokeWidth={14}
                 centerValue={String(entries.length)}
-                centerLabel="Reglas"
+                centerLabel={t("protection.view.rules")}
                 onSelectSegment={setSelectedNode}
                 segments={[
                   {
                     key: "crítica",
-                    label: "Críticas de fábrica",
+                    label: t("protection.view.factory"),
                     value: criticalEntries.length,
                     valueLabel: `${criticalEntries.length}`,
                     color: "#f59e0b",
                   },
                   {
                     key: "usuario",
-                    label: "Usuario",
+                    label: t("protection.view.user"),
                     value: userEntries.length,
                     valueLabel: `${userEntries.length}`,
                     color: "#3b82f6",
@@ -194,8 +198,8 @@ export function ProtectedPathsView() {
       {/* Main 2-column layout: Left Category Tree + Full-height Rules List */}
       <div className="flex flex-col lg:flex-row gap-4 items-start flex-1">
         <CategoryTreeSidebar
-          title="Árbol de protección"
-          rootLabel="Todas las reglas"
+          title={t("protection.view.tree")}
+          rootLabel={t("protection.view.allRules")}
           totalCount={entries.length}
           nodes={treeNodes}
           selectedId={selectedNode}
@@ -213,14 +217,14 @@ export function ProtectedPathsView() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar patrón, ruta o motivo…"
+                placeholder={t("protection.view.searchPlaceholder")}
                 className="w-full h-8 pl-8 pr-7 rounded-[8px] bg-canvas border border-border-default text-[12.5px] text-fg-primary placeholder:text-fg-muted focus:border-accent focus:outline-none"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  aria-label="Limpiar búsqueda"
+                  aria-label={t("common.clearSearch")}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg-primary bg-transparent border-0 p-0.5 cursor-pointer"
                 >
                   <X size={12} />
@@ -228,19 +232,21 @@ export function ProtectedPathsView() {
               )}
             </div>
             <span className="mono text-[11.5px] text-fg-muted">
-              {filteredEntries.length} / {entries.length} reglas
+              {t("protection.view.count", { shown: filteredEntries.length, total: entries.length })}
             </span>
           </Card>
 
           {loading && entries.length === 0 ? null : filteredEntries.length === 0 ? (
             <EmptyState
               icon={<ShieldCheck size={18} />}
-              title="Sin reglas coincidentes"
-              description="Cambia el nodo en el árbol izquierdo, limpia la búsqueda o agrega una nueva regla."
+              title={t("protection.view.empty")}
+              description={t("protection.view.emptyHint")}
             />
           ) : (
             <Card key={selectedNode} padded={false} className="sc-reveal overflow-hidden">
-              <div className="min-h-[380px] h-[calc(100vh-360px)] overflow-y-auto divide-y divide-border-subtle">
+              <div
+                className={`min-h-[380px] h-[calc(100vh-360px)] overflow-y-auto divide-y divide-border-subtle ${rowsIn}`}
+              >
                 {filteredEntries.map((e) => {
                   const isCritical = e.origen === "crítica";
                   return (
@@ -257,21 +263,21 @@ export function ProtectedPathsView() {
                             {isCritical ? (
                               <>
                                 <Lock size={10} />
-                                Crítica
+                                {t("protection.view.critical")}
                               </>
                             ) : (
-                              "Usuario"
+                              t("protection.view.user")
                             )}
                           </Badge>
-                          <Badge tone="neutral">{TYPE_LABELS[e.tipo].label}</Badge>
+                          <Badge tone="neutral">{t(TYPE_LABELS[e.tipo].label)}</Badge>
                           {e.todasLasUnidades && (
                             <Badge tone="neutral">
                               <Globe size={10} />
-                              Todas las unidades
+                              {t("protection.view.allDrives")}
                             </Badge>
                           )}
                         </div>
-                        <div className="text-[12px] text-fg-secondary mt-0.5">{e.motivo}</div>
+                        <div className="text-[12px] text-fg-secondary mt-0.5">{tx(e.motivo)}</div>
                       </div>
 
                       {!isCritical && (
@@ -282,7 +288,7 @@ export function ProtectedPathsView() {
                           className="shrink-0"
                         >
                           <Trash2 size={12} />
-                          Quitar
+                          {t("protection.view.remove")}
                         </Button>
                       )}
                     </div>

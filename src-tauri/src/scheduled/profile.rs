@@ -50,27 +50,27 @@ impl Schedule {
             if h < 24 && m < 60 {
                 Ok(())
             } else {
-                Err("Hora de programación no válida.".to_string())
+                Err("[[errors.profile.hour]]".to_string())
             }
         };
         match self {
             Self::Diaria { hora, minuto } => time(*hora, *minuto),
             Self::Semanal { dias, hora, minuto } => {
                 if dias.is_empty() || dias.iter().any(|d| *d > 6) {
-                    return Err("Elige al menos un día de la semana.".to_string());
+                    return Err("[[errors.profile.noDays]]".to_string());
                 }
                 time(*hora, *minuto)
             }
             // Days 29 to 31 do not exist every month: the task would silently skip runs.
             Self::Mensual { dia, hora, minuto } => {
                 if !(1..=28).contains(dia) {
-                    return Err("El día del mes debe estar entre 1 y 28.".to_string());
+                    return Err("[[errors.profile.dayOfMonth]]".to_string());
                 }
                 time(*hora, *minuto)
             }
             Self::InicioSesion { retraso_min } => {
                 if *retraso_min > 24 * 60 {
-                    return Err("El retraso tras iniciar sesión es demasiado largo.".to_string());
+                    return Err("[[errors.profile.delay]]".to_string());
                 }
                 Ok(())
             }
@@ -141,24 +141,22 @@ impl Default for Conditions {
 impl Conditions {
     pub fn validate(&self) -> Result<(), String> {
         if !(1..=999).contains(&self.inactivo_min) {
-            return Err("Los minutos de inactividad deben estar entre 1 y 999.".to_string());
+            return Err("[[errors.profile.idleMinutes]]".to_string());
         }
         if !(5..=24 * 60).contains(&self.limite_min) {
-            return Err("El límite de duración debe estar entre 5 minutos y 24 horas.".to_string());
+            return Err("[[errors.profile.limit]]".to_string());
         }
         if self
             .espacio_libre_menor_pct
             .is_some_and(|p| !(1..=99).contains(&p))
         {
-            return Err("El porcentaje de espacio libre debe estar entre 1 y 99.".to_string());
+            return Err("[[errors.profile.freePercent]]".to_string());
         }
         if !(5..=240).contains(&self.reintento_min) {
-            return Err("La espera entre reintentos debe estar entre 5 y 240 minutos.".to_string());
+            return Err("[[errors.profile.retryWait]]".to_string());
         }
         if self.reintentos_max > MAX_RETRIES {
-            return Err(format!(
-                "Los reintentos no pueden ser más de {MAX_RETRIES}."
-            ));
+            return Err(crate::msg!("errors.profile.maxRetries", max = MAX_RETRIES));
         }
         Ok(())
     }
@@ -225,7 +223,7 @@ impl CleanProfile {
         const DAY: u32 = 24;
         Self {
             id: DEFAULT_PROFILE_ID.to_string(),
-            nombre: "Mantenimiento semanal".to_string(),
+            nombre: crate::t!("scheduled.defaultProfile"),
             activo: true,
             pausado: false,
             tarea_elevada: false,
@@ -254,41 +252,48 @@ impl CleanProfile {
 
     pub fn validate(&self, catalog: &ScheduledCatalog) -> Result<(), String> {
         if !is_valid_profile_id(&self.id) {
-            return Err("Identificador de perfil no válido.".to_string());
+            return Err("[[errors.profile.invalidId]]".to_string());
         }
         let name = self.nombre.trim();
         if name.is_empty() || name.chars().count() > 60 || name.chars().any(char::is_control) {
-            return Err("El nombre del perfil debe tener entre 1 y 60 caracteres.".to_string());
+            return Err("[[errors.profile.nameLength]]".to_string());
         }
         self.programacion.validate()?;
         self.condiciones.validate()?;
         if self.reglas.len() > MAX_RULES {
-            return Err("El perfil tiene demasiadas reglas.".to_string());
+            return Err("[[errors.profile.tooManyRules]]".to_string());
         }
         let mut seen = HashSet::new();
         for r in &self.reglas {
             if !seen.insert(r.rule_id.as_str()) {
-                return Err(format!("Regla repetida en el perfil: {}", r.rule_id));
+                return Err(crate::msg!(
+                    "errors.profile.duplicateRule",
+                    rule = r.rule_id
+                ));
             }
             let rule = catalog
                 .get(&r.rule_id)
-                .ok_or_else(|| format!("Regla desconocida: {}", r.rule_id))?;
+                .ok_or_else(|| crate::msg!("errors.profile.unknownRule", rule = r.rule_id))?;
             if !catalog.is_schedulable(rule) {
-                return Err(format!("La regla '{}' no se puede programar.", rule.nombre));
+                return Err(crate::msg!(
+                    "errors.profile.cannotSchedule",
+                    rule = rule.nombre
+                ));
             }
             let min = catalog.min_age_hours(rule);
             if r.antiguedad_min_horas
                 .is_some_and(|h| h < min || h > MAX_AGE_HOURS)
             {
-                return Err(format!(
-                    "La antigüedad de '{}' debe ser de al menos {min} h.",
-                    rule.nombre
+                return Err(crate::msg!(
+                    "errors.profile.minAge",
+                    rule = rule.nombre,
+                    min = min
                 ));
             }
         }
         for u in &self.unidades {
             if normalize_drive_arg(u).as_deref() != Some(u.as_str()) {
-                return Err(format!("Unidad no válida: {u}"));
+                return Err(crate::msg!("errors.invalidDrive", drive = u));
             }
         }
         Ok(())
@@ -345,10 +350,9 @@ impl ScheduledConfig {
         let raw = match fs::read_to_string(path) {
             Ok(raw) => raw,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
-            Err(e) => return Err(format!("No se pudo leer la configuración: {e}")),
+            Err(e) => return Err(crate::msg!("errors.scheduled.configRead", e = e)),
         };
-        serde_json::from_str(&raw)
-            .map_err(|e| format!("La configuración de limpieza programada no es válida: {e}"))
+        serde_json::from_str(&raw).map_err(|e| crate::msg!("errors.scheduled.configInvalid", e = e))
     }
 
     pub fn load() -> Result<Self, String> {
@@ -393,7 +397,7 @@ impl ScheduledConfig {
         match position {
             Some(i) => self.profiles[i] = incoming,
             None if self.profiles.len() >= MAX_PROFILES => {
-                return Err("Has alcanzado el máximo de perfiles.".to_string())
+                return Err("[[errors.profile.tooMany]]".to_string())
             }
             None => self.profiles.push(incoming),
         }
@@ -415,22 +419,22 @@ impl ScheduledConfig {
     ) -> Result<(), String> {
         let rule = catalog
             .get(rule_id)
-            .ok_or_else(|| format!("Regla desconocida: {rule_id}"))?;
+            .ok_or_else(|| crate::msg!("errors.profile.unknownRuleId", ruleId = rule_id))?;
         if rule.nivel != SafetyLevel::Revisar || !catalog.is_schedulable(rule) {
-            return Err("Solo se pueden promover reglas de nivel revisar.".to_string());
+            return Err("[[errors.profile.promoteOnlyReview]]".to_string());
         }
         if !confirmed {
-            return Err("La promoción exige confirmación explícita.".to_string());
+            return Err("[[errors.profile.promoteConfirm]]".to_string());
         }
         let entry = self
             .profiles
             .iter_mut()
             .find(|p| p.id == profile_id)
-            .ok_or("Perfil no encontrado.")?
+            .ok_or("[[errors.profile.notFound]]")?
             .reglas
             .iter_mut()
             .find(|r| r.rule_id == rule_id)
-            .ok_or("Guarda el perfil con la regla antes de promoverla.")?;
+            .ok_or("[[errors.profile.promoteSaveFirst]]")?;
         entry.promovida_en = Some(chrono::Utc::now().to_rfc3339());
         Ok(())
     }
@@ -440,7 +444,7 @@ impl ScheduledConfig {
             .profiles
             .iter_mut()
             .find(|p| p.id == profile_id)
-            .ok_or("Perfil no encontrado.")?;
+            .ok_or("[[errors.profile.notFound]]")?;
         for r in profile.reglas.iter_mut().filter(|r| r.rule_id == rule_id) {
             r.promovida_en = None;
         }
@@ -464,10 +468,10 @@ pub fn check_user_protection_file(path: &Path) -> Result<(), String> {
     }
     match fs::read_to_string(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(format!("No se pudo leer la lista de rutas protegidas: {e}")),
+        Err(e) => Err(crate::msg!("errors.protection.read", e = e)),
         Ok(raw) => serde_json::from_str::<Entries>(&raw)
             .map(|_| ())
-            .map_err(|e| format!("La lista de rutas protegidas no es válida: {e}")),
+            .map_err(|e| crate::msg!("errors.protection.invalid", e = e)),
     }
 }
 

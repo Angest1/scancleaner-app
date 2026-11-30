@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
@@ -9,23 +10,27 @@ interface QuickCleanDialogProps {
 }
 
 export function QuickCleanDialog({ bytes, onConfirm, onCancel }: QuickCleanDialogProps) {
+  const { t } = useTranslation();
   return (
     <Modal
-      title="Limpieza rápida"
+      title={t("background.quickClean.title")}
       maxWidthClass="max-w-[480px]"
       onClose={onCancel}
       footer={
         <>
-          <Button onClick={onCancel}>Cancelar</Button>
+          <Button onClick={onCancel}>{t("common.cancel")}</Button>
           <Button variant="primary" onClick={onConfirm}>
-            Limpiar ahora
+            {t("background.quickClean.clean")}
           </Button>
         </>
       }
     >
       <p className="m-0 text-[12.5px] text-fg-secondary text-pretty">
-        Se liberarán unos <strong className="text-fg-primary">{formatBytes(bytes)}</strong>. Solo se
-        eliminan elementos de nivel seguro del perfil predeterminado.
+        <Trans
+          i18nKey="background.quickClean.body"
+          values={{ size: formatBytes(bytes) }}
+          components={{ b: <strong className="text-fg-primary" /> }}
+        />
       </p>
     </Modal>
   );

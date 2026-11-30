@@ -1,5 +1,6 @@
 import { FolderTree, HardDrive, Network, Play, RefreshCw, Square, Usb } from "lucide-react";
-import { formatBytes, formatDurationMs } from "../../lib/format";
+import { Trans, useTranslation } from "react-i18next";
+import { formatBytes, formatDurationMs, formatPercent } from "../../lib/format";
 import type { DriveInfo, ScanProgress, ScanSummary } from "../../lib/ipc";
 import { InlineActivityBanner, MiniLeapfrogLoader } from "../ui/ActionMotion";
 import { Badge } from "../ui/Badge";
@@ -38,19 +39,18 @@ export function DrivesBento({
   onStartScan,
   onCancelScan,
 }: DrivesBentoProps) {
+  const { t } = useTranslation();
   const isBusy = loading || syncing || Boolean(scanningDrive);
   const indexedMap = new Map(summaries.map((s) => [s.rootPath.toUpperCase(), s]));
 
   return (
-    <section aria-label="Unidades de almacenamiento" className="flex flex-col gap-4">
+    <section aria-label={t("drives.title")} className="sc-stagger flex flex-col gap-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="m-0 text-[16px] font-semibold tracking-[-0.02em] text-fg-primary">
-            Unidades de almacenamiento
+            {t("drives.title")}
           </h2>
-          <p className="m-0 mt-0.5 text-[12.5px] text-fg-secondary">
-            Estado en tiempo real y escaneo rápido en un clic.
-          </p>
+          <p className="m-0 mt-0.5 text-[12.5px] text-fg-secondary">{t("drives.subtitle")}</p>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
@@ -61,11 +61,11 @@ export function DrivesBento({
               checked={includeNetwork}
               onChange={(e) => onToggleNetwork(e.target.checked)}
             />
-            Incluir unidades de red
+            {t("drives.includeNetwork")}
           </label>
           <Button size="sm" onClick={onRefresh} disabled={isBusy}>
             <RefreshCw size={13} className={loading || syncing ? "animate-spin" : ""} />
-            {syncing ? "Sincronizando…" : loading ? "Actualizando…" : "Actualizar"}
+            {syncing ? t("drives.syncing") : loading ? t("drives.refreshing") : t("common.refresh")}
           </Button>
         </div>
       </div>
@@ -73,8 +73,8 @@ export function DrivesBento({
       <InlineActivityBanner
         active={syncing && !scanningDrive}
         delayMs={350}
-        title="Sincronizando unidades e índice en vivo…"
-        detail="Verificando espacio libre real y cambios recientes en tus volúmenes."
+        title={t("drives.syncingLive")}
+        detail={t("drives.syncingLiveHint")}
       />
 
       <Collapse open={Boolean(scanningDrive)}>
@@ -85,18 +85,27 @@ export function DrivesBento({
                 <MiniLeapfrogLoader />
                 <div className="min-w-0">
                   <div className="font-semibold text-[14px] text-fg-primary">
-                    Escaneando unidad <span className="mono text-accent">{scanningDrive}</span>
+                    <Trans
+                      i18nKey="drives.scanningDrive"
+                      values={{ drive: scanningDrive }}
+                      components={{ code: <span className="mono text-accent" /> }}
+                    />
                   </div>
                   <div className="mono text-[12px] text-fg-secondary mt-0.5">
                     {progress
-                      ? `${progress.scannedFiles.toLocaleString()} archivos · ${progress.scannedDirs.toLocaleString()} carpetas · ${formatBytes(progress.totalAllocatedBytes)} · ${formatDurationMs(progress.elapsedMs)}`
-                      : "Iniciando enumeración de archivos…"}
+                      ? t("drives.scanProgress", {
+                          files: progress.scannedFiles,
+                          dirs: progress.scannedDirs,
+                          size: formatBytes(progress.totalAllocatedBytes),
+                          time: formatDurationMs(progress.elapsedMs),
+                        })
+                      : t("drives.starting")}
                   </div>
                 </div>
               </div>
               <Button variant="danger" size="sm" onClick={onCancelScan}>
                 <Square size={12} />
-                Cancelar
+                {t("common.cancel")}
               </Button>
             </div>
 
@@ -117,7 +126,7 @@ export function DrivesBento({
       </Collapse>
 
       {loading && drives.length === 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="sc-skeleton-in grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[0, 1, 2].map((i) => (
             <Card key={i} className="flex flex-col gap-3">
               <div className="flex items-center gap-3">
@@ -135,17 +144,17 @@ export function DrivesBento({
       ) : drives.length === 0 ? (
         <EmptyState
           icon={<HardDrive size={18} />}
-          title="No se detectaron unidades"
-          description="Actualiza la lista o habilita las unidades de red si deseas analizar volúmenes remotos."
+          title={t("drives.empty")}
+          description={t("drives.emptyHint")}
           action={
             <Button variant="primary" onClick={onRefresh}>
               <RefreshCw size={13} />
-              Actualizar unidades
+              {t("drives.refreshDrives")}
             </Button>
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
+        <div className="sc-stagger grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
           <GlobalStorageCard
             drives={drives}
             summaries={summaries}
@@ -153,8 +162,8 @@ export function DrivesBento({
             onExploreDrive={onExploreDrive}
           />
 
-          <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {drives.map((drive, idx) => {
+          <div className="sc-stagger lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {drives.map((drive) => {
               const usedPct =
                 drive.totalBytes > 0
                   ? Math.min(100, (drive.usedBytes / drive.totalBytes) * 100)
@@ -168,8 +177,7 @@ export function DrivesBento({
                 <Card
                   key={drive.rootPath}
                   interactive
-                  style={{ animationDelay: `${(idx + 1) * 40}ms` }}
-                  className="flex flex-col justify-between gap-3.5 animate-fade-up"
+                  className="flex flex-col justify-between gap-3.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -182,10 +190,10 @@ export function DrivesBento({
                         </div>
                         <div className="text-[11.5px] text-fg-muted">
                           {drive.kind === "fixed"
-                            ? "Disco fijo"
+                            ? t("drives.fixed")
                             : drive.kind === "removable"
-                              ? "Unidad removible"
-                              : "Unidad de red"}
+                              ? t("drives.removable")
+                              : t("drives.network")}
                         </div>
                       </div>
                     </div>
@@ -195,21 +203,21 @@ export function DrivesBento({
                   <div className="flex flex-col gap-1.5">
                     <div className="w-full h-2 rounded-full bg-elevated overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-[width] duration-250 ${
+                        className={`h-full w-full rounded-full sc-bar-grow ${
                           isCritical ? "bg-danger" : isHigh ? "bg-warning" : "bg-accent"
                         }`}
-                        style={{ width: `${usedPct}%` }}
+                        style={{ transform: `scaleX(${usedPct / 100})` }}
                       />
                     </div>
                     <div className="flex items-center justify-between text-[12px] text-fg-secondary tabular">
                       <span>
-                        Usado:{" "}
+                        {t("drives.used")}{" "}
                         <span className="mono font-medium text-fg-primary">
                           {formatBytes(drive.usedBytes)}
                         </span>
                       </span>
                       <span>
-                        Libre:{" "}
+                        {t("drives.free")}{" "}
                         <span className="mono font-medium text-fg-primary">
                           {formatBytes(drive.freeBytes)}
                         </span>
@@ -219,9 +227,12 @@ export function DrivesBento({
 
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <span className="mono text-[11.5px] text-fg-muted truncate">
-                      {formatBytes(drive.totalBytes)} · {usedPct.toFixed(1)}%{(() => {
+                      {formatBytes(drive.totalBytes)} · {formatPercent(usedPct)}
+                      {(() => {
                         const s = indexedMap.get(drive.rootPath.toUpperCase());
-                        return s ? ` · ${s.stats.totalFiles.toLocaleString()} arch.` : "";
+                        return s
+                          ? ` · ${t("explorer.filesShort", { count: s.stats.totalFiles })}`
+                          : "";
                       })()}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -232,8 +243,8 @@ export function DrivesBento({
                             size="icon"
                             disabled={!drive.available || Boolean(scanningDrive)}
                             onClick={() => onStartScan(drive.rootPath)}
-                            title={`Reescanear ${drive.rootPath}`}
-                            aria-label={`Reescanear ${drive.rootPath}`}
+                            title={t("drives.rescan", { drive: drive.rootPath })}
+                            aria-label={t("drives.rescan", { drive: drive.rootPath })}
                           >
                             <RefreshCw size={12} />
                           </Button>
@@ -244,7 +255,7 @@ export function DrivesBento({
                             onClick={() => onExploreDrive(drive.rootPath)}
                           >
                             <FolderTree size={12} />
-                            Explorar
+                            {t("drives.explore")}
                           </Button>
                         </>
                       ) : (
@@ -255,7 +266,7 @@ export function DrivesBento({
                           onClick={() => onStartScan(drive.rootPath)}
                         >
                           <Play size={12} />
-                          {drive.available ? "Escanear" : "No disponible"}
+                          {drive.available ? t("drives.scan") : t("common.notAvailable")}
                         </Button>
                       )}
                     </div>

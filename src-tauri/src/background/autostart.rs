@@ -27,10 +27,7 @@ pub trait RunEntry {
 pub struct HkcuRun;
 
 fn failed(e: WIN32_ERROR) -> String {
-    format!(
-        "No se pudo cambiar el inicio con Windows: {}",
-        e.to_hresult().message()
-    )
+    crate::msg!("errors.autostart", e = e.to_hresult().message())
 }
 
 impl RunEntry for HkcuRun {

@@ -59,8 +59,7 @@ pub fn default_snapshot_path(drive_root: &str, volume_serial: u32) -> PathBuf {
 /// Atomically persists a versioned, LZ4-compressed, CRC32-checked binary snapshot of `ScanTree`.
 /// Automatically strips any `TOMBSTONE` or unreachable nodes during serialization so `.scidx` never bloats.
 pub fn save_volume_snapshot(tree: &ScanTree, index_dir: &Path) -> Result<PathBuf, String> {
-    fs::create_dir_all(index_dir)
-        .map_err(|e| format!("No se pudo crear carpeta de índice: {e}"))?;
+    fs::create_dir_all(index_dir).map_err(|e| format!("Could not create the index folder: {e}"))?;
     cleanup_stale_temp_snapshots(index_dir);
 
     let root_str = tree.root_path.to_string_lossy().into_owned();
@@ -73,11 +72,11 @@ pub fn save_volume_snapshot(tree: &ScanTree, index_dir: &Path) -> Result<PathBuf
 
     {
         let mut f = File::create(&tmp_path)
-            .map_err(|e| format!("Error creando archivo temporal de snapshot: {e}"))?;
+            .map_err(|e| format!("Error creating the temporary snapshot file: {e}"))?;
         f.write_all(&header)
             .and_then(|()| f.write_all(&compressed))
             .and_then(|()| f.sync_data())
-            .map_err(|e| format!("Error escribiendo snapshot: {e}"))?;
+            .map_err(|e| format!("Error writing the snapshot: {e}"))?;
     }
     drop(compressed);
 
@@ -158,7 +157,7 @@ fn atomic_replace_file(src: &Path, dst: &Path) -> Result<(), String> {
     }
     .map_err(|e| {
         let _ = fs::remove_file(src);
-        format!("MoveFileExW atómico falló: {e}")
+        format!("Atomic MoveFileExW failed: {e}")
     })
 }
 
@@ -168,8 +167,8 @@ pub fn load_volume_snapshot(
     path: &Path,
     expected_serial: Option<u32>,
 ) -> Result<(ScanTree, SnapshotMeta), String> {
-    let file = File::open(path).map_err(|e| format!("No se pudo abrir snapshot: {e}"))?;
-    let mmap = unsafe { Mmap::map(&file) }.map_err(|e| format!("mmap falló: {e}"))?;
+    let file = File::open(path).map_err(|e| format!("Could not open the snapshot: {e}"))?;
+    let mmap = unsafe { Mmap::map(&file) }.map_err(|e| format!("mmap failed: {e}"))?;
     let (raw, meta) = decode_snapshot_container(&mmap, expected_serial)?;
     // Unmap compressed file immediately before allocating SoA vectors
     drop(mmap);
@@ -192,21 +191,21 @@ fn decode_snapshot_container(
     expected_serial: Option<u32>,
 ) -> Result<(Vec<u8>, SnapshotMeta), String> {
     if bytes.len() < HEADER_LEN {
-        return Err("Snapshot truncado (cabecera incompleta).".to_string());
+        return Err("Truncated snapshot (incomplete header).".to_string());
     }
 
     if &bytes[0..8] != SNAPSHOT_MAGIC {
-        return Err("Snapshot inválido (magic incorrecto).".to_string());
+        return Err("Invalid snapshot (wrong magic).".to_string());
     }
     let version = u32::from_le_bytes(bytes[8..12].try_into().unwrap());
     if version != SNAPSHOT_VERSION {
-        return Err(format!("Versión de snapshot incompatible: v{version}"));
+        return Err(format!("Incompatible snapshot version: v{version}"));
     }
     let volume_serial = u32::from_le_bytes(bytes[12..16].try_into().unwrap());
     if let Some(exp) = expected_serial {
         if exp != 0 && volume_serial != exp {
             return Err(format!(
-                "Número de serie de volumen no coincide (esperado {exp:08X}, snapshot {volume_serial:08X})."
+                "Volume serial number mismatch (expected {exp:08X}, snapshot {volume_serial:08X})."
             ));
         }
     }
@@ -223,12 +222,12 @@ fn decode_snapshot_container(
     let computed_crc = crc32fast::hash(compressed);
     if computed_crc != stored_crc {
         return Err(format!(
-            "Checksum CRC32 corrupto (esperado {stored_crc:08X}, calculado {computed_crc:08X})."
+            "Corrupt CRC32 checksum (expected {stored_crc:08X}, computed {computed_crc:08X})."
         ));
     }
 
     let raw = lz4_flex::decompress(compressed, uncompressed_len)
-        .map_err(|e| format!("Descompresión LZ4 falló: {e}"))?;
+        .map_err(|e| format!("LZ4 decompression failed: {e}"))?;
     let meta = SnapshotMeta {
         version,
         volume_serial,
@@ -292,7 +291,7 @@ fn serialize_soa_payload(tree: &ScanTree) -> Result<Vec<u8>, String> {
             .collect(),
     };
     let tail_json =
-        serde_json::to_vec(&tail).map_err(|e| format!("Error serializando metadatos: {e}"))?;
+        serde_json::to_vec(&tail).map_err(|e| format!("Error serializing metadata: {e}"))?;
 
     let est = 16 + n * 55 + tree.name_pool.len() + tail_json.len();
     let mut out = Vec::with_capacity(est);
@@ -326,8 +325,7 @@ fn serialize_compacted_soa_payload(tree: &ScanTree) -> Result<Vec<u8>, String> {
     let old_len = tree.len();
     let hidden_or_tomb = NodeFlags::TOMBSTONE.bits();
     let mut remap = vec![NONE_NODE; old_len];
-    let mut order: Vec<NodeId> =
-        Vec::with_capacity(old_len.saturating_sub(tree.tombstone_count()));
+    let mut order: Vec<NodeId> = Vec::with_capacity(old_len.saturating_sub(tree.tombstone_count()));
 
     remap[0] = 0;
     order.push(0);
@@ -470,7 +468,7 @@ fn serialize_compacted_soa_payload(tree: &ScanTree) -> Result<Vec<u8>, String> {
             .collect(),
     };
     let tail_json =
-        serde_json::to_vec(&tail).map_err(|e| format!("Error serializando metadatos: {e}"))?;
+        serde_json::to_vec(&tail).map_err(|e| format!("Error serializing metadata: {e}"))?;
 
     let est = 16 + live_n * 55 + compact_pool.len() + tail_json.len();
     let mut out = Vec::with_capacity(est);
@@ -532,7 +530,7 @@ fn serialize_compacted_soa_payload(tree: &ScanTree) -> Result<Vec<u8>, String> {
 
 fn read_bytes<'a>(buf: &'a [u8], pos: &mut usize, count: usize) -> Result<&'a [u8], String> {
     if *pos + count > buf.len() {
-        return Err("Payload de snapshot truncado.".to_string());
+        return Err("Truncated snapshot payload.".to_string());
     }
     let slice = &buf[*pos..*pos + count];
     *pos += count;
@@ -594,7 +592,7 @@ fn deserialize_soa_payload(buf: &[u8], meta: &SnapshotMeta) -> Result<ScanTree, 
     let tail_bytes = read_bytes(buf, &mut pos, tail_len)?;
 
     let mut tail: SnapshotTailMeta = serde_json::from_slice(tail_bytes)
-        .map_err(|e| format!("Error deserializando tail de snapshot: {e}"))?;
+        .map_err(|e| format!("Error deserializing the snapshot tail: {e}"))?;
     tail.stats.engine_mode = ScanEngineMode::SnapshotCached;
 
     let mut tree = ScanTree::new(

@@ -35,7 +35,7 @@ pub async fn cmd_preinstalled_remove(
     state: State<'_, AppState>,
 ) -> Result<Vec<RemovalOutcome>, String> {
     if full_names.is_empty() || full_names.len() > MAX_BATCH {
-        return Err("Selección no válida.".to_string());
+        return Err("[[errors.invalidSelection]]".to_string());
     }
     let queue = state.reconcile_queue.clone();
     let cache = state.apps_cache.clone();

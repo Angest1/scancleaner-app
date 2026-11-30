@@ -1,0 +1,2207 @@
+{
+  "app": {
+    "configureService": "Configurar servicio MFT",
+    "emptying": "Vaciando en segundo plano ({completed}/{total} lotes)…",
+    "scheduledDone": "Limpieza programada terminada. Revisa el historial.",
+    "synced": "Unidades e índice actualizados.",
+    "uninstallDetected": "Desinstalación detectada: inventario de aplicaciones actualizado.",
+    "unresponsive": "ScanCleaner ya está abierta pero no responde. Ciérrala desde el Administrador de tareas y vuelve a intentarlo.",
+    "windowTitle": "ScanCleaner — Analizador de discos, limpiador y debloater"
+  },
+  "apps": {
+    "all": "Todas",
+    "app": "Aplicación",
+    "component": {
+      "appInstaller": "Instalador de aplicación",
+      "language": "Idioma de Windows",
+      "library": "Biblioteca compartida",
+      "lockScreen": "Pantalla de bloqueo",
+      "security": "Seguridad de Windows",
+      "shell": "Componente de la shell",
+      "signIn": "Inicio de sesión",
+      "windows": "Componente de Windows",
+      "wsl": "Subsistema de Windows para Linux"
+    },
+    "count_one": "{count} app",
+    "count_other": "{count} apps",
+    "details": "Ver detalles de la aplicación",
+    "detailsOf": "Detalles de {name}",
+    "empty": "Sin aplicaciones coincidentes",
+    "emptyHint": "Ajusta el término de búsqueda o cambia el filtro de origen.",
+    "estimated": "Estimado",
+    "estimatedByRegistry": "Estimado por Registro",
+    "installFolder": "Carpeta de instalación",
+    "leftovers": "Restos detectados tras desinstalar (nivel Revisar)",
+    "loading": "Consultando inventario de aplicaciones instaladas…",
+    "loadingHint": "Leyendo Registro Win32, paquetes Store/MSIX y tamaños desde los volúmenes indexados.",
+    "lock": {
+      "library": "Biblioteca que usan otras apps.",
+      "needed": "Otra app depende de este paquete.",
+      "protected": "Protegido: {what}.",
+      "system": "Paquete del sistema.",
+      "unidentified": "Paquete no identificado."
+    },
+    "measured": "Medido",
+    "measuredOnDisk": "Medido en disco",
+    "notAvailableShort": "N/D",
+    "origin": "Origen",
+    "resetFilters": "Restablecer filtros",
+    "restorePoint": "ScanCleaner: antes de desinstalar apps",
+    "restricted": "Restringido",
+    "restrictedAccess": "Acceso restringido",
+    "reviewLeftovers": "Revisar en Dry-run",
+    "search": "Buscar aplicación o editor",
+    "searchPlaceholder": "Buscar aplicación o editor…",
+    "size": "Tamaño",
+    "subtitle": "Inventario combinado Win32 y Microsoft Store / MSIX resuelto al instante desde el índice en memoria.",
+    "summary_one": "Resumen visual ({count} app · {size})",
+    "summary_other": "Resumen visual ({count} apps · {size})",
+    "title": "Aplicaciones instaladas",
+    "top6": "Top 6 aplicaciones más pesadas",
+    "uninstall": {
+      "settingsOpened": "Se abrió Configuración de Windows (Aplicaciones instaladas).",
+      "started": "Desinstalador nativo iniciado: {exe}"
+    },
+    "uninstallCommand": "Comando de desinstalación nativo",
+    "uninstallNative": "Desinstalar (nativo)",
+    "unknownPublisher": "Editor desconocido",
+    "version": "Versión",
+    "watching": "{message} (vigilando finalización automática en el Registro…)",
+    "windowsSettings": "Configuración de Windows"
+  },
+  "background": {
+    "ask": "Preguntar",
+    "close": {
+      "body": "En la bandeja, ScanCleaner mantiene el índice al día y te avisa si queda poco espacio. Las limpiezas programadas se ejecutan en ambos casos.",
+      "remember": "Recordar mi elección",
+      "rememberHint": "Puedes cambiarla en Ajustes, en «Segundo plano».",
+      "title": "¿Qué quieres hacer al cerrar la ventana?"
+    },
+    "closingWhenDone": "ScanCleaner se cerrará al terminar.",
+    "exit": "Salir",
+    "keepIndex": "Mantener el índice actualizado en segundo plano",
+    "keepIndexHint": "Si lo desactivas, la bandeja solo muestra el ícono y los cambios se sincronizan al abrir la ventana.",
+    "lowSpace": {
+      "enable": "Avisar cuando el espacio libre sea bajo",
+      "enableHint": "Solo en la bandeja. Se usa el límite mayor de los dos, y como máximo un aviso al día por unidad salvo que siga bajando.",
+      "general": "Límite general",
+      "lessThan": "Menos de",
+      "limitOf": "Límite de {drive}",
+      "orLessThan": "o de",
+      "own": "Límite propio para {drive}",
+      "title": "Poco espacio",
+      "warn": "Avisar"
+    },
+    "minimize": "Minimizar a la bandeja",
+    "minimizeToTray": "Minimizar a la bandeja en vez de a la barra de tareas",
+    "onClose": "Al cerrar la ventana",
+    "openStartupApps": "Abrir aplicaciones de inicio",
+    "quickClean": {
+      "body": "Se liberarán unos <b>{size}</b>. Solo se eliminan elementos de nivel seguro del perfil predeterminado.",
+      "clean": "Limpiar ahora",
+      "title": "Limpieza rápida"
+    },
+    "quickCleanRunning": "Limpieza rápida en curso. Te avisaremos al terminar.",
+    "quitBusy": {
+      "body": "El ítem que se está limpiando siempre se completa. Si la detienes, los demás no se tocan; una operación con la Papelera es un solo ítem.",
+      "stop": "Detener después del ítem actual",
+      "title": "Hay una limpieza en curso",
+      "wait": "Esperar a que termine"
+    },
+    "startWithWindows": "Iniciar con Windows",
+    "startWithWindowsHint": "Arranca en la bandeja, sin ventana.",
+    "startupDisabled": "El inicio de ScanCleaner está desactivado en el Administrador de tareas. Solo tú puedes volver a activarlo ahí.",
+    "subtitle": "Las limpiezas programadas se ejecutan aunque ScanCleaner esté cerrada.",
+    "title": "Segundo plano"
+  },
+  "blacklist": {
+    "androidSdk": "Android SDK solo puede limpiarse mediante `sdkmanager --uninstall`, nunca borrado manual.",
+    "database": "Lista negra 'nunca': carpeta de base de datos local ({dbName}).",
+    "dockerCommand": "Lista negra 'nunca': prohibido usar --volumes o docker volume prune.",
+    "dockerVolumes": "Lista negra 'nunca': volúmenes o discos virtuales de Docker/WSL protegidos.",
+    "mongodb": "Lista negra 'nunca': carpeta de datos de MongoDB (data\\db).",
+    "neverLevel": "Regla '{rule}' tiene nivel 'nunca' y no puede ejecutarse.",
+    "path": "Lista negra 'nunca': ruta protegida ({exact}).",
+    "pattern": "Lista negra 'nunca': coincide con patrón protegido ({pat}).",
+    "sourceCode": "Lista negra 'nunca': archivo de código fuente (.{extLow})."
+  },
+  "categories": {
+    "all": "Todas las categorías",
+    "byFileType": "Por tipo de archivo",
+    "byOrigin": "Por origen",
+    "byType": "Por tipo",
+    "collapse": "Contraer {label}",
+    "empty": "Escanea una unidad para visualizar el desglose por categorías.",
+    "expand": "Expandir {label}",
+    "group": "Agrupar categorías",
+    "origin": {
+      "browserCache": "Cachés de navegadores",
+      "devArtifact": "Artefactos de desarrollo",
+      "downloads": "Descargas",
+      "installedApps": "Aplicaciones instaladas",
+      "recycleBin": "Papelera de reciclaje",
+      "system": "Sistema Windows",
+      "temp": "Temporales",
+      "userOther": "Archivos de usuario"
+    },
+    "rule": {
+      "sistema": "Sistema"
+    },
+    "totalMeasured": "Total medido:",
+    "type": {
+      "archives": "Comprimidos",
+      "audio": "Audio",
+      "code": "Código y datos",
+      "documents": "Documentos",
+      "executables": "Ejecutables e instaladores",
+      "image": "Imágenes",
+      "other": "Otros",
+      "video": "Videos"
+    }
+  },
+  "charts": {
+    "empty": "Sin datos suficientes para graficar."
+  },
+  "cleaner": {
+    "analyzing": "Analizando…",
+    "categories": "Categorías de limpieza",
+    "clearFilter": "Limpiar filtro",
+    "days": "Días",
+    "empty": "Sin elementos en esta vista",
+    "emptyBin": "Vaciar Papelera",
+    "emptyHint": "Ajusta el filtro, cambia la categoría en el árbol izquierdo o modifica los umbrales.",
+    "filterPlaceholder": "Filtrar por nombre o ruta…",
+    "group": {
+      "large": "Archivos grandes y antiguos",
+      "systemTemp": "Temporales del sistema",
+      "userTemp": "Temporales de usuario"
+    },
+    "loading": "Analizando candidatos de limpieza segura…",
+    "loadingHint": "Consultando índices precalculados, cachés de navegadores y Papelera.",
+    "minMb": "Mín. MB",
+    "preview": "Previsualizar ({count} · {size})",
+    "previewCleanup": "Previsualizar limpieza",
+    "reanalyze": "Reanalizar",
+    "recycleBin": "Papelera:",
+    "runningBrowsers": "Navegadores en ejecución: <b>{browsers}</b>. Cierra el navegador antes de limpiar su caché para evitar bloqueos.",
+    "subtitle": "Navega por categorías desde el árbol izquierdo. Todo pasa por Dry-run y Papelera por defecto.",
+    "title": "Limpieza segura"
+  },
+  "cleanup": {
+    "candidate": {
+      "artifact": "Artefacto {name}",
+      "composerCache": "Caché de Composer",
+      "firefoxCache": "Mozilla Firefox — Caché",
+      "npmCache": "Caché de npm",
+      "pipCache": "Caché de pip",
+      "pnpmStore": "Store de pnpm",
+      "systemTemp": "Archivos temporales del sistema (C:\\Windows\\Temp)",
+      "userTemp": "Archivos temporales del usuario (%TEMP%)"
+    },
+    "gate": {
+      "missing": "La regla ya no existe en el catálogo.",
+      "needsElevatedTask": "Requiere la tarea elevada.",
+      "never": "Nivel 'nunca': prohibido limpiar.",
+      "notElevatedTask": "No pertenece a la tarea elevada.",
+      "notSchedulable": "La regla no se puede programar.",
+      "notVerified": "No verificada en esta versión de Windows.",
+      "review": "Nivel 'revisar': requiere tu revisión."
+    },
+    "modal": {
+      "blocked_one": "{count} bloqueado por seguridad",
+      "blocked_other": "{count} bloqueados por seguridad",
+      "confirm": "Confirmar y ejecutar limpieza",
+      "confirmPermanent": "Confirmo que deseo eliminar estos elementos permanentemente sin pasar por la Papelera.",
+      "counts": "Completados: {completed} · Fallidos: {failed} · Bloqueados: {blocked}",
+      "deleting": "Eliminando elementos de forma permanente…",
+      "emptyingBin": "Vaciando Papelera de reciclaje…",
+      "estimated": "(estimado: {size})",
+      "guardrails": "Rutas bloqueadas por Guardrails",
+      "method": "Método de eliminación",
+      "permanent": "Borrado permanente",
+      "preview": "Vista previa de limpieza (Dry-run)",
+      "processing": "Procesando limpieza de forma segura…",
+      "ready_one": "{count} elemento listo",
+      "ready_other": "{count} elementos listos",
+      "realFreed": "Espacio liberado real:",
+      "recycleBin": "Papelera (Seguro)",
+      "result": "Resultado de limpieza",
+      "running": "Ejecutando limpieza…",
+      "sendingToBin": "Enviando elementos a la Papelera…",
+      "summary": "Resumen a liberar"
+    },
+    "phase": {
+      "batch": "Procesando lote de limpieza…",
+      "deleting": "Eliminando de forma segura…",
+      "emptyingBin": "Vaciando Papelera de reciclaje…",
+      "measuring": "Midiendo espacio liberado y guardando auditoría…",
+      "registering": "Registrando elementos en Papelera…",
+      "sendingToBin_one": "Enviando {count} elemento a la Papelera…",
+      "sendingToBin_other": "Enviando {count} elementos a la Papelera…",
+      "validating": "Validando guardrails de limpieza…"
+    },
+    "warning": {
+      "activeProject": "Modificado hace menos de 7 días (proyecto activo).",
+      "adminRequired": "Requiere permisos de administrador para limpiar.",
+      "browserOpen": "{browser} está abierto; ciérralo para liberar todos los archivos.",
+      "needsAdmin": "Requiere permisos de administrador.",
+      "permanent": "Modo de borrado PERMANENTE seleccionado: los archivos no podrán recuperarse desde la Papelera."
+    }
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "clearSearch": "Limpiar búsqueda",
+    "close": "Cerrar",
+    "closeDialog": "Cerrar diálogo",
+    "closeInspector": "Cerrar inspector",
+    "closeNotification": "Cerrar notificación",
+    "comfortable": "Cómoda",
+    "comfortableView": "Vista cómoda",
+    "compact": "Compacta",
+    "compactView": "Vista compacta",
+    "copyPath": "Copiar ruta completa",
+    "copyPathOf": "Copiar ruta {path}",
+    "darkMode": "Cambiar a modo oscuro",
+    "days": "días",
+    "deselectAll": "Deseleccionar todo",
+    "deselectView": "Deseleccionar vista",
+    "hide": "Ocultar",
+    "lightMode": "Cambiar a modo claro",
+    "notAvailable": "No disponible",
+    "pathCopied": "Ruta copiada",
+    "readyForDryRun_one": "<b>{count}</b> elemento seleccionado · <c>{size}</c> listos para Dry-run",
+    "readyForDryRun_other": "<b>{count}</b> elementos seleccionados · <c>{size}</c> listos para Dry-run",
+    "refresh": "Actualizar",
+    "review": "Revisar",
+    "rowDensity": "Densidad de filas",
+    "safe": "Seguro",
+    "selectView": "Seleccionar vista"
+  },
+  "dev": {
+    "blocked": {
+      "detectorRoot": "Bloqueado por seguridad: ruta raíz de detector especializado.",
+      "sdkmanager": "Requiere Android SDK Command-line Tools (`sdkmanager`). Nunca se borra manualmente."
+    },
+    "candidate": {
+      "avd": "Emulador Android (AVD) — {avdName}",
+      "gradleWrapper": "Gradle Wrapper antiguo — {name}",
+      "items_one": "{name} ({count} elemento)",
+      "items_other": "{name} ({count} elementos)",
+      "logs_one": "{name} ({count} archivo .log)",
+      "logs_other": "{name} ({count} archivos .log)",
+      "oldIde": "Versión antigua de IDE — {name}",
+      "oldVersions_one": "{name} ({count} versión antigua)",
+      "oldVersions_other": "{name} ({count} versiones antiguas)",
+      "orphanFolders_one": "{name} ({count} carpeta huérfana)",
+      "orphanFolders_other": "{name} ({count} carpetas huérfanas)"
+    },
+    "charts": {
+      "items_one": "{count} ítem",
+      "items_other": "{count} ítems",
+      "recoverable": "Recuperable",
+      "reviewLevel": "Nivel Revisar",
+      "safeLevel": "Nivel Seguro",
+      "title": "Distribución recuperable (Seguro vs. Revisar y por ecosistema)"
+    },
+    "docker": {
+      "hide": "Ocultar instrucciones",
+      "show": "Ver instrucciones",
+      "step1": "1. Cierra Docker Desktop completamente.",
+      "step2": "2. En PowerShell (Administrador), detén WSL: `wsl --shutdown`",
+      "step3": "3. Localiza tu disco virtual (usualmente `%LOCALAPPDATA%\\Docker\\wsl\\disk\\docker_data.vhdx` o `...\\wsl\\data\\ext4.vhdx`).",
+      "step4": "4. Si tienes Hyper-V: `Optimize-VHD -Path \"<ruta.vhdx>\" -Mode Full`",
+      "step5": "5. Sin Hyper-V (usando diskpart): `diskpart` → `select vdisk file=\"<ruta.vhdx>\"` → `attach vdisk readonly` → `compact vdisk` → `detach vdisk` → `exit`.",
+      "title": "Compactación de disco virtual Docker / WSL (acción aparte)",
+      "vhdxNotice": "El disco virtual de Docker/WSL (ext4.vhdx) NO reduce su tamaño automáticamente tras ejecutar `docker prune`. Para recuperar el espacio físico en Windows, compacta el VHDX aparte."
+    },
+    "modal": {
+      "blacklisted": "Bloqueados por lista negra inmutable",
+      "blocked_one": "{count} bloqueado por lista negra",
+      "blocked_other": "{count} bloqueados por lista negra",
+      "confirm": "Confirmar y ejecutar Limpieza Dev",
+      "counts": "Completados: {completed} · Omitidos/Bloqueados: {skipped} · Fallidos: {failed}",
+      "dryRun": "Dry-run obligatorio — Limpieza Dev",
+      "estimate": "Espacio estimado a recuperar",
+      "inProgress": "Limpieza en progreso — espera a que finalicen los comandos oficiales…",
+      "itemResult": "Método: {method} · Liberado: {freed}",
+      "permanent": "Borrado permanente (staging + vaciado en segundo plano)",
+      "recycleBin": "Papelera de reciclaje",
+      "result": "Resultado — Limpieza Dev",
+      "running": "Ejecutando Limpieza Dev…",
+      "runningPlan": "Ejecutando plan de Limpieza Dev…",
+      "runningPlanHint": "Las carpetas grandes se vacían en segundo plano y los comandos oficiales se ejecutan con protección anti-bloqueo.",
+      "useRecycleBin": "Enviar borrados de carpetas a la Papelera cuando la regla lo permita (más lento en árboles grandes como <code>node_modules</code>)"
+    },
+    "note": {
+      "vhdx": "Nota: si el archivo .vhdx de Docker/WSL no redujo su tamaño físico, compacta el VHDX con las instrucciones de la tarjeta Docker."
+    },
+    "phase": {
+      "cleaning": "Limpiando: {name}",
+      "command": "Ejecutando comando: {cmdLabel}",
+      "completed": "Completado: {name}",
+      "done": "Limpieza completada",
+      "finished": "Finalizado: {name}",
+      "measuring": "Midiendo espacio liberado y registrando auditoría…",
+      "preparing": "Preparando plan de limpieza Dev…"
+    },
+    "roots": {
+      "add": "Agregar",
+      "hint": "Solo se escanean estas carpetas (nunca el disco completo ni dentro de artefactos o symlinks).",
+      "minAge": "Antigüedad mín. (días)",
+      "path": "Ruta de carpeta de proyectos",
+      "pick": "Elegir carpeta...",
+      "placeholder": "O pega una ruta (ej. D:\\proyectos)",
+      "remove": "Quitar raíz",
+      "removeRoot": "Quitar raíz {root}",
+      "title": "Raíces de proyectos para artefactos (node_modules, vendor, .venv, build, target)"
+    },
+    "row": {
+      "blockReason": "Motivo de bloqueo",
+      "category": "Categoría: {category}",
+      "computedOnRun": "Calculado al ejecutar",
+      "details": "Ver detalles y comando",
+      "estimatedSize": "Tamaño estimado",
+      "fullPath": "Ruta completa",
+      "howToRegenerate": "Cómo regenerar",
+      "inspect": "Inspeccionar {name}",
+      "noGit": "Sin repo Git",
+      "officialCommand": "Comando oficial",
+      "regeneration": "Regeneración:",
+      "unchanged_one": "Sin cambios hace {count} d",
+      "unchanged_other": "Sin cambios hace {count} d",
+      "warning": "Advertencia"
+    },
+    "skipped": {
+      "process": "Omitido: proceso bloqueante en ejecución ({processes})."
+    },
+    "view": {
+      "all": "Todos",
+      "allEcosystems": "Todos los ecosistemas",
+      "deselect": "Deseleccionar",
+      "dryRun": "Dry-run ({count} · {size})",
+      "ecosystems": "Ecosistemas Dev",
+      "empty": "Sin elementos limpiables",
+      "emptyHint": "No se detectaron artefactos ni cachés con los filtros y categoría actual.",
+      "filterByLevel": "Filtrar candidatos por nivel",
+      "loading": "Escaneando artefactos y cachés de desarrollo…",
+      "loadingHint": "Evaluando índices precalculados, detectores especializados y git check-ignore.",
+      "openDryRun": "Abrir Dry-run",
+      "rescan": "Reescanear",
+      "runningProcesses": "Procesos activos detectados: <b>{processes}</b>. Las reglas bloqueadas se omitirán automáticamente sin forzar cierres.",
+      "scanning": "Escaneando…",
+      "searchPlaceholder": "Buscar regla, herramienta o ruta…",
+      "subtitle": "Solo archivos regenerables y cachés de desarrollo. Lista negra inmutable activa (nunca toca código fuente, .git, .env, keystores ni volúmenes Docker).",
+      "title": "Limpieza Dev"
+    },
+    "warning": {
+      "activeProcess": "{name}: proceso activo ({processes}) — se omitirá si sigue corriendo al ejecutar.",
+      "blockingProcess": "Proceso bloqueante activo ({processes}); ciérralo o se omitirá al ejecutar.",
+      "blockingProcessSkip": "Proceso bloqueante activo ({processes}); se omitirá si sigue corriendo.",
+      "dismAdmin": "Requiere reiniciar como administrador para ejecutar DISM.",
+      "dockerOff": "Docker Desktop / daemon no está iniciado; ábrelo para analizar y limpiar.",
+      "noCli": "CLI oficial no encontrado en PATH; se usará borrado directo de la caché.",
+      "noGit": "Sin repo Git: verifica que no contenga archivos manuales.",
+      "rootMissing": "Raíz de proyectos no encontrada o inaccesible: {path}",
+      "rootReparse": "Raíz omitida por ser symlink/junction: {path}",
+      "sdkNoTools": "Android SDK detectado sin `cmdline-tools` (`sdkmanager`). Los componentes antiguos del SDK solo pueden desinstalarse mediante `sdkmanager --uninstall`."
+    }
+  },
+  "drives": {
+    "empty": "No se detectaron unidades",
+    "emptyHint": "Actualiza la lista o habilita las unidades de red si deseas analizar volúmenes remotos.",
+    "explore": "Explorar",
+    "fixed": "Disco fijo",
+    "free": "Libre:",
+    "includeNetwork": "Incluir unidades de red",
+    "network": "Unidad de red",
+    "refreshDrives": "Actualizar unidades",
+    "refreshing": "Actualizando…",
+    "removable": "Unidad removible",
+    "rescan": "Reescanear {drive}",
+    "scan": "Escanear",
+    "scanDrive": "Escanear unidad",
+    "scanProgress": "{files} archivos · {dirs} carpetas · {size} · {time}",
+    "scanningDrive": "Escaneando unidad <code>{drive}</code>",
+    "selectHint": "Selecciona una unidad para analizar su estructura, categorías y oportunidades de limpieza.",
+    "starting": "Iniciando enumeración de archivos…",
+    "subtitle": "Estado en tiempo real y escaneo rápido en un clic.",
+    "syncing": "Sincronizando…",
+    "syncingLive": "Sincronizando unidades e índice en vivo…",
+    "syncingLiveHint": "Verificando espacio libre real y cambios recientes en tus volúmenes.",
+    "title": "Unidades de almacenamiento",
+    "total": "Total: {size} ({percent})",
+    "used": "Usado:"
+  },
+  "elevation": {
+    "adminUser": "Administrador ({username})",
+    "elevated": "Ejecutando con privilegios elevados",
+    "restart": "Reiniciar como administrador",
+    "restartDrive": "Reiniciar como administrador ({drive})",
+    "standard": "Ejecución estándar sin privilegios",
+    "standardUser": "Estándar ({username}) — Clic para reiniciar como administrador",
+    "user": "Usuario"
+  },
+  "errors": {
+    "appClosing": "La app se está cerrando.",
+    "apps": {
+      "badUninstallCommand": "No se pudo interpretar el comando de desinstalación.",
+      "invalidPackage": "Paquete no válido.",
+      "list": "Error listando aplicaciones: {e}",
+      "noUninstallString": "Esta aplicación no expone UninstallString; usa Configuración de Windows.",
+      "notInstalled": "El paquete ya no está instalado.",
+      "openAppsSettings": "No se pudo abrir ms-settings:appsfeatures.",
+      "uninstallerFailed": "No se pudo iniciar el desinstalador nativo (código {code})."
+    },
+    "autostart": "No se pudo cambiar el inicio con Windows: {e}",
+    "cleaningInProgress": "Ya hay una limpieza en curso.",
+    "cleanup": {
+      "aborted": "Operación abortada por Windows.",
+      "analyze": "Error analizando candidatos de limpieza: {e}",
+      "deleteItem": "DeleteItem falló: {e}",
+      "emptyBin": "SHEmptyRecycleBinW error: {hr}",
+      "fileGone": "El archivo ya no existe.",
+      "fileOperation": "IFileOperation fallback error: {e}",
+      "fileOperationInit": "Error inicializando IFileOperation: {e}",
+      "permanentNeedsConfirmation": "El borrado permanente requiere confirmación explícita.",
+      "planExpired": "El plan de limpieza expiró o ya fue ejecutado.",
+      "preview": "Error generando vista previa: {e}",
+      "recycleRejected": "La Papelera rechazó el elemento: {e}",
+      "run": "Error ejecutando limpieza: {e}",
+      "shellItem": "No se pudo crear IShellItem: {e}",
+      "staThread": "Hilo STA de limpieza falló inesperadamente.",
+      "stillOnDisk": "El elemento sigue en disco tras solicitar Papelera."
+    },
+    "delegate": {
+      "invalidRequest": "Solicitud no válida.",
+      "noAnswer": "La app abierta no responde.",
+      "otherAccount": "El pipe pertenece a otra cuenta.",
+      "timeout": "La app no terminó la limpieza a tiempo.",
+      "tooLarge": "Mensaje demasiado grande.",
+      "unexpected": "Respuesta inesperada de la app."
+    },
+    "delete": {
+      "cancelled": "Borrado cancelado por el usuario.",
+      "createSubfolder": "No se pudo crear subcarpeta trash: {e}",
+      "createTemp": "No se pudo crear carpeta temporal de borrado: {e}",
+      "deleteFile": "DeleteFileW falló en {path}: {e}",
+      "removeDirectory": "RemoveDirectoryW falló en {path}: {e}",
+      "rename": "Rename instantáneo a .scancleaner-trash falló: {e}",
+      "reparseBeforeRename": "Reparse point bloqueado antes de renombrar a trash.",
+      "reparseParallel": "Reparse point bloqueado durante borrado paralelo.",
+      "volume": "No se pudo determinar el volumen de {path}"
+    },
+    "dev": {
+      "emptyCommand": "Comando vacío.",
+      "exitCode": "Código de salida {code}",
+      "folderPicker": "Error abriendo selector de carpetas: {e}",
+      "noCommand": "Sin comando configurado.",
+      "planExpired": "El plan de Limpieza Dev expiró o ya fue ejecutado.",
+      "preview": "Error generando dry-run Dev: {e}",
+      "programNotFound": "No se encontró el ejecutable '{program}'.",
+      "reparseSkipped": "Reparse point omitido: {path}",
+      "ruleNotRegistered": "Regla no registrada en el catálogo oficial.",
+      "run": "Error ejecutando Limpieza Dev: {e}",
+      "scan": "Error ejecutando escaneo Dev: {e}",
+      "timeout": "Tiempo de espera agotado ({seconds}s) ejecutando '{program}'.",
+      "toolNotFound": "Herramienta '{prog}' no encontrada en PATH."
+    },
+    "elevated": {
+      "createTask": "No se pudo crear la tarea elevada.",
+      "deleteTask": "No se pudo eliminar la tarea elevada.",
+      "invalidArgument": "Argumento no válido.",
+      "linkSkipped": "Enlace omitido: {path}",
+      "noAdminRules": "El perfil no incluye ninguna regla de administrador.",
+      "noPrivileges": "Sin privilegios.",
+      "notAvailable": "No disponible en la tarea elevada.",
+      "notUsed": "No se usa en la tarea elevada.",
+      "otherAccount": "Otra cuenta.",
+      "pathMoved": "La ruta cambió de sitio: {path}",
+      "realPath": "No se pudo resolver la ruta real.",
+      "rejectedTask": "La tarea elevada se rechazó: debe crearla la misma cuenta, con un perfil válido y la app instalada en una carpeta protegida.",
+      "stillRunning": "La acción elevada sigue en curso; compruébalo en unos segundos.",
+      "tooDeep": "Carpeta demasiado profunda.",
+      "unsafeLocation": "No disponible: la app no está instalada en una carpeta protegida (Archivos de programa). Un ejecutable que otro proceso pueda reemplazar no debe correr con privilegios de administrador."
+    },
+    "elevation": {
+      "exe": "No se pudo resolver el ejecutable actual: {e}",
+      "rejected": "Elevación UAC cancelada o rechazada: {e}"
+    },
+    "filePicker": "Error abriendo selector de archivos: {e}",
+    "gaming": {
+      "exportFailed": "No se pudo guardar el archivo: {e}",
+      "gameRunning": "Hay un juego o una aplicación a pantalla completa en curso. Ciérralo y vuelve a intentarlo.",
+      "invalidDays": "El número de días no es válido.",
+      "noAdapters": "Sin adaptadores de hardware.",
+      "noDisplays": "Sin pantallas activas.",
+      "noFrequency": "Windows no dio la frecuencia actual.",
+      "noLink": "Ese acceso no existe.",
+      "noMode": "Windows no dio el modo actual.",
+      "noStep": "Ese paso no existe.",
+      "noWindowsFolder": "No se encontró la carpeta de Windows.",
+      "notVerified": "Este acceso aún no se ha verificado en tu versión de Windows.",
+      "progressRead": "No se pudo leer el progreso guardado: {e}",
+      "sourceUnknown": "Ese enlace no está en el catálogo.",
+      "tooManyExports": "Ya hay demasiadas exportaciones de hoy en esa carpeta.",
+      "toolMissing": "Esa herramienta de Windows no está disponible."
+    },
+    "history": {
+      "snapshotNotFound": "Snapshot {id} no encontrado"
+    },
+    "invalidDrive": "Unidad no válida: {drive}",
+    "invalidSelection": "Selección no válida.",
+    "notificationRegister": "No se pudo registrar la notificación: {e}",
+    "openExplorer": "No se pudo abrir el Explorador: {e}",
+    "openLogs": "No se pudo abrir la carpeta de logs: {e}",
+    "openUri": "No se pudo abrir {uri}.",
+    "pathGone": "La ruta ya no existe en disco.",
+    "pathMissing": "La ruta ya no existe.",
+    "picker": {
+      "fileInit": "No se pudo inicializar el selector de archivos: {e}",
+      "fileRead": "No se pudo leer el archivo seleccionado: {e}",
+      "fileThread": "El hilo del selector de archivos falló inesperadamente.",
+      "folderInit": "No se pudo inicializar el selector de carpetas: {e}",
+      "folderRead": "No se pudo leer la carpeta seleccionada: {e}",
+      "folderThread": "El hilo del selector de carpetas falló inesperadamente.",
+      "options": "No se pudieron configurar opciones del diálogo: {e}",
+      "path": "No se pudo obtener la ruta: {e}"
+    },
+    "profile": {
+      "cannotSchedule": "La regla '{rule}' no se puede programar.",
+      "dayOfMonth": "El día del mes debe estar entre 1 y 28.",
+      "delay": "El retraso tras iniciar sesión es demasiado largo.",
+      "duplicateRule": "Regla repetida en el perfil: {rule}",
+      "freePercent": "El porcentaje de espacio libre debe estar entre 1 y 99.",
+      "hour": "Hora de programación no válida.",
+      "idleMinutes": "Los minutos de inactividad deben estar entre 1 y 999.",
+      "invalidId": "Identificador de perfil no válido.",
+      "limit": "El límite de duración debe estar entre 5 minutos y 24 horas.",
+      "maxRetries": "Los reintentos no pueden ser más de {max}.",
+      "minAge": "La antigüedad de '{rule}' debe ser de al menos {min} h.",
+      "nameLength": "El nombre del perfil debe tener entre 1 y 60 caracteres.",
+      "noDays": "Elige al menos un día de la semana.",
+      "notFound": "Perfil no encontrado.",
+      "promoteConfirm": "La promoción exige confirmación explícita.",
+      "promoteOnlyReview": "Solo se pueden promover reglas de nivel revisar.",
+      "promoteSaveFirst": "Guarda el perfil con la regla antes de promoverla.",
+      "retryWait": "La espera entre reintentos debe estar entre 5 y 240 minutos.",
+      "tooMany": "Has alcanzado el máximo de perfiles.",
+      "tooManyRules": "El perfil tiene demasiadas reglas.",
+      "unknownRule": "Regla desconocida: {rule}",
+      "unknownRuleId": "Regla desconocida: {ruleId}"
+    },
+    "protection": {
+      "emptyPattern": "El patrón o ruta no puede estar vacío.",
+      "entryNotFound": "Entrada de usuario no encontrada.",
+      "factoryEntry": "Las entradas críticas de fábrica no se pueden eliminar.",
+      "invalid": "La lista de rutas protegidas no es válida: {e}",
+      "read": "No se pudo leer la lista de rutas protegidas: {e}"
+    },
+    "quickClean": {
+      "expired": "La notificación ya no es válida.",
+      "noSafeRules": "El perfil predeterminado no tiene reglas seguras."
+    },
+    "recycle": {
+      "gone": "El elemento ya no está en la Papelera.",
+      "stillThere": "El elemento sigue en la Papelera.",
+      "thread": "El hilo de la Papelera falló."
+    },
+    "restorePoint": {
+      "disabled": "La protección del sistema está desactivada: Windows no crea puntos de restauración.",
+      "failed": "Windows no pudo crear el punto de restauración."
+    },
+    "scan": {
+      "failed": "Error ejecutando el escaneo: {e}",
+      "noDrives": "No se detectaron unidades locales disponibles.",
+      "nodeOutOfRange": "Nodo fuera de rango.",
+      "none": "No hay ningún escaneo activo."
+    },
+    "scheduled": {
+      "alreadyRunning": "Ya hay una limpieza programada en curso.",
+      "configInvalid": "La configuración de limpieza programada no es válida: {e}",
+      "configRead": "No se pudo leer la configuración: {e}",
+      "inUse": "En uso o modificado desde el análisis.",
+      "noResult": "El pipeline no devolvió resultado.",
+      "notTrash": "No es una carpeta de borrado pendiente.",
+      "profileInactive": "El perfil no existe o no está activo.",
+      "unknownPage": "Página desconocida.",
+      "unknownRun": "Ejecución desconocida."
+    },
+    "service": {
+      "badDrive": "Letra de unidad inválida.",
+      "badFrame": "Frame de respuesta inválido.",
+      "badJson": "Respuesta JSON inválida: {e}",
+      "exitCode": "La acción elevada terminó con el código {other}.",
+      "notService": "El servidor del pipe no es el servicio de indexación.",
+      "pipe": "Servicio de indexación no disponible: {e}",
+      "protocolLimit": "El snapshot supera el límite del protocolo.",
+      "read": "Error leyendo respuesta del servicio: {e}",
+      "readSnapshot": "Error leyendo snapshot del servicio: {e}",
+      "scanBusy": "Ya hay un escaneo MFT en curso.",
+      "scanCancelled": "Escaneo MFT cancelado.",
+      "send": "Error enviando solicitud al servicio: {e}",
+      "snapshotTooLarge": "Snapshot del servicio excede el límite máximo.",
+      "stillRunning": "La acción elevada sigue en curso; comprueba el estado en unos segundos.",
+      "unavailable": "Servicio de indexación no disponible o de otra versión.",
+      "unexpectedScan": "Respuesta inesperada del servicio MFT."
+    },
+    "settings": {
+      "lowSpace": "El umbral de poco espacio no es válido."
+    },
+    "stoppedOnExit": "Detenido antes de este elemento al salir de la app.",
+    "system": {
+      "noVirtualMemoryTool": "No se encontró SystemPropertiesPerformance.exe ni SystemPropertiesAdvanced.exe en System32.",
+      "open": "No se pudo abrir '{program}': {e}"
+    },
+    "taskScheduler": "Programador de tareas: {e}",
+    "taskSchedulerThread": "El hilo del Programador de tareas falló.",
+    "unknown": "error desconocido"
+  },
+  "explorer": {
+    "analysisPanel": "Panel de análisis",
+    "categories": "Categorías",
+    "colorBy": "Color por",
+    "colorTreemapBy": "Colorear treemap por",
+    "currentPath": "Ruta actual",
+    "deniedPaths_one": "Rutas sin acceso durante el escaneo (mostrando hasta {count})",
+    "deniedPaths_other": "Rutas sin acceso durante el escaneo (mostrando hasta {count})",
+    "drives": {
+      "available": "Unidades disponibles",
+      "dirs_one": "{count} carpeta",
+      "dirs_other": "{count} carpetas",
+      "duration": "Duración:",
+      "files_one": "{count} archivo",
+      "files_other": "{count} archivos",
+      "hardlinks_one": "{count} hardlink deduplicado",
+      "hardlinks_other": "{count} hardlinks deduplicados",
+      "indexAndOpen": "Indexar y abrir {drive}",
+      "noAccess_one": "Sin acceso ({count})",
+      "noAccess_other": "Sin acceso ({count})",
+      "onDisk": "en disco",
+      "rescan": "Reescanear",
+      "rescanDrive": "Reescanear {drive}",
+      "scan": "Escanear",
+      "skippedLinks_one": "{count} enlace omitido",
+      "skippedLinks_other": "{count} enlaces omitidos",
+      "switchTo": "Cambiar a {drive} ({used} usados)"
+    },
+    "empty": "No hay ningún escaneo cargado",
+    "emptyHint": "Ve a Inicio y escanea una unidad para explorar su Treemap, ranking de espacio y categorías.",
+    "files": "Archivos",
+    "filesShort_one": "{count} arch.",
+    "filesShort_other": "{count} arch.",
+    "folderGone": "La carpeta abierta dejó de existir; se navegó al ancestro más cercano ({path}).",
+    "folders": "Carpetas",
+    "origin": "Origen",
+    "protectedFromExplorer": "Protegida desde el Explorador.",
+    "ranking": "Ranking Top 100",
+    "rankingType": "Tipo de ranking",
+    "reloadRules": "Recargar reglas",
+    "restartAsAdmin": "Reiniciar como admin para acceso amplio",
+    "table": {
+      "actions": "Acciones",
+      "all": "Todas",
+      "allocatedSize": "Tamaño asignado en disco",
+      "apps": "Aplicaciones",
+      "blacklisted": "En lista negra",
+      "blacklistedPath": "Ruta protegida por lista negra",
+      "browserCache": "Caché navegador",
+      "category": "Categoría",
+      "clean": "Limpiar",
+      "cleanupCategory": "Categoría de limpieza / origen",
+      "devArtifacts": "Artefactos dev",
+      "downloads": "Descargas",
+      "empty": "No hay elementos para mostrar en este nivel.",
+      "explorer": "Explorador",
+      "fileOnDisk": "Archivo en disco",
+      "folderOnDisk": "Carpeta en disco",
+      "fullPath": "Ruta completa",
+      "inspect": "Inspeccionar detalles",
+      "inspectItem": "Inspeccionar {name}",
+      "itemProtected": "{name} está protegida",
+      "lastModified": "Última modificación",
+      "modified": "Modificado",
+      "onDisk": "En disco",
+      "openInExplorer": "Abrir en Explorador",
+      "openItem": "Abrir {name} en Explorador",
+      "path": "Ruta",
+      "protect": "Proteger",
+      "protectItem": "Proteger {name}",
+      "protectPath": "Proteger esta ruta",
+      "protected": "Protegida",
+      "protectedPath": "Ruta protegida",
+      "protectionReason": "Motivo de protección",
+      "recycleBin": "Papelera",
+      "sendItem": "Enviar {name} a limpieza",
+      "sendToCleanup": "Enviar a Limpieza (Dry-run)",
+      "system": "Sistema",
+      "temp": "Temporales",
+      "user": "Usuario"
+    },
+    "topDirs": "Top 6 carpetas por tamaño en este nivel",
+    "topFiles": "Top 6 archivos por tamaño en este nivel",
+    "type": "Tipo",
+    "up": "Subir",
+    "upOneLevel": "Subir un nivel"
+  },
+  "gaming": {
+    "action": {
+      "amdDrivers": "Drivers de AMD",
+      "intelAssistant": "Asistente de Intel",
+      "nvidiaApp": "NVIDIA App",
+      "nvidiaDrivers": "Drivers de NVIDIA",
+      "openCaptures": "Abrir Capturas",
+      "openCoreIsolation": "Abrir Aislamiento del núcleo",
+      "openDiskCleanup": "Abrir Liberador de espacio",
+      "openGameBar": "Abrir Game Bar",
+      "openInSettings": "Abrir en Configuración",
+      "openWindowsApps": "Abrir Aplicaciones de Windows",
+      "openWindowsFeatures": "Abrir Características de Windows",
+      "viewOptional": "Ver opcionales"
+    },
+    "advice": {
+      "hardware": "según hardware",
+      "recommended": "recomendado",
+      "risky": "avanzado con riesgo",
+      "use": "según uso"
+    },
+    "catalog": {
+      "cards": {
+        "appsInicio": {
+          "title": "Aplicaciones de inicio",
+          "what": "Desactiva lo que no necesites al iniciar sesión. Windows muestra el impacto de cada aplicación."
+        },
+        "bios": {
+          "requirements": "Sigue el manual de tu placa base. ScanCleaner no puede leer ni cambiar la BIOS.",
+          "risk": "XMP y EXPO son overclocking de memoria: si el equipo se vuelve inestable, vuelve al valor anterior.",
+          "title": "BIOS/UEFI: XMP o EXPO y Resizable BAR",
+          "what": "La memoria puede funcionar por debajo de su perfil si XMP o EXPO está apagado. Resizable BAR necesita GPU, placa y BIOS compatibles."
+        },
+        "driverGpu": {
+          "requirements": "Puede pedir reinicio.",
+          "title": "Driver de la GPU",
+          "what": "Abre la página oficial del fabricante detectado. ScanCleaner no descarga ni instala drivers."
+        },
+        "gameBar": {
+          "requirements": "Windows 10 22H2 o posterior para todas las funciones de Game Bar.",
+          "title": "Game Bar y capturas",
+          "what": "Si no grabas, puedes apagar la grabación en segundo plano. Windows avisa en esa página de que puede afectar a la calidad del juego."
+        },
+        "graficos": {
+          "requirements": "La página solo muestra lo que tu GPU y tu driver admiten.",
+          "sub1": {
+            "detail": "Según hardware: Windows 10 2004 o posterior, driver WDDM 2.7 y GPU compatible. Reinicia tras cambiarla. El resultado varía según el equipo.",
+            "title": "Programación de GPU acelerada por hardware (HAGS)"
+          },
+          "sub2": {
+            "detail": "Windows 11, juegos DirectX 10 y 11 en ventana o sin bordes.",
+            "title": "Optimizaciones para juegos en ventana"
+          },
+          "sub3": {
+            "detail": "Según hardware: necesita monitor y GPU compatibles.",
+            "title": "Frecuencia variable (VRR)"
+          },
+          "sub4": {
+            "detail": "Según hardware: Windows 11 y pantalla HDR. Al activarlo se activan las optimizaciones en ventana.",
+            "title": "Auto HDR"
+          },
+          "sub5": {
+            "detail": "Asigna la GPU de alto rendimiento a cada juego. Importa sobre todo en portátiles con dos GPU.",
+            "title": "GPU por aplicación"
+          },
+          "title": "Gráficos",
+          "what": "Reúne las opciones de GPU de Windows. Cambia una cada vez y compara en tus juegos."
+        },
+        "integridadMemoria": {
+          "confirm": "Vas a abrir Aislamiento del núcleo. Desactivar la integridad de memoria deja tu equipo vulnerable. Si lo haces, actívala de nuevo al terminar de jugar.",
+          "requirements": "Reinicio. Actívala de nuevo al terminar de jugar.",
+          "risk": "Desactivarla deja el equipo vulnerable.",
+          "title": "Integridad de memoria",
+          "what": "Impide que código malicioso entre en procesos protegidos. Microsoft indica que puede afectar al rendimiento en algunos equipos."
+        },
+        "modoEnergia": {
+          "requirements": "Escritorio: «Mejor rendimiento». Portátil: solo enchufado. En Windows 10 el control está en el icono de batería y no existe en todos los equipos.",
+          "risk": "Más consumo, calor y ruido. En portátil, batería más corta.",
+          "title": "Modo de energía",
+          "what": "«Mejor rendimiento» prioriza la velocidad frente al consumo."
+        },
+        "modoJuego": {
+          "requirements": "Windows 10 u 11. Viene activado.",
+          "title": "Modo de juego",
+          "what": "Mientras juegas, evita que Windows Update instale drivers y muestre avisos de reinicio, y ayuda a mantener una frecuencia más estable según el juego y el equipo."
+        },
+        "pantalla": {
+          "requirements": "Depende del monitor, del cable y del puerto.",
+          "title": "Frecuencia de la pantalla",
+          "what": "Usa la frecuencia máxima que admite tu monitor a la resolución actual."
+        },
+        "vmp": {
+          "confirm": "Vas a abrir las Características de Windows. Desactivar la Plataforma de máquina virtual deja sin funcionar lo que dependa de ella.",
+          "requirements": "Reinicio. Actívala de nuevo si vuelves a necesitarla.",
+          "risk": "Desactivarla rompe lo que dependa de ella.",
+          "title": "Plataforma de máquina virtual (VMP)",
+          "what": "Base de WSL2 y de otras herramientas de virtualización."
+        },
+        "windowsUpdate": {
+          "requirements": "Puede pedir reinicio.",
+          "title": "Windows Update y drivers opcionales",
+          "what": "Instala las actualizaciones pendientes y revisa las opcionales, donde Windows ofrece drivers."
+        },
+        "xboxMode": {
+          "requirements": "Windows 11 24H2 o posterior, en mercados admitidos.",
+          "title": "Xbox mode",
+          "what": "Experiencia de juego a pantalla completa de Windows 11."
+        }
+      },
+      "limits": {
+        "limit1": "No aplica tweaks de registro ni desactiva servicios, telemetría, Copilot u otras funciones.",
+        "limit2": "No ejecuta scripts de terceros ni herramientas de «debloat».",
+        "limit3": "No toca el archivo de paginación.",
+        "limit4": "No instala drivers ni hace overclocking.",
+        "limit5": "No promete FPS."
+      },
+      "links": {
+        "battleNet": {
+          "title": "Caché de Battle.net",
+          "what": "Blizzard indica borrar la carpeta de caché con el launcher cerrado."
+        },
+        "deliveryOptimization": {
+          "step1": "Abre el Liberador de espacio y elige la unidad de Windows.",
+          "step2": "Marca la entrada de Optimización de entrega (en Windows 10 en español: «Archivos de Optimización de entrega»).",
+          "step3": "Confirma con «Eliminar archivos».",
+          "title": "Caché de Optimización de distribución",
+          "what": "Copias de actualizaciones que Windows puede compartir con otros equipos. Windows la vacía solo con el tiempo."
+        },
+        "directxShaderCache": {
+          "step1": "Abre el Liberador de espacio y elige la unidad de Windows.",
+          "step2": "Marca la caché de sombreadores de DirectX (DirectX Shader Cache).",
+          "step3": "Confirma con «Eliminar archivos».",
+          "title": "Caché de shaders de DirectX",
+          "what": "Windows guarda aquí shaders ya compilados y la integra en el Liberador de espacio. ScanCleaner no borra esta carpeta: abre la herramienta nativa."
+        },
+        "eaApp": {
+          "title": "Caché de EA app",
+          "what": "EA app la vacía desde su propia opción de recuperación (App Recovery)."
+        },
+        "juegosSinJugar": {
+          "step1": "En Steam: Biblioteca > clic derecho en el juego > Administrar > Desinstalar.",
+          "step2": "O en Windows: Configuración > Aplicaciones, si el juego aparece en la lista.",
+          "title": "Juegos instalados sin jugar",
+          "what": "Lista de solo lectura a partir de los manifiestos de Steam. ScanCleaner nunca borra carpetas de juegos."
+        },
+        "steamDescargas": {
+          "step1": "En Steam abre Parámetros > Descargas (Settings > Downloads).",
+          "step2": "Pulsa «Clear Download Cache» y confirma.",
+          "title": "Caché de descargas de Steam",
+          "what": "Solo mediante la opción oficial de Steam. No afecta a los juegos instalados, pero tendrás que iniciar sesión de nuevo."
+        },
+        "ubisoftConnect": {
+          "title": "Caché de Ubisoft Connect",
+          "what": "Ubisoft indica renombrar la carpeta cache con el launcher cerrado."
+        }
+      },
+      "myths": {
+        "bcdedit": {
+          "claim": "«Cambiar los temporizadores con bcdedit (useplatformclock, disabledynamictick) da más FPS.»",
+          "fact": "Microsoft documenta esas opciones solo para depuración."
+        },
+        "paginacion": {
+          "claim": "«Desactivar el archivo de paginación acelera los juegos.»",
+          "fact": "Reduce el límite de memoria que Windows puede comprometer; las aplicaciones pueden fallar al agotarlo."
+        }
+      },
+      "shaderWarning": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos.",
+      "sources": {
+        "amdChipset": {
+          "title": "AMD: instalar los drivers de chipset Ryzen"
+        },
+        "amdDrivers": {
+          "title": "AMD: drivers y soporte"
+        },
+        "battlenet": {
+          "title": "Blizzard Support: borrar la caché de Battle.net"
+        },
+        "bcdedit": {
+          "title": "Microsoft Learn: BCDEdit /set"
+        },
+        "desinstalar": {
+          "title": "Microsoft Support: desinstalar aplicaciones y programas"
+        },
+        "doCmdlet": {
+          "title": "Microsoft Learn: Delete-DeliveryOptimizationCache"
+        },
+        "doFaq": {
+          "title": "Microsoft Learn: preguntas frecuentes de Optimización de distribución"
+        },
+        "doSoporte": {
+          "title": "Microsoft Support: Optimización de distribución"
+        },
+        "docker": {
+          "title": "Docker Docs: instalar en Windows"
+        },
+        "driversWu": {
+          "title": "Microsoft Support: obtener drivers recomendados y actualizados"
+        },
+        "ea": {
+          "title": "EA Help: borrar la caché"
+        },
+        "emulador": {
+          "note": "Usa la Plataforma de hipervisor de Windows y no menciona VMP; se advierte igualmente por prudencia.",
+          "title": "Android Developers: aceleración del emulador"
+        },
+        "energia": {
+          "title": "Microsoft Support: cambiar el modo de energía"
+        },
+        "energiaApi": {
+          "title": "Microsoft Learn: PowerRegisterForEffectivePowerModeNotifications"
+        },
+        "expo": {
+          "title": "AMD: tecnología EXPO"
+        },
+        "frecuencia": {
+          "title": "Microsoft Support: cambiar la frecuencia de actualización"
+        },
+        "frecuenciaApi": {
+          "title": "Microsoft Learn: EnumDisplaySettingsExW"
+        },
+        "gameBar": {
+          "title": "Xbox Support: conocer Game Bar en Windows"
+        },
+        "gettick": {
+          "title": "Microsoft Learn: GetTickCount64"
+        },
+        "ghacks": {
+          "note": "Contraste del contenido de la página de Microsoft, visto en el índice de búsqueda.",
+          "title": "gHacks: Microsoft explica qué desactivar para jugar"
+        },
+        "graficos2022": {
+          "title": "Blog de DirectX: novedades en gráficos y juegos"
+        },
+        "graficos2023": {
+          "title": "Blog de DirectX: la página de Gráficos rediseñada"
+        },
+        "hags": {
+          "title": "Blog de DirectX: programación de GPU acelerada por hardware"
+        },
+        "hdr": {
+          "title": "Microsoft Support: configuración de HDR en Windows"
+        },
+        "hvci": {
+          "note": "Pide una sesión elevada; en Windows 10 19045 la lectura funcionó sin elevar. Si falla, el estado queda en «desconocido».",
+          "title": "Microsoft Learn: integridad de memoria y Win32_DeviceGuard"
+        },
+        "inicio": {
+          "title": "Microsoft Support: configurar aplicaciones de inicio"
+        },
+        "intelDsa": {
+          "title": "Intel: Driver & Support Assistant"
+        },
+        "modoJuego": {
+          "title": "Xbox Support: usar el Modo de juego en Windows"
+        },
+        "nucleo": {
+          "title": "Microsoft Support: Aislamiento del núcleo"
+        },
+        "nvidiaApp": {
+          "title": "NVIDIA App"
+        },
+        "nvidiaDrivers": {
+          "title": "NVIDIA: descarga de drivers"
+        },
+        "optionalFeature": {
+          "title": "Microsoft Learn: Win32_OptionalFeature"
+        },
+        "paginacion": {
+          "title": "Microsoft Learn: introducción a los archivos de paginación"
+        },
+        "rebarIntel": {
+          "title": "Intel Support: Resizable BAR"
+        },
+        "rebarNvidia": {
+          "title": "NVIDIA: Resizable BAR"
+        },
+        "shaderFlags": {
+          "title": "Microsoft Learn: D3D12_SHADER_CACHE_FLAGS"
+        },
+        "shaderSpec": {
+          "title": "DirectX-Specs: D3D12 Shader Cache"
+        },
+        "soporteGaming": {
+          "note": "El 2026-11-30 la página redirige a la portada de soporte; su contenido solo se vio en el índice de búsqueda.",
+          "title": "Microsoft Support: opciones para optimizar el rendimiento en juegos"
+        },
+        "steamDescargas": {
+          "title": "Steam Support: vaciar la caché de descargas"
+        },
+        "steamMover": {
+          "title": "Steam Support: mover una instalación de Steam y sus juegos"
+        },
+        "steamUri": {
+          "note": "Wiki editable; describe steam://uninstall de forma contradictoria. No se pudo leer directamente (403).",
+          "title": "Wiki de Valve: protocolo steam://"
+        },
+        "ubisoft": {
+          "title": "Ubisoft Support: vaciar la caché de Ubisoft Connect"
+        },
+        "uris": {
+          "title": "Microsoft Learn: iniciar la Configuración de Windows"
+        },
+        "ventana": {
+          "title": "Microsoft Support: optimizaciones para juegos en ventana (Windows 11)"
+        },
+        "wslComandos": {
+          "title": "Microsoft Learn: comandos básicos de WSL"
+        },
+        "wslFaq": {
+          "title": "Microsoft Learn: preguntas frecuentes de WSL"
+        },
+        "xboxModeBlog": {
+          "title": "Windows Experience Blog: Xbox mode (2026-04-30)"
+        },
+        "xboxModeSoporte": {
+          "title": "Microsoft Support: experiencia de juego a pantalla completa"
+        },
+        "xmp": {
+          "title": "Intel: Extreme Memory Profile (XMP)"
+        }
+      },
+      "steps": {
+        "appsInicio": {
+          "explanation": "Deja solo lo que necesites al iniciar sesión.",
+          "title": "Aplicaciones de inicio"
+        },
+        "avanzado": {
+          "explanation": "Solo si aceptas el riesgo. Lee las advertencias y los conflictos en «Avanzado» y reactívalas después.",
+          "title": "Opcional: integridad de memoria y VMP"
+        },
+        "bios": {
+          "explanation": "Informativo. Sigue el manual de tu placa.",
+          "title": "BIOS: XMP o EXPO y Resizable BAR"
+        },
+        "chipset": {
+          "explanation": "Instálalos desde la página del fabricante de tu placa o de la plataforma.",
+          "title": "Drivers de chipset"
+        },
+        "driverGpu": {
+          "explanation": "Usa la página oficial del fabricante detectado.",
+          "title": "Driver de la GPU"
+        },
+        "gameBar": {
+          "explanation": "Apaga la grabación en segundo plano si no la usas.",
+          "title": "Game Bar y capturas"
+        },
+        "graficos": {
+          "explanation": "Cambia una opción cada vez. HAGS pide reiniciar.",
+          "title": "Gráficos: GPU por app, HAGS y juegos en ventana"
+        },
+        "modoEnergia": {
+          "explanation": "«Mejor rendimiento» en escritorio; en portátil, solo enchufado.",
+          "title": "Modo de energía"
+        },
+        "modoJuego": {
+          "explanation": "Comprueba que está activado.",
+          "title": "Modo de juego"
+        },
+        "pantalla": {
+          "explanation": "Elige la frecuencia más alta y activa VRR si tu monitor la admite.",
+          "title": "Pantalla a frecuencia máxima y VRR"
+        },
+        "prueba": {
+          "explanation": "Compara antes y después con el overlay de tu GPU o de Game Bar. Si un cambio no mejora nada, deshazlo.",
+          "title": "Prueba con tus juegos"
+        },
+        "windowsUpdate": {
+          "explanation": "Instala todo lo pendiente, revisa las opcionales y reinicia.",
+          "title": "Windows Update completo y drivers opcionales"
+        },
+        "xboxMode": {
+          "explanation": "Solo si tu equipo lo ofrece.",
+          "title": "Xbox mode"
+        }
+      }
+    },
+    "checklist": {
+      "export": "Exportar a Markdown",
+      "progress": "{done} de {total} pasos",
+      "reset": "Reiniciar checklist",
+      "resetBody": "Se desmarcan todos los pasos. No cambia nada en Windows.",
+      "resetConfirm": "Reiniciar",
+      "saved": "Checklist guardada en {path}",
+      "stageProgress": "{done} de {total}",
+      "withoutOptional": "sin contar los opcionales"
+    },
+    "cleaning": {
+      "disabled_one": "Desactivadas hasta verificarlas ({count})",
+      "disabled_other": "Desactivadas hasta verificarlas ({count})",
+      "modified": "modificada {date}",
+      "native": "Cachés con herramienta nativa",
+      "notVerified": "TODO: verificar en esta versión de Windows.",
+      "skippedWhile": "Se omitirá mientras siga activo: {processes}.",
+      "steamShaders": "Shaders de Steam: {label}",
+      "todo": "TODO: verificar el acceso en tu versión de Windows.",
+      "uninstalledGame": "juego {appId}, ya no instalado",
+      "waiting": "Hay un juego o una aplicación a pantalla completa en curso: la limpieza gaming espera."
+    },
+    "export": {
+      "detected": "{text} — detectado por la aplicación",
+      "intro": "Exportado por ScanCleaner el {date}. Progreso: {done} de {total} pasos.",
+      "optional": "{title} (opcional)",
+      "restart": "{text} — pendiente de reinicio",
+      "sourceCrossCheck": "Fuente (contraste): [{title}]({url})",
+      "sourceOfficial": "Fuente (oficial): [{title}]({url})",
+      "title": "Instalación fresca para gaming"
+    },
+    "limits": {
+      "title": "Lo que este apartado no hace y mitos comunes"
+    },
+    "rules": {
+      "cleaning": "Limpiando…",
+      "modalTitle": "Revisar limpieza gaming",
+      "result": "Limpieza gaming: {completed} completados, {skipped} omitidos, {failed} con error.",
+      "review": "Revisar antes de borrar",
+      "sendToBin": "Enviar a la Papelera",
+      "title": "Cachés que puedes borrar"
+    },
+    "running": "juego en curso",
+    "setting": {
+      "atMax": "Al máximo",
+      "belowMax": "Por debajo del máximo",
+      "notAvailable": "No disponible",
+      "off": "Desactivado",
+      "on": "Activado",
+      "requirements": "Requisitos: {requirements}",
+      "risk": "Riesgo: {risk}",
+      "unknown": "Desconocido",
+      "unreadable": "No se puede leer"
+    },
+    "settings": {
+      "androidEmulator": "Emulador de Android",
+      "belowMaximum": "{name} está a {current} Hz y admite {maximum} Hz a esta resolución.",
+      "checkInSettings": "Revisa en Configuración",
+      "display": "Pantalla {number}",
+      "displayState": "{name}: {current} Hz de {maximum} Hz",
+      "gpuUnknown": "No se pudo detectar la GPU: elige el fabricante en su página.",
+      "hybridGpu": "Este equipo tiene más de una GPU: revisa la preferencia por aplicación.",
+      "installed": "Instalada",
+      "laptop": "Portátil detectado: úsalo solo enchufado. Sube el consumo y la temperatura.",
+      "memoryIntegrityRisk": "Desactivarla deja tu equipo vulnerable. Actívala de nuevo al terminar de jugar.",
+      "notAvailable": "No disponible en este Windows",
+      "notInstalled": "Sin instalar",
+      "notRunning": "No está en ejecución",
+      "otherVirtualization": "Otras herramientas de virtualización pueden depender de ella.",
+      "power": {
+        "balanced": "Equilibrado",
+        "battery": "Mejor batería",
+        "best": "Mejor rendimiento",
+        "high": "Alto rendimiento",
+        "saver": "Ahorro de batería"
+      },
+      "running": "En ejecución",
+      "unchecked": "No se pudo comprobar: {items}. Asume que puede depender de ella.",
+      "willBreak": "Desactivarla romperá: {items}"
+    },
+    "settingsTab": {
+      "advanced": "Avanzado (con riesgo)",
+      "byHardware": "Según tu hardware y uso",
+      "confirmTitle": "{setting}: confirma antes de abrir",
+      "essential": "Esenciales",
+      "intro": "ScanCleaner solo lee el estado y abre la página de Windows. Los cambios los haces tú.",
+      "openRisky": "Entiendo el riesgo, abrir",
+      "reload": "Releer estados"
+    },
+    "sources": {
+      "contrast": "Contraste",
+      "indexOnly": "Vista solo a través del índice de búsqueda; la página rechaza la lectura automática (403).",
+      "official": "Oficial",
+      "reviewed": "Fuentes revisadas el {date}.",
+      "tested": "Probado en Windows {builds}.",
+      "title_one": "Fuente ({count})",
+      "title_other": "Fuentes ({count})",
+      "untested": "Sin probar en un equipo."
+    },
+    "step": {
+      "detected": "Detectado",
+      "done": "Hecho",
+      "needsRestart": "Pide reinicio",
+      "pending": "Pendiente",
+      "pendingRestart": "Pendiente de reinicio",
+      "seeWarnings": "Ver advertencias en Ajustes"
+    },
+    "unplayed": {
+      "howTo": "Para desinstalar:",
+      "lastPlayed": "Última partida: {date}",
+      "neverPlayed": "Sin partidas registradas",
+      "noGames": "Steam no tiene juegos instalados.",
+      "noSteam": "No se detectó Steam. Otros launchers están pendientes de verificar.",
+      "notPlayed_one": "Sin jugar hace {count} día",
+      "notPlayed_other": "Sin jugar hace {count} días",
+      "suggestAfter": "Sugerir si llevan",
+      "warning": "Al desinstalar puedes perder partidas guardadas locales y mods si el juego no usa sincronización en la nube."
+    },
+    "view": {
+      "cleaning": "Limpieza",
+      "fresh": "Instalación fresca",
+      "sections": "Apartados de Gaming",
+      "settings": "Ajustes",
+      "subtitle": "Cachés de juegos, ajustes recomendados y guía de instalación fresca, con sus fuentes.",
+      "title": "Gaming"
+    }
+  },
+  "guard": {
+    "blacklisted": "Ruta protegida por lista negra.",
+    "blacklistedBeforeRename": "Ruta protegida por lista negra antes de rename.",
+    "containsCritical": "Contiene una ruta crítica protegida ({pattern}): {reason}",
+    "containsItem": "Contiene elemento protegido '{path}' ({pattern}): {reason}",
+    "containsUser": "Contiene una ruta protegida por usuario ({pattern}): {reason}",
+    "criticalFile": "Archivo crítico del sistema protegido.",
+    "criticalPath": "Ruta crítica protegida: {reason}",
+    "criticalPattern": "Patrón crítico protegido: {reason}",
+    "driveRoot": "No se puede eliminar la raíz de una unidad.",
+    "onlyWindowsTemp": "Solo C:\\Windows\\Temp es limpiable dentro de Windows.",
+    "parentDir": "Segmento '..' no permitido en rutas de limpieza.",
+    "protectedPath": "Ruta protegida.",
+    "reparse": "Reparse point (symlink/junction) bloqueado por seguridad.",
+    "reserved": "Ruta reservada del sistema protegida.",
+    "resolvesCritical": "Resuelve a una ruta crítica protegida.",
+    "sandbox": "SandboxGuard: ruta fuera del TempDir de pruebas.",
+    "systemPath": "Ruta protegida del sistema: {path}",
+    "systemSubpath": "Subruta protegida dentro de {path}",
+    "userProtected": "Protegida por usuario: {reason}"
+  },
+  "history": {
+    "appLogs": "Logs de diagnóstico de aplicación",
+    "bento": {
+      "chart": "Gráfico complementario",
+      "free": "Espacio libre",
+      "lastSnapshot": "Último snapshot ({drive})",
+      "noFolders": "Sin carpetas registradas en el último snapshot.",
+      "noTimes": "Sin tiempos registrados.",
+      "scanTimes": "Tiempos de escaneo",
+      "time": "Tiempo",
+      "top": "Top",
+      "topFolders": "Top carpetas",
+      "used": "Usado en disco"
+    },
+    "cleanups": "Limpiezas",
+    "compare": "Comparar",
+    "compareTitle": "Comparar dos snapshots",
+    "date": "Fecha",
+    "diagHint": "Últimas entradas de <code>{path}</code>.",
+    "diagnostics": "Diagnóstico",
+    "drive": "Unidad",
+    "duration": "Duración",
+    "empty": "Aún no hay snapshots",
+    "emptyHint": "Completa un escaneo desde Inicio para guardar un snapshot y comparar cambios con el tiempo.",
+    "files": "Archivos",
+    "filesChange": "Archivos:",
+    "freedByCategory": "Espacio liberado acumulado por categoría",
+    "id": "ID",
+    "later": "Posterior",
+    "loading": "Cargando…",
+    "logs": {
+      "bytes": "Bytes",
+      "date": "Fecha",
+      "details": "Ver detalle del registro",
+      "detailsOf": "Ver detalle de {path}",
+      "empty": "No hay registros de limpieza todavía.",
+      "fullPath": "Ruta completa",
+      "mode": "Modo",
+      "path": "Ruta",
+      "planId": "ID de plan",
+      "processed": "Espacio procesado",
+      "runMode": "Modo de ejecución",
+      "status": "Estado",
+      "title": "Registro de limpieza"
+    },
+    "logsTab": "Logs",
+    "measured": "Medido",
+    "noLogs": "Aún no hay entradas de diagnóstico registradas.",
+    "openLogs": "Abrir carpeta de logs",
+    "previous": "Anterior",
+    "refreshing": "Actualizando historial y auditoría…",
+    "refreshingHint": "Leyendo registros locales sin bloquear la interfaz.",
+    "runs": {
+      "all": "Todas",
+      "detail_one": "{count} elemento · estimado {estimated} · borrado {freed}",
+      "detail_other": "{count} elementos · estimado {estimated} · borrado {freed}",
+      "elevated": "elevada",
+      "empty": "Aún no hay limpiezas",
+      "emptyHint": "Aquí verás cada limpieza manual o programada, con el espacio estimado y el liberado.",
+      "errors": "Errores",
+      "estimated": "Estimado",
+      "filter": "Filtrar por origen",
+      "manual": "Manuales",
+      "manualOne": "Manual",
+      "measured": "medido en disco {size}",
+      "real": "Real",
+      "review": "Revisar en Limpieza Dev",
+      "scheduled": "Programadas",
+      "scheduledOne": "Programada",
+      "showMore": "Mostrar más",
+      "skippedRules": "Reglas omitidas",
+      "title": "Historial de limpiezas",
+      "toReview": "{size} recuperables para revisar"
+    },
+    "section": "Sección de historial",
+    "snapshotOption": "#{id} · {drive} · {files} archivos",
+    "snapshots": "Snapshots",
+    "subtitle": "Snapshots locales de escaneos, tendencia histórica y registro JSONL de limpiezas.",
+    "title": "Historial y auditoría",
+    "topChanges": "Carpetas con mayor variación",
+    "totalChange": "Cambio total:",
+    "trend": {
+      "empty": "Se necesitan al menos 2 snapshots para trazar la tendencia histórica de espacio.",
+      "label": "Gráfico de evolución de espacio en snapshots",
+      "title_one": "Evolución de espacio medido ({count} snapshot)",
+      "title_other": "Evolución de espacio medido ({count} snapshots)"
+    }
+  },
+  "home": {
+    "adminRights": "Privilegios de Administrador",
+    "guardrails": "Guardrails activos · Papelera por defecto",
+    "launcher": {
+      "active": "Activa: {drive}",
+      "appsCaption": "Win32 y Store / MSIX",
+      "cleanerCaption": "Temporales y papelera",
+      "devCaption": "Cachés y artefactos",
+      "drives_one": "{count} disco",
+      "drives_other": "{count} discos",
+      "historyCaption": "Snapshots y auditoría",
+      "protectedCaption": "Lista negra inmutable",
+      "shortcuts": "Accesos directos",
+      "treemap": "Treemap y ranking"
+    },
+    "storage": {
+      "capacity": "Capacidad global",
+      "comparison": "Comparativa de uso por unidad",
+      "explore": "Explorar {drive} al instante",
+      "freeOf": "disponibles de <code>{size}</code>",
+      "indexed": "{indexed}/{total} unidades indexadas",
+      "openExplorer": "Abrir Explorador",
+      "scanAndOpen": "Escanear y abrir {drive}"
+    },
+    "subtitle": "Todas tus unidades locales están listas para explorar y limpiar al instante.",
+    "welcome": "Bienvenido a ScanCleaner",
+    "welcomeUser": "Bienvenido, {username}"
+  },
+  "labels": {
+    "log": {
+      "cleanup": "Limpieza",
+      "dev": "Dev: {category}"
+    },
+    "mode": {
+      "emptyRecycleBin": "Vaciar la Papelera",
+      "officialCommand": "Comando oficial",
+      "permanent": "Borrado permanente",
+      "recycleBin": "Papelera",
+      "rule": "Regla"
+    },
+    "status": {
+      "blocked": "Bloqueado",
+      "completed": "Completado",
+      "deleted": "Eliminado",
+      "deletedPermanent": "Eliminado de forma permanente",
+      "failed": "Falló",
+      "recycled": "En la Papelera",
+      "skipped": "Omitido"
+    }
+  },
+  "motion": {
+    "progress": "{completed} / {total} elementos",
+    "subtitle": "Ejecutando de forma segura con guardrails y auditoría activa…"
+  },
+  "nav": {
+    "analysis": "Análisis",
+    "apps": "Aplicaciones",
+    "appsShort": "Apps",
+    "cleaner": "Limpieza segura",
+    "cleanerShort": "Limpieza",
+    "cleanup": "Limpieza",
+    "closeMenu": "Cerrar menú",
+    "collapseSidebar": "Contraer barra lateral",
+    "dev": "Limpieza Dev",
+    "devShort": "Dev",
+    "drive": "Unidad: {activeDriveRoot}",
+    "expandSidebar": "Expandir barra lateral",
+    "explorer": "Explorador",
+    "gaming": "Gaming",
+    "goHome": "Ir a Inicio",
+    "history": "Historial",
+    "home": "Inicio",
+    "main": "Navegación principal",
+    "openMenu": "Abrir menú",
+    "preinstalled": "Apps preinstaladas",
+    "preinstalledShort": "Preinstaladas",
+    "protected": "Rutas protegidas",
+    "protectedShort": "Protegidas",
+    "scanning": "Escaneando {scanningDrive}",
+    "settings": "Ajustes",
+    "sidebar": "Barra lateral de navegación",
+    "system": "Sistema"
+  },
+  "preinstalled": {
+    "all": "Todos",
+    "empty": "No hay paquetes que mostrar",
+    "emptyHint": "Cambia el filtro o la búsqueda.",
+    "filter": "Filtrar paquetes",
+    "loading": "Leyendo los paquetes instalados…",
+    "loadingHint": "Se mide el tamaño en disco de cada uno.",
+    "modal": {
+      "continueWithout": "Continuar sin punto de restauración",
+      "createPoint": "Crear antes un punto de restauración del sistema",
+      "createPointHint": "Windows pedirá permiso de administrador.",
+      "creatingPoint": "Creando el punto…",
+      "dataLost": "Sus datos en tu usuario se pierden. Windows puede reinstalarlas en una actualización.",
+      "pointFailed": "No se creó el punto de restauración. {error} Puedes continuar sin él o cancelar.",
+      "subtitle": "{total} · solo para tu usuario",
+      "title_one": "Desinstalar {count} app",
+      "title_other": "Desinstalar {count} apps",
+      "uninstall": "Desinstalar",
+      "uninstalling": "Desinstalando…"
+    },
+    "notRemoved": "No se desinstalaron:",
+    "reinstall": "Reinstalar {name}",
+    "reinstallNotice": "Una actualización de Windows puede volver a instalar estas apps. Puedes reinstalar cualquiera desde Microsoft Store.",
+    "removable": "Desinstalables",
+    "removed": "Desinstaladas para tu usuario:",
+    "search": "Buscar paquetes",
+    "searchPlaceholder": "Buscar…",
+    "select": "Seleccionar {name}",
+    "subtitle": "Paquetes Appx/MSIX de tu usuario. Se desinstalan solo para ti y siempre a mano: nunca desde la limpieza programada.",
+    "title": "Apps preinstaladas",
+    "uninstallSelected_one": "Desinstalar seleccionada ({count})",
+    "uninstallSelected_other": "Desinstalar seleccionadas ({count})",
+    "viewInStore": "Ver en Microsoft Store",
+    "viewInStoreOf": "Ver {name} en Microsoft Store"
+  },
+  "protection": {
+    "critical": {
+      "boot": "Archivos de arranque del sistema (BCD).",
+      "bootFile": "Archivo crítico de arranque de Windows.",
+      "bootmgr": "Gestor de arranque crítico de Windows.",
+      "credentialsLocal": "Almacén de credenciales de Windows (Local).",
+      "credentialsRoaming": "Almacén de credenciales de Windows (Roaming).",
+      "env": "Variables de entorno y secretos locales (.env).",
+      "git": "Historial y objetos de repositorio Git.",
+      "gpg": "Claves privadas GPG/PGP del usuario.",
+      "hiberfil": "Archivo de hibernación e inicio rápido de Windows.",
+      "jks": "Almacén de claves de firma Java/Android (.jks).",
+      "keystore": "Almacén de claves de firma (.keystore).",
+      "localProperties": "Configuración local de SDK Android (local.properties).",
+      "pagefile": "Archivo de paginación de Windows (memoria virtual).",
+      "pagingRegistry": "Ubicación real de paginación registrada en Windows (Memory Management).",
+      "programData": "Datos compartidos del sistema y aplicaciones instaladas.",
+      "programFiles": "Carpeta de aplicaciones instaladas (64 bits); desinstalar solo desde Windows.",
+      "programFilesX86": "Carpeta de aplicaciones instaladas (32 bits); desinstalar solo desde Windows.",
+      "recovery": "Entorno de recuperación de Windows (WinRE).",
+      "recycleBin": "Estructura de la Papelera de reciclaje (vaciar solo con API oficial).",
+      "ssh": "Claves privadas SSH del usuario.",
+      "swapfile": "Archivo de intercambio administrado por Windows para apps Store/UWP.",
+      "systemVolumeInformation": "Puntos de restauración y metadatos NTFS reservados por Windows.",
+      "windows": "Directorio principal del sistema operativo Windows.",
+      "windowsOld": "Instalación previa de Windows: limpiar solo con Sensor de almacenamiento / Liberador de espacio.",
+      "windowsUpdate": "Archivos de actualización de Windows: limpiar solo con herramientas nativas.",
+      "winreAgent": "Carpeta temporal de mantenimiento de WinRE."
+    },
+    "exception": {
+      "werArchive": "Reportes WER archivados",
+      "werQueue": "Cola de reportes WER",
+      "werTemp": "Temporales WER",
+      "windowsTemp": "Temporales de Windows"
+    },
+    "form": {
+      "add": "Agregar regla",
+      "addTitle": "Agregar ruta o patrón protegido",
+      "allDrives": "Aplicar en todas las unidades",
+      "blocked": "Bloqueada",
+      "exact": "Archivo exacto",
+      "file": "Archivo…",
+      "folder": "Carpeta…",
+      "glob": "Patrón glob (*)",
+      "matches_one": "Coincidencias en el escaneo actual: <b>{count}</b> ruta.",
+      "matches_other": "Coincidencias en el escaneo actual: <b>{count}</b> rutas.",
+      "noMatch": "No coincide con ninguna regla de protección.",
+      "notProtected": "NO PROTEGIDA",
+      "patternPlaceholder": "Ej: E:\\Proyectos\\produccion  o  *.kdbx",
+      "protected": "PROTEGIDA",
+      "reasonPlaceholder": "Motivo (ej: Bóveda de contraseñas)",
+      "recursive": "Carpeta recursiva",
+      "test": "Probar",
+      "testPlaceholder": "Pega cualquier ruta (ej: C:\\Windows\\System32\\cmd.exe)",
+      "testTitle": "Probar una ruta contra el motor"
+    },
+    "userDefaultReason": "Protegida manualmente por el usuario.",
+    "view": {
+      "allDrives": "Todas las unidades",
+      "allRules": "Todas las reglas",
+      "count": "{shown} / {total} reglas",
+      "critical": "Crítica",
+      "empty": "Sin reglas coincidentes",
+      "emptyHint": "Cambia el nodo en el árbol izquierdo, limpia la búsqueda o agrega una nueva regla.",
+      "factory": "Críticas de fábrica",
+      "globType": "Patrón glob",
+      "hideForm": "Ocultar formulario",
+      "loading": "Cargando motor de protección…",
+      "loadingHint": "Leyendo reglas críticas de fábrica y reglas personalizadas del usuario.",
+      "remove": "Quitar",
+      "ruleCount_one": "{count} regla",
+      "ruleCount_other": "{count} reglas",
+      "rules": "Reglas",
+      "searchPlaceholder": "Buscar patrón, ruta o motivo…",
+      "showForm": "Agregar o probar ruta",
+      "subtitle": "Ninguna limpieza (Manual, Automática ni Dev) puede tocar rutas coincidentes con estas reglas.",
+      "title": "Rutas protegidas",
+      "tree": "Árbol de protección",
+      "user": "Usuario",
+      "userRules": "Reglas del usuario"
+    }
+  },
+  "quickClean": {
+    "failed": "No se pudo calcular la limpieza rápida",
+    "notStarted": "La limpieza rápida no empezó",
+    "nothing": {
+      "body": "No hay elementos seguros para eliminar ahora.",
+      "title": "Nada que limpiar"
+    },
+    "title": "Limpieza rápida"
+  },
+  "reconcile": {
+    "discrepancy": "Diferencia entre espacio estimado y liberado real: probable causa — {reasons}.",
+    "leftover": {
+      "appData": "Restos en AppData tras desinstalar (revisar antes de borrar).",
+      "install": "Restos de carpeta de instalación tras desinstalar (revisar antes de borrar)."
+    },
+    "reason": {
+      "backgroundTrash": "borrado en segundo plano aún vaciando .scancleaner-trash",
+      "locked": "archivos bloqueados en uso por otro proceso",
+      "shared": "hardlinks compartidos, compresión NTFS o copias de sombra",
+      "vhdx": "disco virtual .vhdx de Docker/WSL sin compactar"
+    }
+  },
+  "rules": {
+    "android-avds": {
+      "name": "Emuladores Android (AVD)",
+      "regenerate": "Recrear desde Device Manager en Android Studio."
+    },
+    "android-gradle-caches": {
+      "name": "Cachés globales de Gradle",
+      "regenerate": "Gradle vuelve a descargar dependencias en el próximo build o Sync."
+    },
+    "android-gradle-daemon-logs": {
+      "name": "Logs del daemon de Gradle",
+      "regenerate": "Gradle crea nuevos logs al arrancar el daemon."
+    },
+    "android-gradle-wrapper-dists": {
+      "name": "Distribuciones antiguas de Gradle Wrapper",
+      "regenerate": "Se conserva la versión más reciente; `./gradlew` descarga cualquier otra si la necesita."
+    },
+    "android-sdk-unused": {
+      "name": "Componentes antiguos de Android SDK (vía sdkmanager)",
+      "regenerate": "Reinstalable desde Android Studio SDK Manager o `sdkmanager --install`."
+    },
+    "docker-builder-prune": {
+      "name": "Caché de build de Docker (builder prune)",
+      "regenerate": "Las capas de caché se reconstruyen en el próximo `docker build`."
+    },
+    "docker-dangling-images": {
+      "name": "Imágenes dangling de Docker (<none>)",
+      "regenerate": "Solo elimina capas sin etiqueta; `docker pull` / `docker build` recupera imágenes."
+    },
+    "docker-stopped-containers": {
+      "name": "Contenedores detenidos de Docker",
+      "regenerate": "Recrear con `docker compose up` o `docker run` (los volúmenes nunca se tocan)."
+    },
+    "dotnet-nuget-cache": {
+      "name": "Cachés globales de NuGet (.NET)",
+      "regenerate": "Se regenera con `dotnet restore`."
+    },
+    "gaming-epic-webcache": {
+      "name": "Caché web del launcher de Epic Games",
+      "regenerate": "El launcher recrea su caché web al abrirse y puede pedir iniciar sesión de nuevo.",
+      "source": {
+        "title": "Epic Games Support: vaciar la webcache del launcher"
+      },
+      "todo": "TODO: verificar en un equipo con el launcher de Epic Games instalado."
+    },
+    "gaming-intel-shader-cache": {
+      "name": "Caché de shaders de Intel",
+      "regenerate": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos.",
+      "source": {
+        "note": "Artículo específico de un juego."
+      },
+      "todo": "TODO: verificar en un equipo con GPU Intel. El artículo oficial da la ruta solo para un juego concreto."
+    },
+    "gaming-nvidia-shader-cache": {
+      "name": "Caché de shaders de NVIDIA",
+      "regenerate": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos. El tamaño máximo se controla en «Shader Cache Size» del panel del driver; ScanCleaner no lo cambia.",
+      "source": {
+        "title": "NVIDIA Support: borrar la caché de shaders"
+      },
+      "todo": "TODO: verificar en un equipo con GPU NVIDIA (DXCache, GLCache y LocalLow\\NVIDIA\\PerDriverVersion\\DXCache). El artículo oficial no se pudo leer directamente (403) y pide apagar antes «Shader Cache Size» y reiniciar."
+    },
+    "gaming-steam-shader-cache": {
+      "name": "Caché de shaders de Steam por juego",
+      "regenerate": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos.",
+      "source": {
+        "note": "Repositorio de Valve, pero contenido de usuarios y de Linux.",
+        "title": "ValveSoftware/steam-for-linux, incidencia 7533"
+      },
+      "todo": "TODO: verificar. No hay artículo oficial de Valve sobre el borrado manual de steamapps\\shadercache; solo incidencias en su GitHub. Sin fuente oficial no se habilita."
+    },
+    "ide-android-studio-cache": {
+      "name": "Cachés y logs de Android Studio / JetBrains",
+      "regenerate": "El IDE reindexa los proyectos automáticamente al abrirlos."
+    },
+    "ide-android-studio-old-ver": {
+      "name": "Carpetas de versiones antiguas de Android Studio / JetBrains",
+      "regenerate": "Versiones anteriores a la instalada actualmente; si vuelves a instalar una versión vieja recreará su carpeta."
+    },
+    "ide-vscode-caches": {
+      "name": "Cachés y logs de VS Code",
+      "regenerate": "VS Code recrea sus cachés y logs automáticamente al iniciar."
+    },
+    "ide-vscode-old-exts": {
+      "name": "Versiones antiguas duplicadas de extensiones VS Code",
+      "regenerate": "Se conserva la versión más reciente de cada extensión; VS Code puede reinstalar cualquiera."
+    },
+    "ide-vscode-orphan-ws": {
+      "name": "workspaceStorage huérfanos de VS Code",
+      "regenerate": "Pertenecen a carpetas de proyectos que ya no existen en disco."
+    },
+    "java-maven-repo": {
+      "name": "Repositorio local de Maven (~/.m2/repository)",
+      "regenerate": "Maven/Gradle vuelve a descargar artefactos en el próximo build."
+    },
+    "node-bun-cache": {
+      "name": "Caché global de Bun",
+      "regenerate": "Se regenera automáticamente en el próximo `bun install`."
+    },
+    "node-electron-cache": {
+      "name": "Caché de binarios de Electron",
+      "regenerate": "Se vuelve a descargar al instalar proyectos con Electron."
+    },
+    "node-gyp-cache": {
+      "name": "Caché de node-gyp",
+      "regenerate": "Se vuelve a descargar al compilar módulos nativos de Node."
+    },
+    "node-npm-cache": {
+      "name": "Caché global de npm",
+      "regenerate": "Se regenera automáticamente en el próximo `npm install`."
+    },
+    "node-pnpm-store": {
+      "name": "Store global de pnpm",
+      "regenerate": "Solo elimina paquetes no referenciados; `pnpm install` vuelve a descargar lo necesario."
+    },
+    "node-yarn-cache": {
+      "name": "Caché global de Yarn",
+      "regenerate": "Se regenera automáticamente en el próximo `yarn install`."
+    },
+    "php-composer-cache": {
+      "name": "Caché global de Composer",
+      "regenerate": "Se regenera automáticamente con `composer install`."
+    },
+    "prog-docker-builder-poda": {
+      "name": "Caché de build de Docker (más de 7 días)",
+      "regenerate": "Las capas de caché se reconstruyen en el próximo `docker build`."
+    },
+    "prog-gradle-caches-poda": {
+      "name": "Caché de Gradle sin uso reciente",
+      "regenerate": "Gradle vuelve a crear las entradas que necesite en el próximo build."
+    },
+    "prog-ide-logs": {
+      "name": "Logs antiguos de los IDE",
+      "regenerate": "Los IDE crean logs nuevos al iniciar."
+    },
+    "prog-papelera-antigua": {
+      "name": "Papelera: elementos antiguos",
+      "regenerate": "Elimina definitivamente solo lo que lleva en la Papelera más tiempo del indicado."
+    },
+    "prog-trash-pendiente": {
+      "name": "Borrados pendientes (.scancleaner-trash)",
+      "regenerate": "Termina de borrar lo que ya se había eliminado con ScanCleaner."
+    },
+    "proj-android-build": {
+      "name": "Artefactos de build Android (build, app/build, .gradle, .cxx)",
+      "regenerate": "Ejecuta `./gradlew assembleDebug` o Sync en Android Studio."
+    },
+    "proj-dotnet-bin-obj": {
+      "name": "Artefactos .NET (bin / obj)",
+      "regenerate": "Ejecuta `dotnet build` en el proyecto."
+    },
+    "proj-node-modules": {
+      "name": "Dependencias Node (node_modules)",
+      "regenerate": "Ejecuta `npm install`, `pnpm install` o `yarn` en la raíz del proyecto."
+    },
+    "proj-php-vendor": {
+      "name": "Dependencias PHP (vendor)",
+      "regenerate": "Ejecuta `composer install` en la raíz del proyecto."
+    },
+    "proj-py-caches": {
+      "name": "Cachés de Python (__pycache__, .pytest_cache, .mypy_cache)",
+      "regenerate": "Se regenera automáticamente al ejecutar Python, pytest o mypy."
+    },
+    "proj-py-venv": {
+      "name": "Entorno virtual Python (.venv / venv)",
+      "regenerate": "Ejecuta `python -m venv .venv` y reinstala dependencias (`pip install -r requirements.txt` / `uv sync`)."
+    },
+    "proj-rust-maven-target": {
+      "name": "Artefactos Rust / Maven (target)",
+      "regenerate": "Ejecuta `cargo build` o `mvn compile`."
+    },
+    "proj-web-builds": {
+      "name": "Artefactos de build/test web (.next, .nuxt, .turbo, .vite, dist, coverage)",
+      "regenerate": "Ejecuta `npm run build` o `npm test` en el proyecto."
+    },
+    "py-pip-cache": {
+      "name": "Caché global de pip",
+      "regenerate": "Se regenera automáticamente al ejecutar `pip install`."
+    },
+    "py-poetry-cache": {
+      "name": "Caché global de Poetry",
+      "regenerate": "Se regenera al ejecutar `poetry install`."
+    },
+    "py-uv-cache": {
+      "name": "Caché global de uv",
+      "regenerate": "Se regenera al ejecutar `uv sync` o `uv pip install`."
+    },
+    "sys-crash-dumps": {
+      "name": "Volcados de fallos (CrashDumps)",
+      "regenerate": "Reportes de diagnóstico generados únicamente tras un fallo de aplicación."
+    },
+    "sys-dism-cleanup": {
+      "name": "Limpieza de componentes de Windows Update (DISM)",
+      "regenerate": "Limpia versiones obsoletas del almacén WinSxS de forma oficial (puede tardar varios minutos)."
+    },
+    "sys-recycle-bin": {
+      "name": "Papelera de reciclaje",
+      "regenerate": "Vacía definitivamente los archivos que ya enviaste a la Papelera."
+    },
+    "sys-user-temp": {
+      "name": "Temporales del usuario (%TEMP%)",
+      "regenerate": "Archivos temporales creados por aplicaciones y compiladores."
+    },
+    "sys-wer-programdata": {
+      "name": "Reportes WER del sistema (ProgramData)",
+      "regenerate": "Reportes de Windows Error Reporting del sistema."
+    },
+    "sys-wer-user": {
+      "name": "Reportes WER del usuario",
+      "regenerate": "Reportes de Windows Error Reporting; no afectan al sistema."
+    },
+    "sys-win-temp": {
+      "name": "Temporales del sistema (C:\\Windows\\Temp)",
+      "regenerate": "Temporales del sistema; requiere permisos de administrador."
+    },
+    "test-cypress": {
+      "name": "Caché de binarios de Cypress",
+      "regenerate": "Ejecuta `npx cypress install`."
+    },
+    "test-playwright": {
+      "name": "Navegadores de Playwright",
+      "regenerate": "Ejecuta `npx playwright install` para volver a descargar los navegadores."
+    },
+    "test-puppeteer": {
+      "name": "Caché de navegadores de Puppeteer",
+      "regenerate": "Se vuelve a descargar al ejecutar `npm install` o `npx puppeteer browsers install`."
+    }
+  },
+  "scan": {
+    "note": {
+      "accessDenied_one": "{drive}: {count} carpeta sin permiso de lectura (instala el servicio de indexación en Ajustes para lectura MFT completa).",
+      "accessDenied_other": "{drive}: {count} carpetas sin permiso de lectura (instala el servicio de indexación en Ajustes para lectura MFT completa).",
+      "fallbackUsed": "Escaneo completado con la ruta de respaldo (sin privilegios MFT). Puedes activar el servicio opcional en Ajustes para escaneos instantáneos.",
+      "oldSnapshots": "Algunos snapshots tienen más de 6 horas sin servicio MFT/USN: se refrescan suavemente en segundo plano."
+    },
+    "phase": {
+      "categories": "Calculando categorías…",
+      "completed": "Completado",
+      "decompressing": "Descomprimiendo…",
+      "loadingIndexes": "Cargando índices locales ({done}/{total})…",
+      "needsScan": "Requiere escaneo",
+      "openingSnapshot": "Abriendo snapshot…",
+      "pending": "Pendiente {drive}",
+      "preparingCleanup": "Preparando limpieza…",
+      "preparingWorkspace": "Preparando espacio de trabajo…",
+      "readingIndex": "Leyendo índice…",
+      "ready": "Listo",
+      "scanning": "Escaneando {path}…",
+      "scanningMft": "Escaneando {rootStr} (MFT)…",
+      "scanningService": "Escaneando {driveRoot} (Servicio MFT)…",
+      "serviceReadOnly": "$MFT (servicio solo-lectura)"
+    }
+  },
+  "scheduled": {
+    "card": {
+      "active": "Activo",
+      "delete": "Eliminar perfil",
+      "deleteBody": "Se eliminarán el perfil y sus tareas de Windows. El historial se conserva.",
+      "deleteConfirm": "Eliminar",
+      "edit": "Editar",
+      "elevated": "Tarea elevada para las reglas que requieren administrador",
+      "elevatedHint": "Se crea aparte, con los privilegios más altos, y solo ejecuta esas reglas. Windows pedirá permiso una vez.",
+      "elevatedNotRegistered": "La tarea elevada no está registrada.",
+      "freed": "Espacio liberado",
+      "lastRun": "Última ejecución",
+      "next": "Próxima: {date}",
+      "nextRun": "Próxima ejecución",
+      "notAvailable": "No disponible.",
+      "notRegistered": "Tarea no registrada",
+      "onPause": "En pausa",
+      "pause": "Pausar",
+      "paused": "Pausado",
+      "preview": "Vista previa",
+      "result": "Resultado",
+      "resume": "Reanudar",
+      "rules_one": "{count} regla",
+      "rules_other": "{count} reglas",
+      "runNow": "Ejecutar ahora"
+    },
+    "defaultProfile": "Mantenimiento semanal",
+    "editor": {
+      "name": "Nombre",
+      "profileName": "Nombre del perfil",
+      "subtitle": "Nada se borra fuera de las reglas marcadas. Las rutas protegidas nunca se tocan.",
+      "title": "Perfil de limpieza"
+    },
+    "fields": {
+      "allDrives": "Todas las unidades fijas",
+      "always": "Siempre",
+      "atLogon": "Al iniciar sesión",
+      "conditions": "Condiciones",
+      "daily": "Diaria",
+      "day": "Día",
+      "delay": "Retraso",
+      "drives": "Unidades",
+      "every": "Cada",
+      "freeBelow": "Solo si queda libre menos de",
+      "frequency": "Frecuencia",
+      "gameHint": "Con un juego o una app en pantalla completa, la limpieza se pospone. Las reglas de la tarea elevada esperan a su siguiente fecha.",
+      "idle": "Por inactividad",
+      "idleFor": "Durante",
+      "monthly": "Mensual",
+      "never": "Nunca",
+      "notification": "Notificación",
+      "notifyHint": "Los errores y las ejecuciones parciales siempre se notifican. Durante un juego, solo los errores.",
+      "onlyIdle": "Solo con el equipo inactivo",
+      "onlyIfFrees": "Solo si libera más de…",
+      "onlyPlugged": "Solo con el equipo enchufado",
+      "retries": "Reintentos si hay un juego",
+      "schedule": "Programación",
+      "scheduleHint": "Si el equipo estaba apagado, se ejecuta en cuanto se pueda. Nunca despierta el equipo.",
+      "stopOnBattery": "Detener si pasa a batería",
+      "stopOnUse": "Detener al volver a usar el equipo",
+      "time": "Hora",
+      "timeLimit": "Límite de duración",
+      "weekly": "Semanal",
+      "whenNotify": "Cuándo notificar"
+    },
+    "format": {
+      "afterLogon": "{min} min después de iniciar sesión",
+      "atLogon": "Al iniciar sesión",
+      "daily": "Cada día a las {time}",
+      "freeBelow": "Libre < {percent} %",
+      "idle": "Cuando el equipo está inactivo",
+      "idleFor": "Inactivo {min} min",
+      "limit": "Límite {min} min",
+      "monthly": "El día {day} de cada mes a las {time}",
+      "onlyPlugged": "Solo con corriente",
+      "weekly": "Cada {days} a las {time}"
+    },
+    "outcome": {
+      "error": "Con error",
+      "interrupted": "Interrumpida",
+      "partial": "Parcial",
+      "postponed": "Pospuesta",
+      "skipped": "Omitida",
+      "success": "Correcta"
+    },
+    "preview": {
+      "activate": "Activar y registrar la tarea",
+      "activateTitle": "Activar la limpieza programada",
+      "activating": "Activando…",
+      "computing": "Calculando desde el índice…",
+      "editProfile": "Editar perfil",
+      "items_one": "{count} elemento",
+      "items_other": "{count} elementos",
+      "nextRun": "Próxima ejecución",
+      "notRun": "No se ejecuta",
+      "title": "Vista previa: {name}",
+      "toReview": "Para revisar a mano",
+      "upTo": "hasta {size}",
+      "upToHint": "«Hasta» es el tamaño del caché: su herramienta decide qué poda, así que no se suma al total.",
+      "wouldFree": "Se liberaría hoy"
+    },
+    "promote": {
+      "accept": "Entiendo el riesgo y quiero automatizar solo esta regla en este perfil",
+      "ageFilter_one": "Solo se borrará lo que lleve más de {count} día sin modificar.",
+      "ageFilter_other": "Solo se borrará lo que lleve más de {count} días sin modificar.",
+      "body": "Esta regla es de nivel «revisar»: puede borrar cosas que todavía necesitas. Al automatizarla se ejecutará sin que revises cada elemento, y lo que borre no pasa por la Papelera.",
+      "confirm": "Automatizar esta regla",
+      "howToRecover": "Cómo recuperarlo: {how}",
+      "noAgeFilter": "Esta regla no tiene un filtro de antigüedad.",
+      "title": "Automatizar «{name}»"
+    },
+    "result": {
+      "allFailed_one": "No se pudo limpiar {count} elemento.",
+      "allFailed_other": "No se pudo limpiar ningún elemento ({count}).",
+      "someFailed_one": "{count} elemento no se pudo limpiar.",
+      "someFailed_other": "{count} elementos no se pudieron limpiar.",
+      "stopped_one": "{reason} Queda {count} elemento pendiente.",
+      "stopped_other": "{reason} Quedan {count} elementos pendientes."
+    },
+    "rules": {
+      "automate": "Automatizar…",
+      "automatic": "Automática",
+      "backToReport": "Volver a solo informar",
+      "minAge": "Antigüedad mínima",
+      "needsAdmin": "Requiere admin",
+      "onlyAbove": "Solo si supera",
+      "reportOnly": "Solo informa. Guarda el perfil para poder automatizarla.",
+      "title_one": "Regla ({count})",
+      "title_other": "Reglas ({count})"
+    },
+    "section": {
+      "deleted": "Perfil eliminado.",
+      "disabledNotice": "Limpieza programada desactivada. Se eliminaron sus tareas de Windows.",
+      "enabledNotice": "Limpieza programada activada.",
+      "newProfile": "Nuevo perfil",
+      "off": "Desactivada",
+      "on": "Activada",
+      "openStorageSense": "Abrir Sensor de almacenamiento",
+      "running": "Limpieza en curso. El resultado aparecerá en el historial.",
+      "save": "Guardar perfil",
+      "saved": "Perfil guardado.",
+      "seePreview": "Ver vista previa",
+      "storageSense": "El Sensor de almacenamiento de Windows puede estar activo a la vez sin conflicto.",
+      "subtitle": "Ejecuta solo reglas seguras en segundo plano con el Programador de tareas de Windows. Lo de nivel «revisar» se informa y lo decides tú.",
+      "tasksError": "No se pudo leer el Programador de tareas: {error}",
+      "title": "Limpieza programada"
+    },
+    "skip": {
+      "analysisFailed": "No se pudo analizar la regla.",
+      "belowThreshold": "Por debajo del umbral de {mb} MB.",
+      "dockerOff": "Docker no está corriendo; no se inicia.",
+      "noDrive": "Ninguna unidad cumple las condiciones del perfil.",
+      "nothing": "Nada que limpiar ahora.",
+      "process": "Proceso en ejecución: {processes}.",
+      "ruleDisabled": "Regla desactivada en Limpieza Dev.",
+      "toolMissing": "Su herramienta oficial no está disponible."
+    },
+    "stop": {
+      "battery": "El equipo pasó a batería.",
+      "exit": "Se detuvo al salir de la app.",
+      "game": "Hay un juego o una app en pantalla completa.",
+      "limit": "Se alcanzó el límite de duración.",
+      "userBack": "El equipo volvió a usarse."
+    },
+    "task": {
+      "elevated": "ScanCleaner: limpieza programada «{name}» (solo reglas de administrador).",
+      "retry": "ScanCleaner: reintento de la limpieza programada «{name}», pospuesta por un juego.",
+      "user": "ScanCleaner: limpieza programada «{name}»."
+    },
+    "warning": {
+      "deleteTask": "No se pudo eliminar la tarea «{name}»: {e}",
+      "extraElevated": "La tarea elevada «{name}» sobra y no se pudo eliminar sin permisos de administrador: {e}",
+      "missingElevated": "Falta la tarea elevada de «{name}»: vuelve a crearla (requiere administrador).",
+      "staleElevated": "La tarea elevada de «{name}» no coincide con el perfil: vuelve a crearla (requiere administrador)."
+    }
+  },
+  "service": {
+    "install": {
+      "invalidArguments": "Argumentos de instalación no válidos.",
+      "missingPayload": "Esta compilación no incluye el servicio de indexación (compílala con `pnpm tauri build`).",
+      "notElevated": "La acción requiere permisos de administrador.",
+      "registerFailed": "No se pudo registrar el servicio en Windows.",
+      "removeFailed": "No se pudo eliminar el registro del servicio anterior.",
+      "residualFiles": "El servicio se desinstaló, pero quedan archivos en su carpeta que debes revisar.",
+      "startFailed": "El servicio no pudo iniciarse y se ha retirado. Revisa el Visor de eventos.",
+      "stopFailed": "El servicio no se detuvo a tiempo.",
+      "unsafeLocation": "La carpeta de instalación del servicio no es segura; no se instaló nada.",
+      "writeFailed": "No se pudo escribir o verificar el binario del servicio."
+    }
+  },
+  "settings": {
+    "footer": "100% local · Cero telemetría · Logs locales en <code>{path}</code>",
+    "language": {
+      "hint": "Cambia la ventana, la bandeja y las notificaciones al momento.",
+      "system": "Idioma del sistema",
+      "title": "Idioma"
+    },
+    "rescanAll": "Reescanear todas las unidades",
+    "saved": "Preferencias guardadas.",
+    "service": {
+      "active": "Activo",
+      "binary": "Binario aislado: {path}",
+      "body": "Permite leer la tabla maestra NTFS (<code>$MFT</code>) y el <code>USN Change Journal</code> sin pedir UAC cada vez que abres la app. Requiere un único aviso UAC al instalar.",
+      "install": "Instalar servicio (1 UAC)",
+      "installing": "Instalando…",
+      "notInstalled": "No instalado",
+      "security": "<b>Modelo de seguridad:</b> el servicio es estrictamente de <b>solo lectura de metadatos</b> (no posee ninguna operación de borrado ni escritura). El Named Pipe (<code>{pipe}</code>) restringe su ACL exclusivamente a <code>SYSTEM</code> y a tu SID de usuario.",
+      "stopped": "Instalado (detenido)",
+      "title": "Servicio de indexación MFT / USN (Opcional)",
+      "uninstall": "Desinstalar servicio",
+      "uninstalling": "Desinstalando…"
+    },
+    "serviceActive": "Servicio de indexación MFT/USN instalado y activo.",
+    "serviceRemoved": "Servicio de indexación desinstalado correctamente.",
+    "startup": {
+      "ads": "Incluir Alternate Data Streams (ADS) en el total NTFS",
+      "adsHint": "Excluidos por defecto para coincidir con el Explorador de Windows. Actívalo si deseas contabilizar streams nombrados adicionales en lecturas MFT.",
+      "minutes": "minutos",
+      "skipAnimation": "Omitir animación de inicio",
+      "skipAnimationHint": "Entra directamente a la pantalla principal sin reproducir la secuencia de cierre animada.",
+      "title": "Arranque y rendimiento",
+      "uninstallTimeout": "Timeout de vigilancia de desinstaladores nativos",
+      "uninstallTimeoutHint": "Tiempo máximo vigilando el Registro / PackageManager antes de reconciliar restos."
+    },
+    "subtitle": "Controla el servicio de indexación, la limpieza programada, el segundo plano y la pantalla de inicio.",
+    "title": "Ajustes",
+    "uacSent": "Solicitud UAC enviada; verifica el estado del servicio en unos segundos."
+  },
+  "splash": {
+    "done": "¡Listo!",
+    "doneWithNotes": "Listo, con observaciones",
+    "enterLastIndex": "Entrar con el último índice",
+    "failed": "No se pudo completar el escaneo",
+    "finishing": "Finalizando categorías y limpieza…",
+    "preparingDrives": "Preparando unidades locales…",
+    "progress": "Progreso de inicialización",
+    "retry": "Reintentar",
+    "skip": "Pulsa clic, Enter o Esc para omitir",
+    "totals": "{files} archivos · {size}"
+  },
+  "sync": {
+    "applying": "Aplicando cambios incrementales en segundo plano…",
+    "observation": "Observación",
+    "ready": "Índice sincronizado automáticamente. Haz clic para verificar ahora.",
+    "scheduledRunning": "Limpieza programada en curso…",
+    "syncNow": "Índice actualizado, sincronizar ahora",
+    "syncing": "Sincronizando…",
+    "syncingIndex": "Sincronizando índice",
+    "upToDate": "Actualizado"
+  },
+  "systemFiles": {
+    "adjust": "Ajustar",
+    "commandLaunched": "Comando lanzado como administrador: {command}",
+    "confirmRun": "Confirmar y ejecutar",
+    "confirmTitle": "Confirmar ejecución elevada",
+    "copied": "Copiado",
+    "copy": "Copiar",
+    "explanation": {
+      "hiberfil": "Archivo usado por Windows para hibernación e inicio rápido. Su tamaño depende de la RAM instalada y del modo de powercfg.",
+      "pagefile": "Lo administra Windows y crece según el uso de memoria y la configuración de volcados de memoria. No se recomienda desactivarlo.",
+      "swapfile": "Archivo de intercambio usado por las aplicaciones de la Store/UWP y administrado automáticamente por Windows."
+    },
+    "hibernation": {
+      "default": "Habilitada por defecto (archivo no presente)",
+      "full": "Completa (hibernación + inicio rápido)",
+      "fullDetail": "HiberFileType=2: hibernación completa habilitada.",
+      "off": "Desactivada",
+      "offDetail": "Hibernación e inicio rápido deshabilitados.",
+      "on": "Activada (configuración por defecto)",
+      "onDetail": "hiberfil.sys presente; usa `powercfg /a` para ver modos soportados.",
+      "reduced": "Reducida (solo inicio rápido)",
+      "reducedDetail": "HiberFileType=1: archivo reducido; hibernación completa desactivada.",
+      "undetermined": "No determinable desde el Registro",
+      "unknown": "Estado no disponible sin elevación"
+    },
+    "hibernationState": "Estado de hibernación:",
+    "none": "No se detectaron <code>pagefile.sys</code>, <code>swapfile.sys</code> ni <code>hiberfil.sys</code> en esta unidad.",
+    "offDesc": "Elimina hiberfil.sys y desactiva tanto la hibernación como el inicio rápido.",
+    "onDesc": "Reactiva la hibernación y el inicio rápido.",
+    "openPowerOptions": "Abrir opciones de energía",
+    "openVirtualMemory": "Abrir memoria virtual",
+    "pagefileNotChanged": "El tamaño de pagefile.sys no cambió todavía: los ajustes de memoria virtual suelen requerir reiniciar Windows para aplicarse.",
+    "performanceOpened": "Opciones de rendimiento abiertas. Sigue: Pestaña Opciones avanzadas → Memoria virtual → Cambiar.",
+    "protected": "Protegido",
+    "reduceDesc": "Reduce el archivo y mantiene el inicio rápido, pero deshabilita la hibernación completa.",
+    "runAsAdmin": "Ejecutar como admin",
+    "title": "Sistema (no eliminable)",
+    "total": "Total: {size}",
+    "uacNotice": "Se solicitará elevación UAC de Windows para ejecutar:",
+    "virtualMemoryHint": "Pestaña Opciones avanzadas → Memoria virtual → Cambiar",
+    "windowsOnly": "Solo Windows",
+    "windowsOnlyHint": "Administrado exclusivamente por Windows; no requiere ni admite ajuste manual."
+  },
+  "toast": {
+    "background": {
+      "body": "Puedes abrirla o salir desde el ícono de la bandeja.",
+      "hidden": "Si no lo ves, está en el área de íconos ocultos (^). Arrástralo a la barra de tareas para tenerlo siempre a la vista.",
+      "title": "ScanCleaner sigue ejecutándose en segundo plano"
+    },
+    "lowSpace": {
+      "free": "Quedan {free} libres de {total}.",
+      "recoverable": "Se pueden recuperar {safe} seguros y {review} por revisar.",
+      "title": "Poco espacio en {letter}"
+    },
+    "quickClean": {
+      "action": "Limpiar ahora",
+      "body": "Solo se eliminan elementos de nivel seguro del perfil predeterminado.",
+      "title": "Limpieza rápida: {size}"
+    },
+    "run": {
+      "category": "{category}: {size}",
+      "freed": "Liberados {freed}",
+      "partial": "Limpieza parcial: liberados {freed}",
+      "pause": "Pausar limpiezas programadas",
+      "quickFailed": "La limpieza rápida falló",
+      "review": "{size} para revisar",
+      "scheduledFailed": "La limpieza programada falló"
+    },
+    "viewDetail": "Ver detalle"
+  },
+  "tray": {
+    "alert": {
+      "lastRunFailed": "La última limpieza falló",
+      "lowSpace": "Poco espacio: {drives}"
+    },
+    "drive": "{drive} {free} libres de {total}",
+    "menu": {
+      "exit": "Salir",
+      "nextRun": {
+        "at": "Próxima limpieza programada: {when}",
+        "event": "Próxima limpieza programada: según la condición del perfil",
+        "off": "Próxima limpieza programada: Desactivada",
+        "paused": "Próxima limpieza programada: En pausa"
+      },
+      "open": "Abrir ScanCleaner",
+      "pause": "Pausar limpiezas programadas",
+      "quickClean": "Limpieza rápida",
+      "resume": "Reanudar limpiezas programadas",
+      "review": "Ver ítems para revisar ({size})",
+      "settings": "Configuración"
+    },
+    "pauseFailed": "No se pudieron cambiar todas las tareas",
+    "status": {
+      "cleaning": "Limpieza en curso…",
+      "cleaningPercent": "Limpieza en curso: {percent} %",
+      "idle": "Al día",
+      "syncing": "Sincronizando…"
+    }
+  },
+  "treemap": {
+    "category": {
+      "apps": "Aplicaciones",
+      "browserCache": "Caché navegador",
+      "devArtifact": "Artefactos dev",
+      "executables": "Ejecutables",
+      "recycleBin": "Papelera",
+      "userFiles": "Archivos usuario"
+    },
+    "categoryCloud": "{category} · En la nube",
+    "categoryProtected": "{category} · Protegida",
+    "cloudPlaceholder": "En la nube (placeholder)",
+    "deletionBlocked": "Eliminación bloqueada",
+    "dirFiles_one": "{count} archivo",
+    "dirFiles_other": "{count} archivos",
+    "dirHint_one": "{count} archivo · Clic para entrar",
+    "dirHint_other": "{count} archivos · Clic para entrar",
+    "fileHint": "Archivo · Clic derecho para acciones",
+    "label": "Mapa de bloques de espacio en disco",
+    "openInExplorer": "Abrir en Explorador",
+    "others_one": "Otros ({count} elemento)",
+    "others_other": "Otros ({count} elementos)",
+    "protectPath": "Proteger esta ruta",
+    "protected": "Protegida: {reason}",
+    "sendToCleanup": "Enviar a Limpieza segura"
+  }
+}

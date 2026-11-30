@@ -20,6 +20,8 @@ fn write_line(prefix: &str, level: &str, msg: &str) {
     let ts = now.to_rfc3339();
     let file_path = dir.join(format!("{prefix}-{date}.log"));
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(file_path) {
+        // Logs stay in English whatever the language of the app.
+        let msg = crate::i18n::resolve_in(crate::i18n::BASE, msg);
         let _ = writeln!(f, "[{ts}] [{level}] {msg}");
         let _ = f.flush();
     }

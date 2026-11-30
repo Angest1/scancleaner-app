@@ -46,7 +46,7 @@ pub fn quick_profile(config: &ScheduledConfig, catalog: &ScheduledCatalog) -> Cl
         .cloned()
         .unwrap_or_else(CleanProfile::default_weekly);
     profile.id = PROFILE_ID.to_string();
-    profile.nombre = "Limpieza rápida".to_string();
+    profile.nombre = "[[quickClean.title]]".to_string();
     profile.activo = true;
     profile.pausado = false;
     profile.tarea_elevada = false;
@@ -82,11 +82,11 @@ pub fn request(app: &AppHandle) {
                 .map(|e| e.estimated_bytes());
             match bytes {
                 Ok(0) => say(
-                    "Nada que limpiar",
-                    "No hay elementos seguros para eliminar ahora.",
+                    "[[quickClean.nothing.title]]",
+                    "[[quickClean.nothing.body]]",
                 ),
                 Ok(bytes) => ask(&app, bytes),
-                Err(e) => say("No se pudo calcular la limpieza rápida", &e),
+                Err(e) => say("[[quickClean.failed]]", &e),
             }
             index::suspend_again(&app);
         });
@@ -107,21 +107,21 @@ fn ask(app: &AppHandle, bytes: u64) {
 pub fn start(app: &AppHandle) -> Result<(), String> {
     let (profile, catalog) = load_profile()?;
     if profile.reglas.is_empty() {
-        return Err("El perfil predeterminado no tiene reglas seguras.".to_string());
+        return Err("[[errors.quickClean.noSafeRules]]".to_string());
     }
     if let Err(e) = activation::register() {
         diagnostics::log_warn(&e);
     }
     session::start_profile_run(app, profile, catalog, true)?
         .map(|_| ())
-        .ok_or_else(|| "Ya hay una limpieza en curso.".to_string())
+        .ok_or_else(|| "[[errors.cleaningInProgress]]".to_string())
 }
 
 pub fn start_from_toast(app: &AppHandle, token: &str) -> Result<(), String> {
     if !app.state::<Background>().quick_tokens.redeem(token) {
-        return Err("La notificación ya no es válida.".to_string());
+        return Err("[[errors.quickClean.expired]]".to_string());
     }
-    start(app).inspect_err(|e| say("La limpieza rápida no empezó", e))
+    start(app).inspect_err(|e| say("[[quickClean.notStarted]]", e))
 }
 
 #[cfg(test)]

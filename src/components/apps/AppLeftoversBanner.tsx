@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
 import type { UninstallLeftoverSuggestion } from "../../lib/ipc";
 import { Button } from "../ui/Button";
@@ -10,13 +11,12 @@ interface AppLeftoversBannerProps {
 }
 
 export function AppLeftoversBanner({ leftovers, onQueueCleanup }: AppLeftoversBannerProps) {
+  const { t } = useTranslation();
   return (
     <Collapse open={leftovers.length > 0}>
       {leftovers.length > 0 && (
         <AlertBanner tone="warning">
-          <div className="font-semibold text-fg-primary mb-1">
-            Restos detectados tras desinstalar (nivel Revisar)
-          </div>
+          <div className="font-semibold text-fg-primary mb-1">{t("apps.leftovers")}</div>
           {leftovers.map((lv) => (
             <div
               key={lv.path}
@@ -27,7 +27,7 @@ export function AppLeftoversBanner({ leftovers, onQueueCleanup }: AppLeftoversBa
               </span>
               {onQueueCleanup && (
                 <Button size="sm" variant="warning" onClick={() => onQueueCleanup(lv.path)}>
-                  Revisar en Dry-run
+                  {t("apps.reviewLeftovers")}
                 </Button>
               )}
             </div>

@@ -8,6 +8,8 @@ export type ScanEngineMode =
   | "usn_incremental";
 
 export interface AppSettings {
+  /** `system` or a code of `locales/index.json`. */
+  language: string;
   skipStartupAnimation: boolean;
   includeAds: boolean;
   startWithWindowsTray: boolean;

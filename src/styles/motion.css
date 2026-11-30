@@ -51,28 +51,6 @@
   }
 }
 
-@keyframes sc-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes sc-view-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.992);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
 @keyframes sc-drawer-in {
   from {
     opacity: 0;
@@ -147,14 +125,6 @@
   animation: sc-popover-in 140ms var(--ease-out) both;
 }
 
-.animate-fade-up {
-  animation: sc-fade-up 240ms var(--ease-out) both;
-}
-
-.animate-view-in {
-  animation: sc-view-in 220ms var(--ease-out) both;
-}
-
 .animate-drawer-in {
   animation: sc-drawer-in 220ms var(--ease-out) both;
 }
@@ -164,7 +134,7 @@
 }
 
 .animate-stage-swap {
-  animation: sc-stage-swap 220ms var(--ease-out) both;
+  animation: sc-stage-swap 220ms var(--ease-out) backwards;
 }
 
 .animate-skeleton {
@@ -173,27 +143,6 @@
 
 .animate-scan-bar {
   animation: sc-scan-indeterminate 1.4s var(--ease-in-out) infinite;
-}
-
-/* Smooth CSS-only entrance on mount (@starting-style) & interruptible transitions */
-.sc-reveal {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
-
-  @starting-style {
-    opacity: 0;
-    transform: translate3d(0, 7px, 0) scale(0.992);
-  }
-}
-
-.sc-bar-grow {
-  transform-origin: left center;
-  transition: transform 280ms var(--ease-out);
-
-  @starting-style {
-    transform: scaleX(0);
-  }
 }
 
 .sc-presence-bar {
@@ -235,8 +184,6 @@
   .animate-backdrop-in,
   .animate-backdrop-out,
   .animate-popover-in,
-  .animate-fade-up,
-  .animate-view-in,
   .animate-drawer-in,
   .animate-drawer-out,
   .animate-stage-swap,
@@ -245,7 +192,6 @@
     animation: none !important;
   }
 
-  .sc-reveal,
   .sc-presence-bar,
   .sc-presence-bar[data-open="false"] {
     transform: none !important;

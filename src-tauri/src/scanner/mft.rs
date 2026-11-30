@@ -696,10 +696,10 @@ fn open_raw_volume_readonly(drive_letter: char) -> Result<HANDLE, String> {
             None,
         )
     }
-    .map_err(|e| format!("No se pudo abrir volumen raw {vol_path}: {e}"))?;
+    .map_err(|e| format!("Could not open raw volume {vol_path}: {e}"))?;
 
     if handle == INVALID_HANDLE_VALUE {
-        return Err(format!("Handle inválido abriendo {vol_path}"));
+        return Err(format!("Invalid handle opening {vol_path}"));
     }
     Ok(handle)
 }
@@ -719,17 +719,17 @@ pub fn query_ntfs_volume_data(handle: HANDLE) -> Result<NtfsVolumeDataBuffer, St
             None,
         )
     }
-    .map_err(|e| format!("FSCTL_GET_NTFS_VOLUME_DATA falló: {e}"))?;
+    .map_err(|e| format!("FSCTL_GET_NTFS_VOLUME_DATA failed: {e}"))?;
     Ok(data)
 }
 
 fn read_volume_at(handle: HANDLE, offset: i64, buf: &mut [u8]) -> Result<usize, String> {
     unsafe {
         SetFilePointerEx(handle, offset, None, FILE_BEGIN)
-            .map_err(|e| format!("SetFilePointerEx({offset}) falló: {e}"))?;
+            .map_err(|e| format!("SetFilePointerEx({offset}) failed: {e}"))?;
         let mut read = 0u32;
         ReadFile(handle, Some(buf), Some(&mut read), None)
-            .map_err(|e| format!("ReadFile({offset}) falló: {e}"))?;
+            .map_err(|e| format!("ReadFile({offset}) failed: {e}"))?;
         Ok(read as usize)
     }
 }
@@ -784,7 +784,7 @@ where
         .chars()
         .next()
         .filter(|c| c.is_ascii_alphabetic())
-        .ok_or_else(|| format!("Ruta no válida para lectura MFT: {root_str}"))?;
+        .ok_or_else(|| format!("Invalid path for MFT reading: {root_str}"))?;
 
     let handle = open_raw_volume_readonly(drive_char)?;
     let vol_data = match query_ntfs_volume_data(handle) {
@@ -807,7 +807,7 @@ where
         unsafe {
             let _ = CloseHandle(handle);
         }
-        return Err("MftValidDataLength es 0".to_string());
+        return Err("MftValidDataLength is 0".to_string());
     }
 
     // Read record 0 to discover $MFT data runs (handles fragmented $MFT)
@@ -898,7 +898,7 @@ where
                     let ratio = ((done_now as f64) / (total_records.max(1) as f64)).min(0.95);
                     on_progress(ScanProgress {
                         drive_root: root_str.clone(),
-                        phase: format!("Escaneando {root_str} (MFT)…"),
+                        phase: crate::msg!("scan.phase.scanningMft", rootStr = root_str),
                         engine_mode,
                         scanned_files: all_records.len() as u64,
                         scanned_dirs: 0,
@@ -923,7 +923,7 @@ where
 
     on_progress(ScanProgress {
         drive_root: root_str.clone(),
-        phase: "Calculando categorías…".to_string(),
+        phase: "[[scan.phase.categories]]".to_string(),
         engine_mode,
         scanned_files: all_records.len() as u64,
         scanned_dirs: 0,
@@ -951,7 +951,7 @@ where
 
     on_progress(ScanProgress {
         drive_root: root_str.clone(),
-        phase: "Preparando limpieza…".to_string(),
+        phase: "[[scan.phase.preparingCleanup]]".to_string(),
         engine_mode,
         scanned_files: tree.stats.total_files,
         scanned_dirs: tree.stats.total_dirs,

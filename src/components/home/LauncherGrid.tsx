@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import {
   AppsIcon,
   CleanerIcon,
@@ -31,19 +32,20 @@ interface LauncherItem {
 }
 
 export function LauncherGrid({ activeScanRoot, indexedCount = 0, onNavigate }: LauncherGridProps) {
+  const { t } = useTranslation();
   const items: LauncherItem[] = [
     {
       id: "explorer",
-      label: "Explorador",
+      label: t("nav.explorer"),
       caption:
         indexedCount > 1
           ? `${indexedCount} unidades listas`
           : activeScanRoot
-            ? `Activa: ${activeScanRoot}`
-            : "Treemap y ranking",
+            ? t("home.launcher.active", { drive: activeScanRoot })
+            : t("home.launcher.treemap"),
       badge:
         indexedCount > 1
-          ? `${indexedCount} discos`
+          ? t("home.launcher.drives", { count: indexedCount })
           : activeScanRoot
             ? activeScanRoot.replace("\\", "")
             : undefined,
@@ -51,47 +53,46 @@ export function LauncherGrid({ activeScanRoot, indexedCount = 0, onNavigate }: L
     },
     {
       id: "cleaner",
-      label: "Limpieza segura",
-      caption: "Temporales y papelera",
+      label: t("nav.cleaner"),
+      caption: t("home.launcher.cleanerCaption"),
       icon: <CleanerIcon />,
     },
     {
       id: "dev_cleaner",
-      label: "Limpieza Dev",
-      caption: "Cachés y artefactos",
+      label: t("nav.dev"),
+      caption: t("home.launcher.devCaption"),
       badge: "Dev",
       icon: <DevCleanerIcon />,
     },
     {
       id: "apps",
-      label: "Aplicaciones",
-      caption: "Win32 y Store / MSIX",
+      label: t("nav.apps"),
+      caption: t("home.launcher.appsCaption"),
       icon: <AppsIcon />,
     },
     {
       id: "protected",
-      label: "Protegidas",
-      caption: "Lista negra inmutable",
+      label: t("nav.protectedShort"),
+      caption: t("home.launcher.protectedCaption"),
       icon: <ProtectedIcon />,
     },
     {
       id: "history",
-      label: "Historial",
-      caption: "Snapshots y auditoría",
+      label: t("nav.history"),
+      caption: t("home.launcher.historyCaption"),
       icon: <HistoryIcon />,
     },
   ];
 
   return (
-    <section aria-label="Accesos directos" className="w-full">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
-        {items.map((item, idx) => (
+    <section aria-label={t("home.launcher.shortcuts")} className="sc-stagger w-full">
+      <div className="sc-stagger grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
+        {items.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => onNavigate(item.id)}
-            style={{ animationDelay: `${idx * 35}ms` }}
-            className="group flex flex-col items-center gap-2.5 bg-transparent border-0 p-1 cursor-pointer focus-visible:outline-none animate-fade-up"
+            className="group flex flex-col items-center gap-2.5 bg-transparent border-0 p-1 cursor-pointer focus-visible:outline-none"
           >
             <div className="relative w-[84px] h-[84px] sm:w-[92px] sm:h-[92px] rounded-[24px] neu-tile grid place-items-center group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-canvas">
               {item.badge && (
@@ -99,7 +100,7 @@ export function LauncherGrid({ activeScanRoot, indexedCount = 0, onNavigate }: L
                   {item.badge}
                 </span>
               )}
-              <div className="transition-transform duration-220 ease-out group-hover:scale-108">
+              <div className="transition-transform duration-220 ease-[var(--ease-out)] group-hover:scale-108">
                 {item.icon}
               </div>
             </div>

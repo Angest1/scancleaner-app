@@ -8,14 +8,18 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { BackgroundSection } from "../components/background/BackgroundSection";
 import { ScheduledCleanSection } from "../components/scheduled/ScheduledCleanSection";
+import { LanguageSection } from "../components/settings/LanguageSection";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { AlertBanner } from "../components/ui/Feedback";
+import { setLanguage } from "../lib/i18n";
 import { type DriveInfo, api } from "../lib/ipc";
 import type { AppSettings, IndexingServiceStatus } from "../lib/ipcTypes";
+import { tx } from "../lib/messages";
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -34,6 +38,7 @@ export function SettingsView({
   onServiceStatusChange,
   onRescanAll,
 }: SettingsViewProps) {
+  const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
   const lastSave = useRef(0);
   const [svcBusy, setSvcBusy] = useState(false);
@@ -58,10 +63,11 @@ export function SettingsView({
     setNotice(null);
     api
       .saveAppSettings(next)
-      .then((saved) => {
+      .then(async (saved) => {
+        if (patch.language !== undefined) await setLanguage(await api.getLanguage());
         if (!latest()) return;
         onSettingsChange(saved);
-        setNotice("Preferencias guardadas.");
+        setNotice("settings.saved");
       })
       .catch((e) => {
         setError(String(e));
@@ -78,11 +84,7 @@ export function SettingsView({
       .serviceInstall()
       .then((st) => {
         onServiceStatusChange(st);
-        setNotice(
-          st.running
-            ? "Servicio de indexación MFT/USN instalado y activo."
-            : "Solicitud UAC enviada; verifica el estado del servicio en unos segundos.",
-        );
+        setNotice(st.running ? "settings.serviceActive" : "settings.uacSent");
       })
       .catch((e) => setError(String(e)))
       .finally(() => setSvcBusy(false));
@@ -96,33 +98,32 @@ export function SettingsView({
       .serviceUninstall()
       .then((st) => {
         onServiceStatusChange(st);
-        setNotice("Servicio de indexación desinstalado correctamente.");
+        setNotice("settings.serviceRemoved");
       })
       .catch((e) => setError(String(e)))
       .finally(() => setSvcBusy(false));
   };
 
   return (
-    <div className="flex flex-col gap-5 max-w-[920px] mx-auto">
+    <div className="sc-stagger flex flex-col gap-5 max-w-[920px] mx-auto">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="m-0 text-[20px] font-semibold tracking-[-0.025em] text-fg-primary">
-            Ajustes
+            {t("settings.title")}
           </h1>
           <p className="m-0 mt-1 text-[13px] text-fg-secondary text-pretty">
-            Controla el servicio de indexación, la limpieza programada, el segundo plano y la
-            pantalla de inicio.
+            {t("settings.subtitle")}
           </p>
         </div>
 
         <Button onClick={onRescanAll}>
           <RefreshCw size={13} />
-          Reescanear todas las unidades
+          {t("settings.rescanAll")}
         </Button>
       </div>
 
-      {notice && <AlertBanner tone="success">{notice}</AlertBanner>}
-      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+      {notice && <AlertBanner tone="success">{t(notice)}</AlertBanner>}
+      {error && <AlertBanner tone="danger">{tx(error)}</AlertBanner>}
 
       {/* Indexing Service (Section 4) */}
       <Card className="flex flex-col gap-4">
@@ -134,23 +135,24 @@ export function SettingsView({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="m-0 text-[15px] font-semibold text-fg-primary">
-                  Servicio de indexación MFT / USN (Opcional)
+                  {t("settings.service.title")}
                 </h2>
                 {serviceStatus?.running ? (
                   <Badge tone="success">
                     <CheckCircle2 size={11} />
-                    Activo
+                    {t("settings.service.active")}
                   </Badge>
                 ) : serviceStatus?.installed ? (
-                  <Badge tone="warning">Instalado (detenido)</Badge>
+                  <Badge tone="warning">{t("settings.service.stopped")}</Badge>
                 ) : (
-                  <Badge tone="neutral">No instalado</Badge>
+                  <Badge tone="neutral">{t("settings.service.notInstalled")}</Badge>
                 )}
               </div>
               <p className="m-0 mt-1 text-[12.5px] text-fg-secondary text-pretty max-w-[62ch]">
-                Permite leer la tabla maestra NTFS (<code className="mono">$MFT</code>) y el{" "}
-                <code className="mono">USN Change Journal</code> sin pedir UAC cada vez que abres la
-                app. Requiere un único aviso UAC al instalar.
+                <Trans
+                  i18nKey="settings.service.body"
+                  components={{ code: <code className="mono" /> }}
+                />
               </p>
             </div>
           </div>
@@ -159,12 +161,12 @@ export function SettingsView({
             {serviceStatus?.installed ? (
               <Button variant="danger" onClick={handleUninstallService} disabled={svcBusy}>
                 <Trash2 size={13} />
-                {svcBusy ? "Desinstalando…" : "Desinstalar servicio"}
+                {svcBusy ? t("settings.service.uninstalling") : t("settings.service.uninstall")}
               </Button>
             ) : (
               <Button variant="primary" onClick={handleInstallService} disabled={svcBusy}>
                 <ShieldCheck size={13} />
-                {svcBusy ? "Instalando…" : "Instalar servicio (1 UAC)"}
+                {svcBusy ? t("settings.service.installing") : t("settings.service.install")}
               </Button>
             )}
           </div>
@@ -172,19 +174,25 @@ export function SettingsView({
 
         <div className="rounded-[10px] bg-canvas border border-border-subtle px-3.5 py-2.5 text-[12px] text-fg-secondary flex flex-col gap-1">
           <div>
-            <strong>Modelo de seguridad:</strong> el servicio es estrictamente de{" "}
-            <strong>solo lectura de metadatos</strong> (no posee ninguna operación de borrado ni
-            escritura). El Named Pipe (<code className="mono">\\.\pipe\ScanCleanerIndexSvc_v2</code>
-            ) restringe su ACL exclusivamente a <code className="mono">SYSTEM</code> y a tu SID de
-            usuario.
+            <Trans
+              i18nKey="settings.service.security"
+              values={{ pipe: "\\\\.\\pipe\\ScanCleanerIndexSvc_v2" }}
+              components={{ b: <strong />, code: <code className="mono" /> }}
+            />
           </div>
           {serviceStatus?.binaryPath && (
             <div className="mono text-[11px] text-fg-muted truncate">
-              Binario aislado: {serviceStatus.binaryPath}
+              {t("settings.service.binary", { path: serviceStatus.binaryPath })}
             </div>
           )}
         </div>
       </Card>
+
+      <LanguageSection
+        value={settings.language}
+        saving={saving}
+        onChange={(language) => updateSettings({ language })}
+      />
 
       <ScheduledCleanSection drives={drives} />
 
@@ -197,18 +205,19 @@ export function SettingsView({
 
       {/* Startup & Motion preferences */}
       <Card className="flex flex-col gap-4">
-        <h2 className="m-0 text-[15px] font-semibold text-fg-primary">Arranque y rendimiento</h2>
+        <h2 className="m-0 text-[15px] font-semibold text-fg-primary">
+          {t("settings.startup.title")}
+        </h2>
 
         <label className="flex items-start justify-between gap-4 cursor-pointer py-1">
           <div className="flex items-start gap-2.5">
             <Sparkles size={16} className="text-fg-secondary mt-0.5 shrink-0" aria-hidden="true" />
             <div>
               <div className="text-[13.5px] font-medium text-fg-primary">
-                Omitir animación de inicio
+                {t("settings.startup.skipAnimation")}
               </div>
               <div className="text-[12px] text-fg-secondary">
-                Entra directamente a la pantalla principal sin reproducir la secuencia de cierre
-                animada.
+                {t("settings.startup.skipAnimationHint")}
               </div>
             </div>
           </div>
@@ -228,12 +237,9 @@ export function SettingsView({
             <Database size={16} className="text-fg-secondary mt-0.5 shrink-0" aria-hidden="true" />
             <div>
               <div className="text-[13.5px] font-medium text-fg-primary">
-                Incluir Alternate Data Streams (ADS) en el total NTFS
+                {t("settings.startup.ads")}
               </div>
-              <div className="text-[12px] text-fg-secondary">
-                Excluidos por defecto para coincidir con el Explorador de Windows. Actívalo si
-                deseas contabilizar streams nombrados adicionales en lecturas MFT.
-              </div>
+              <div className="text-[12px] text-fg-secondary">{t("settings.startup.adsHint")}</div>
             </div>
           </div>
           <input
@@ -250,10 +256,10 @@ export function SettingsView({
         <div className="flex items-center justify-between flex-wrap gap-3 py-1">
           <div>
             <div className="text-[13.5px] font-medium text-fg-primary">
-              Timeout de vigilancia de desinstaladores nativos
+              {t("settings.startup.uninstallTimeout")}
             </div>
             <div className="text-[12px] text-fg-secondary">
-              Tiempo máximo vigilando el Registro / PackageManager antes de reconciliar restos.
+              {t("settings.startup.uninstallTimeoutHint")}
             </div>
           </div>
           <label className="inline-flex items-center gap-2 text-[12.5px] text-fg-secondary">
@@ -273,14 +279,18 @@ export function SettingsView({
                 })
               }
             />
-            minutos
+            {t("settings.startup.minutes")}
           </label>
         </div>
       </Card>
 
       <div className="text-[11.5px] text-fg-muted text-center">
-        ScanCleaner · 100% local · Cero telemetría · Logs locales en{" "}
-        <code className="mono">%APPDATA%\ScanCleaner\logs</code>
+        ScanCleaner ·{" "}
+        <Trans
+          i18nKey="settings.footer"
+          values={{ path: "%APPDATA%\\ScanCleaner\\logs" }}
+          components={{ code: <code className="mono" /> }}
+        />
       </div>
     </div>
   );

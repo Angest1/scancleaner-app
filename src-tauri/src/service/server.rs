@@ -84,7 +84,7 @@ pub fn run_pipe_server(
             match listener.accept() {
                 Ok(()) => {}
                 Err(PipeError::Stopped) => return Ok(()),
-                Err(e) => return Err(format!("Error aceptando conexiones: {e}")),
+                Err(e) => return Err(format!("Error accepting connections: {e}")),
             }
             let next = create_server_instance(&cfg.pipe_name, &cfg.sddl, false, instances, stop)?;
             let stream = std::mem::replace(&mut listener, next);
@@ -109,14 +109,14 @@ pub fn run_pipe_server(
 /// SID of the connected client, taken from its token. Only valid after a first read.
 fn client_sid(pipe: HANDLE) -> Result<String, String> {
     unsafe { ImpersonateNamedPipeClient(pipe) }
-        .map_err(|e| format!("ImpersonateNamedPipeClient falló: {e}"))?;
+        .map_err(|e| format!("ImpersonateNamedPipeClient failed: {e}"))?;
     let mut token = HANDLE::default();
     let opened = unsafe { OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, true, &mut token) };
     if unsafe { RevertToSelf() }.is_err() {
         // Never keep running under somebody else's identity.
         std::process::abort();
     }
-    opened.map_err(|e| format!("OpenThreadToken falló: {e}"))?;
+    opened.map_err(|e| format!("OpenThreadToken failed: {e}"))?;
     let token = OwnedHandle(token);
     token_user_sid(token.0)
 }
@@ -138,7 +138,7 @@ fn serve_client(
     let mut len_buf = [0u8; 4];
     match stream.read_exact(&mut len_buf, deadline) {
         Ok(()) => {}
-        Err(PipeError::Timeout) => return reject("sin solicitud a tiempo"),
+        Err(PipeError::Timeout) => return reject("no request in time"),
         Err(_) => return,
     }
     match client_sid(stream.handle()) {
@@ -148,13 +148,14 @@ fn serve_client(
 
     let req_len = u32::from_le_bytes(len_buf) as usize;
     let request = if req_len == 0 || req_len > MAX_REQUEST_FRAME_BYTES {
-        Err(("invalid_frame", "Longitud de frame fuera de rango."))
+        Err(("invalid_frame", "Frame length out of range."))
     } else {
         let mut req_buf = vec![0u8; req_len];
         match stream.read_exact(&mut req_buf, deadline) {
-            Ok(()) => decode_request_frame(&req_buf)
-                .map_err(|_| ("validation_error", "Solicitud no válida.")),
-            Err(PipeError::Timeout) => return reject("solicitud incompleta"),
+            Ok(()) => {
+                decode_request_frame(&req_buf).map_err(|_| ("validation_error", "Invalid request."))
+            }
+            Err(PipeError::Timeout) => return reject("incomplete request"),
             Err(_) => return,
         }
     };
@@ -244,7 +245,7 @@ fn execute(
         } => {
             // One full scan at a time: it is the only operation heavy on memory and disk.
             if scan_busy.swap(true, Ordering::SeqCst) {
-                let busy = error("busy", "Ya hay un escaneo MFT en curso.".to_string());
+                let busy = error("busy", "[[errors.service.scanBusy]]".to_string());
                 return ("scan_mft", Err(busy));
             }
             let _busy = ResetOnDrop(scan_busy);
@@ -320,7 +321,10 @@ fn scan(
 
     let mut tree = scanned.map_err(|m| error("mft_scan_failed", m))?;
     if cancel.load(Ordering::SeqCst) {
-        return Err(error("cancelled", "Escaneo MFT cancelado.".to_string()));
+        return Err(error(
+            "cancelled",
+            "[[errors.service.scanCancelled]]".to_string(),
+        ));
     }
     if let Ok(info) = query_usn_journal_for_root(&root) {
         tree.usn_journal_id = info.usn_journal_id;
@@ -344,7 +348,7 @@ fn pack(tree: &ScanTree) -> Result<Reply, ServiceResponse> {
     if total > MAX_RESPONSE_FRAME_BYTES {
         return Err(error(
             "response_too_large",
-            "El snapshot supera el límite del protocolo.".to_string(),
+            "[[errors.service.protocolLimit]]".to_string(),
         ));
     }
     let head = ServiceResponse::MftSnapshotReady {

@@ -1,5 +1,6 @@
 import { FolderTree } from "lucide-react";
-import { formatBytes } from "../../lib/format";
+import { Trans, useTranslation } from "react-i18next";
+import { formatBytes, formatPercent } from "../../lib/format";
 import type { DriveInfo, ScanSummary } from "../../lib/ipc";
 import { HorizontalBarChart } from "../charts/HorizontalBarChart";
 import { Button } from "../ui/Button";
@@ -18,6 +19,7 @@ export function GlobalStorageCard({
   scanningDrive,
   onExploreDrive,
 }: GlobalStorageCardProps) {
+  const { t } = useTranslation();
   const totalBytes = drives.reduce((acc, d) => acc + d.totalBytes, 0);
   const usedBytes = drives.reduce((acc, d) => acc + d.usedBytes, 0);
   const freeBytes = drives.reduce((acc, d) => acc + d.freeBytes, 0);
@@ -30,20 +32,30 @@ export function GlobalStorageCard({
   const dashOffset = circumference * (1 - globalPct / 100);
 
   return (
-    <Card className="lg:col-span-4 flex flex-col justify-between gap-4 animate-fade-up">
+    <Card className="lg:col-span-4 flex flex-col justify-between gap-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="text-[12px] font-medium text-fg-muted">Capacidad global</div>
+          <div className="text-[12px] font-medium text-fg-muted">{t("home.storage.capacity")}</div>
           <div className="mono text-[22px] font-semibold text-fg-primary mt-0.5 leading-tight">
             {formatBytes(freeBytes)}
           </div>
           <div className="text-[12px] text-fg-secondary mt-0.5">
-            disponibles de <span className="mono">{formatBytes(totalBytes)}</span>
+            <Trans
+              i18nKey="home.storage.freeOf"
+              values={{ size: formatBytes(totalBytes) }}
+              components={{ code: <span className="mono" /> }}
+            />
           </div>
         </div>
 
         <div className="relative w-[84px] h-[84px] shrink-0 grid place-items-center">
-          <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true" className="-rotate-90">
+          <svg
+            width="84"
+            height="84"
+            viewBox="0 0 84 84"
+            aria-hidden="true"
+            className="-rotate-90 sc-ring-in"
+          >
             <circle
               cx="42"
               cy="42"
@@ -68,11 +80,11 @@ export function GlobalStorageCard({
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
-              className="transition-[stroke-dashoffset] duration-300 ease-out"
+              className="transition-[stroke-dashoffset] duration-280 ease-[var(--ease-out)]"
             />
           </svg>
           <span className="absolute mono text-[13px] font-semibold text-fg-primary">
-            {globalPct.toFixed(0)}%
+            {formatPercent(globalPct, 0)}
           </span>
         </div>
       </div>
@@ -81,7 +93,7 @@ export function GlobalStorageCard({
         {drives.length > 0 && (
           <div className="pb-1">
             <div className="text-[11px] font-medium text-fg-muted mb-1.5">
-              Comparativa de uso por unidad
+              {t("home.storage.comparison")}
             </div>
             <HorizontalBarChart
               maxItems={4}
@@ -94,7 +106,7 @@ export function GlobalStorageCard({
                     key: d.rootPath,
                     label: d.label ? `${d.rootPath.replace("\\", "")} ${d.label}` : d.rootPath,
                     value: d.usedBytes,
-                    valueLabel: `${formatBytes(d.usedBytes)} (${pct.toFixed(0)}%)`,
+                    valueLabel: `${formatBytes(d.usedBytes)} (${formatPercent(pct, 0)})`,
                     color:
                       pct > 90 ? "var(--danger)" : pct > 75 ? "var(--warning)" : "var(--accent)",
                   };
@@ -105,7 +117,7 @@ export function GlobalStorageCard({
 
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] text-fg-secondary tabular">
-            {summaries.length}/{drives.length} unidades indexadas
+            {t("home.storage.indexed", { indexed: summaries.length, total: drives.length })}
           </span>
           {primaryDrive && (
             <Button
@@ -115,7 +127,7 @@ export function GlobalStorageCard({
               onClick={() => onExploreDrive(primaryDrive.rootPath)}
             >
               <FolderTree size={12} />
-              Abrir Explorador
+              {t("home.storage.openExplorer")}
             </Button>
           )}
         </div>
@@ -133,8 +145,8 @@ export function GlobalStorageCard({
                     onClick={() => onExploreDrive(d.rootPath)}
                     title={
                       isIndexed
-                        ? `Explorar ${d.rootPath} al instante`
-                        : `Escanear y abrir ${d.rootPath}`
+                        ? t("home.storage.explore", { drive: d.rootPath })
+                        : t("home.storage.scanAndOpen", { drive: d.rootPath })
                     }
                     className="inline-flex items-center gap-1 h-6.5 px-2 rounded-full text-[11px] font-medium mono bg-elevated border border-border-default text-fg-primary hover:border-accent-border hover:text-accent cursor-pointer transition-colors"
                   >

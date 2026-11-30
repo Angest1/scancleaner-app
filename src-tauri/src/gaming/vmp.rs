@@ -85,7 +85,8 @@ pub fn detect(runner: &dyn CommandRunner, places: &Places) -> VmpConflicts {
         .iter()
         .any(|sdk| sdk.join(&emulator).is_file())
     {
-        out.detectados.push("Emulador de Android".into());
+        out.detectados
+            .push("[[gaming.settings.androidEmulator]]".into());
     }
     out
 }
@@ -188,8 +189,13 @@ pub mod tests {
                 ..nowhere()
             },
         );
+        let names: Vec<_> = found
+            .detectados
+            .iter()
+            .map(|d| crate::i18n::resolve_in("es", d))
+            .collect();
         assert_eq!(
-            found.detectados,
+            names,
             ["WSL2 (Ubuntu)", "Docker Desktop", "Emulador de Android"]
         );
         assert!(found.sin_comprobar.is_empty());

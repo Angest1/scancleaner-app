@@ -97,14 +97,13 @@ pub fn scan_dev_cleanup_from_trees(
     let docker_wsl_info = DockerWslInfo {
         docker_available,
         daemon_running: docker_available && running_procs.contains("docker desktop.exe"),
-        vhdx_notice: "El disco virtual de Docker/WSL (ext4.vhdx) NO reduce su tamaño automáticamente tras ejecutar `docker prune`. Para recuperar el espacio físico en Windows, compacta el VHDX aparte."
-            .to_string(),
+        vhdx_notice: "[[dev.docker.vhdxNotice]]".to_string(),
         compact_instructions: vec![
-            "1. Cierra Docker Desktop completamente.".to_string(),
-            "2. En PowerShell (Administrador), detén WSL: `wsl --shutdown`".to_string(),
-            "3. Localiza tu disco virtual (usualmente `%LOCALAPPDATA%\\Docker\\wsl\\disk\\docker_data.vhdx` o `...\\wsl\\data\\ext4.vhdx`).".to_string(),
-            "4. Si tienes Hyper-V: `Optimize-VHD -Path \"<ruta.vhdx>\" -Mode Full`".to_string(),
-            "5. Sin Hyper-V (usando diskpart): `diskpart` → `select vdisk file=\"<ruta.vhdx>\"` → `attach vdisk readonly` → `compact vdisk` → `detach vdisk` → `exit`.".to_string(),
+            "[[dev.docker.step1]]".to_string(),
+            "[[dev.docker.step2]]".to_string(),
+            "[[dev.docker.step3]]".to_string(),
+            "[[dev.docker.step4]]".to_string(),
+            "[[dev.docker.step5]]".to_string(),
         ],
     };
 
@@ -166,7 +165,8 @@ pub fn scan_dev_cleanup_from_trees(
             let mut cand = build_instant_candidate(
                 rule,
                 format!("{}:{}", rule.id, cache.node_id),
-                cache.label.clone(),
+                // The label of an index made by an earlier version is not a message.
+                rule.nombre.clone(),
                 path_str,
                 size,
                 items.max(1),
@@ -247,7 +247,11 @@ pub fn scan_dev_cleanup_from_trees(
                 candidates.push(build_instant_candidate(
                     rb_rule,
                     rb_rule.id.clone(),
-                    format!("{} ({} elementos)", rb_rule.nombre, rb_items),
+                    crate::msg!(
+                        "dev.candidate.items",
+                        name = rb_rule.nombre,
+                        count = crate::i18n::count(rb_items)
+                    ),
                     "$Recycle.Bin".to_string(),
                     rb_bytes,
                     rb_items,
@@ -264,7 +268,7 @@ pub fn scan_dev_cleanup_from_trees(
                 dism_rule,
                 dism_rule.id.clone(),
                 dism_rule.nombre.clone(),
-                "WinSxS (vía DISM oficial)".to_string(),
+                resolver::WINSXS_TARGET.to_string(),
                 0,
                 1,
                 0,
@@ -426,9 +430,9 @@ pub fn scan_dev_cleanup_from_trees(
             if no_git_repo {
                 c.warning = Some(match c.warning {
                     Some(w) => {
-                        format!("Sin repo Git: verifica que no contenga archivos manuales. {w}")
+                        format!("[[dev.warning.noGit]] {w}")
                     }
-                    None => "Sin repo Git: verifica que no contenga archivos manuales.".to_string(),
+                    None => "[[dev.warning.noGit]]".to_string(),
                 });
             }
             candidates.push(c);
@@ -507,13 +511,13 @@ fn build_instant_candidate(
     let admin_locked = rule.precondiciones.requires_admin && !elevated;
     let mut warn_parts = Vec::new();
     if !blocking_running.is_empty() {
-        warn_parts.push(format!(
-            "Proceso bloqueante activo ({}); ciérralo o se omitirá al ejecutar.",
-            blocking_running.join(", ")
+        warn_parts.push(crate::msg!(
+            "dev.warning.blockingProcess",
+            processes = blocking_running.join(", ")
         ));
     }
     if admin_locked {
-        warn_parts.push("Requiere permisos de administrador.".to_string());
+        warn_parts.push("[[cleanup.warning.needsAdmin]]".to_string());
     }
     let warning = if warn_parts.is_empty() {
         None

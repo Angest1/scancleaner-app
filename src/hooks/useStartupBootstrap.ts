@@ -65,7 +65,7 @@ export function useStartupBootstrap(): StartupBootstrapResult {
   const [homeEmerging, setHomeEmerging] = useState(false);
 
   const [globalRatio, setGlobalRatio] = useState<number | null>(null);
-  const [phaseText, setPhaseText] = useState("Leyendo índice…");
+  const [phaseText, setPhaseText] = useState("[[scan.phase.readingIndex]]");
   const [totalFiles, setTotalFiles] = useState(0);
   const [totalAllocatedBytes, setTotalAllocatedBytes] = useState(0);
   const [driveProgress, setDriveProgress] = useState<DriveProgressItem[]>([]);
@@ -98,7 +98,7 @@ export function useStartupBootstrap(): StartupBootstrapResult {
       splashShownRef.current = false;
       setSplashState({ status: "loading" });
       setGlobalRatio(null);
-      setPhaseText("Leyendo índice…");
+      setPhaseText("[[scan.phase.readingIndex]]");
       setTotalFiles(0);
       setTotalAllocatedBytes(0);
       setDriveProgress([]);
@@ -118,7 +118,7 @@ export function useStartupBootstrap(): StartupBootstrapResult {
         const demoDrives: DriveInfo[] = [
           {
             rootPath: "C:\\",
-            label: "Sistema",
+            label: "System",
             kind: "fixed",
             fsType: "ntfs",
             fsName: "NTFS",
@@ -130,7 +130,7 @@ export function useStartupBootstrap(): StartupBootstrapResult {
           },
           {
             rootPath: "E:\\",
-            label: "Proyectos",
+            label: "Data",
             kind: "fixed",
             fsType: "ntfs",
             fsName: "NTFS",
@@ -143,11 +143,11 @@ export function useStartupBootstrap(): StartupBootstrapResult {
         ];
         setDrives(demoDrives);
         const steps = [
-          { r: 0.14, p: "Leyendo índice…", f: 184200, b: 48e9 },
-          { r: 0.36, p: "Escaneando C:\\ (MFT)…", f: 742800, b: 178e9 },
-          { r: 0.62, p: "Escaneando E:\\ (MFT)…", f: 1620400, b: 412e9 },
-          { r: 0.84, p: "Calculando categorías…", f: 2180900, b: 610e9 },
-          { r: 0.96, p: "Preparando limpieza…", f: 2418730, b: 660e9 },
+          { r: 0.14, p: "[[scan.phase.readingIndex]]", f: 184200, b: 48e9 },
+          { r: 0.36, p: "[[scan.phase.scanningMft|rootStr=C%3A%5C]]", f: 742800, b: 178e9 },
+          { r: 0.62, p: "[[scan.phase.scanningMft|rootStr=E%3A%5C]]", f: 1620400, b: 412e9 },
+          { r: 0.84, p: "[[scan.phase.categories]]", f: 2180900, b: 610e9 },
+          { r: 0.96, p: "[[scan.phase.preparingCleanup]]", f: 2418730, b: 660e9 },
         ];
         steps.forEach((st, i) => {
           window.setTimeout(
@@ -159,10 +159,10 @@ export function useStartupBootstrap(): StartupBootstrapResult {
               setDriveProgress([
                 {
                   driveRoot: "C:\\",
-                  label: "Sistema",
+                  label: "System",
                   usedBytes: 205e9,
                   progressRatio: Math.min(1, st.r * 1.4),
-                  phase: st.r >= 0.6 ? "Completado" : "Escaneando MFT…",
+                  phase: st.r >= 0.6 ? "[[scan.phase.completed]]" : st.p,
                   files: Math.round(st.f * 0.4),
                   allocatedBytes: Math.round(st.b * 0.32),
                   done: st.r >= 0.6,
@@ -171,7 +171,7 @@ export function useStartupBootstrap(): StartupBootstrapResult {
                 },
                 {
                   driveRoot: "E:\\",
-                  label: "Proyectos",
+                  label: "Data",
                   usedBytes: 455e9,
                   progressRatio: st.r,
                   phase: st.p,
@@ -188,10 +188,10 @@ export function useStartupBootstrap(): StartupBootstrapResult {
         });
         window.setTimeout(() => {
           if (demoMode === "partial") {
-            setPartialObservations(["C:\\: 12 carpetas sin acceso (modo respaldo)."]);
+            setPartialObservations(["[[scan.note.accessDenied|drive=C%3A&count=12]]"]);
             setSplashState({
               status: "partial",
-              observations: ["C:\\: 12 carpetas sin acceso (modo respaldo)."],
+              observations: ["[[scan.note.accessDenied|drive=C%3A&count=12]]"],
             });
           } else {
             setSplashState({ status: "success" });

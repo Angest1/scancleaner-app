@@ -67,7 +67,7 @@ pub fn build_dev_cleanup_plan(
                 id: cand.id,
                 nombre: cand.nombre,
                 path: cand.path,
-                reason: "Regla no registrada en el catálogo oficial.".to_string(),
+                reason: "[[errors.dev.ruleNotRegistered]]".to_string(),
             });
             continue;
         };
@@ -77,7 +77,7 @@ pub fn build_dev_cleanup_plan(
                 id: cand.id,
                 nombre: cand.nombre,
                 path: cand.path,
-                reason: "Nivel 'nunca': prohibido limpiar.".to_string(),
+                reason: "[[cleanup.gate.never]]".to_string(),
             });
             continue;
         }
@@ -97,17 +97,17 @@ pub fn build_dev_cleanup_plan(
                 id: cand.id,
                 nombre: cand.nombre,
                 path: cand.path,
-                reason: "Requiere permisos de administrador.".to_string(),
+                reason: "[[cleanup.warning.needsAdmin]]".to_string(),
             });
             continue;
         }
 
         let active_procs = matching_blocking_processes(&cand.blocking_processes_spec, &running);
         if !active_procs.is_empty() {
-            warnings.push(format!(
-                "{}: proceso activo ({}) — se omitirá si sigue corriendo al ejecutar.",
-                cand.nombre,
-                active_procs.join(", ")
+            warnings.push(crate::msg!(
+                "dev.warning.activeProcess",
+                name = cand.nombre,
+                processes = active_procs.join(", ")
             ));
         }
 
@@ -157,8 +157,7 @@ pub fn build_dev_cleanup_plan(
                             id: cand.id,
                             nombre: cand.nombre,
                             path: cand.path,
-                            reason: "Bloqueado por seguridad: ruta raíz de detector especializado."
-                                .to_string(),
+                            reason: "[[dev.blocked.detectorRoot]]".to_string(),
                         });
                         continue;
                     }
@@ -276,7 +275,7 @@ pub fn execute_dev_cleanup_plan_with_progress(
             }
         };
 
-    emit_progress("preparing", "Preparando plan de limpieza Dev…", "", 0, 0, 0);
+    emit_progress("preparing", "[[dev.phase.preparing]]", "", 0, 0, 0);
 
     // Collect affected volumes & capture free space BEFORE
     let mut affected_paths: Vec<String> = Vec::new();
@@ -333,7 +332,7 @@ pub fn execute_dev_cleanup_plan_with_progress(
             progress_counters.lock().map(|g| *g).unwrap_or((0, 0, 0));
         emit_progress(
             "deleting",
-            &format!("Limpiando: {}", item.nombre),
+            &crate::msg!("dev.phase.cleaning", name = item.nombre),
             &item.path,
             done_now,
             freed_now,
@@ -375,7 +374,7 @@ pub fn execute_dev_cleanup_plan_with_progress(
         }
         emit_progress(
             "deleting",
-            &format!("Completado: {}", item.nombre),
+            &crate::msg!("dev.phase.completed", name = item.nombre),
             &item.path,
             done_after,
             freed_after,
@@ -398,7 +397,7 @@ pub fn execute_dev_cleanup_plan_with_progress(
                         counters.lock().map(|g| *g).unwrap_or((0, 0, 0));
                     emit_ref(
                         "command",
-                        &format!("Ejecutando comando: {cmd_label}"),
+                        &crate::msg!("dev.phase.command", cmdLabel = cmd_label),
                         &item.path,
                         done_now,
                         freed_now,
@@ -436,7 +435,7 @@ pub fn execute_dev_cleanup_plan_with_progress(
                     }
                     emit_ref(
                         "command",
-                        &format!("Finalizado: {}", item.nombre),
+                        &crate::msg!("dev.phase.finished", name = item.nombre),
                         &item.path,
                         done_after,
                         freed_after,
@@ -449,7 +448,7 @@ pub fn execute_dev_cleanup_plan_with_progress(
 
     emit_progress(
         "finalizing",
-        "Midiendo espacio liberado y registrando auditoría…",
+        "[[dev.phase.measuring]]",
         "",
         total_items,
         progress_counters.lock().map(|g| g.1).unwrap_or(0),
@@ -517,7 +516,7 @@ pub fn execute_dev_cleanup_plan_with_progress(
 
     emit_progress(
         "completed",
-        "Limpieza completada",
+        "[[dev.phase.done]]",
         "",
         total_items,
         total_freed_bytes,
@@ -569,10 +568,7 @@ fn execute_single_dev_item(
     // 1. Re-check blocking processes immediately before executing
     let active_procs = matching_blocking_processes(&item.blocking_processes_spec, running);
     if !active_procs.is_empty() {
-        let detail = format!(
-            "Omitido: proceso bloqueante en ejecución ({}).",
-            active_procs.join(", ")
-        );
+        let detail = crate::msg!("dev.skipped.process", processes = active_procs.join(", "));
         return DevExecutionOutcome {
             id: item.id.clone(),
             rule_id: item.rule_id.clone(),
@@ -667,7 +663,7 @@ fn execute_official_command(
         return (
             "failed".to_string(),
             0,
-            Some("Sin comando configurado.".to_string()),
+            Some("[[errors.dev.noCommand]]".to_string()),
         );
     };
     if cmd.first().is_some_and(|c| c == "SHEmptyRecycleBinW") {
@@ -684,13 +680,20 @@ fn execute_official_command(
             (
                 "failed".to_string(),
                 0,
-                Some(format!("SHEmptyRecycleBinW error: {hr:?}")),
+                Some(crate::msg!(
+                    "errors.cleanup.emptyBin",
+                    hr = format!("{:?}", hr)
+                )),
             )
         };
     }
 
     let Some((prog, args)) = cmd.split_first() else {
-        return ("failed".to_string(), 0, Some("Comando vacío.".to_string()));
+        return (
+            "failed".to_string(),
+            0,
+            Some("[[errors.dev.emptyCommand]]".to_string()),
+        );
     };
 
     let target_path = Path::new(&item.path);
@@ -716,7 +719,7 @@ fn execute_official_command(
         return (
             "skipped".to_string(),
             0,
-            Some(format!("Herramienta '{prog}' no encontrada en PATH.")),
+            Some(crate::msg!("errors.dev.toolNotFound", prog = prog)),
         );
     }
     if res.timed_out {
@@ -731,7 +734,7 @@ fn execute_official_command(
                 .collect::<Vec<_>>()
                 .join(" | ")
         } else {
-            format!("Código de salida {:?}", res.exit_code)
+            crate::msg!("errors.dev.exitCode", code = format!("{:?}", res.exit_code))
         };
         return ("failed".to_string(), 0, Some(err_snippet));
     }
@@ -750,7 +753,7 @@ fn execute_official_command(
     };
 
     let detail = if prog.eq_ignore_ascii_case("docker") {
-        Some("Nota: si el archivo .vhdx de Docker/WSL no redujo su tamaño físico, compacta el VHDX con las instrucciones de la tarjeta Docker.".to_string())
+        Some("[[dev.note.vhdx]]".to_string())
     } else {
         None
     };
@@ -798,7 +801,7 @@ fn execute_path_deletion(
 
     for p in targets {
         if is_reparse_point(&p) {
-            errors.push(format!("Reparse point omitido: {}", p.display()));
+            errors.push(crate::msg!("errors.dev.reparseSkipped", path = p.display()));
             continue;
         }
         let check = if let Some(guard) = sandbox_guard {

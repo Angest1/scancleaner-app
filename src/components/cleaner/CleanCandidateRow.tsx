@@ -1,6 +1,7 @@
 import { Lock } from "lucide-react";
 import { formatBytes, formatUnixTs } from "../../lib/format";
 import type { CleanCandidate } from "../../lib/ipc";
+import { tx } from "../../lib/messages";
 import { Button } from "../ui/Button";
 import { PathDisplay } from "../ui/PathDisplay";
 
@@ -43,12 +44,12 @@ export function CleanCandidateRow({
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
             <span className="font-medium text-[13px] text-fg-primary truncate">
-              {item.displayName}
+              {tx(item.displayName)}
             </span>
           </div>
           <PathDisplay path={item.path} maxChars={64} className="text-[11.5px] text-fg-muted" />
           {item.warning && (
-            <div className="text-[11.5px] text-warning-text mt-0.5">{item.warning}</div>
+            <div className="text-[11.5px] text-warning-text mt-0.5">{tx(item.warning)}</div>
           )}
         </div>
       </label>

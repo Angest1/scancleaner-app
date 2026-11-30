@@ -62,16 +62,16 @@ pub fn scan_project_artifacts(
             continue;
         }
         if !root.is_dir() {
-            warnings.push(format!(
-                "Raíz de proyectos no encontrada o inaccesible: {}",
-                root.display()
+            warnings.push(crate::msg!(
+                "dev.warning.rootMissing",
+                path = root.display()
             ));
             continue;
         }
         if is_reparse_point(&root) {
-            warnings.push(format!(
-                "Raíz omitida por ser symlink/junction: {}",
-                root.display()
+            warnings.push(crate::msg!(
+                "dev.warning.rootReparse",
+                path = root.display()
             ));
             continue;
         }
@@ -212,13 +212,12 @@ fn walk_root(
 
             let mut warn_parts = Vec::new();
             if no_git_repo {
-                warn_parts
-                    .push("Sin repo Git: verifica que no contenga archivos manuales.".to_string());
+                warn_parts.push("[[dev.warning.noGit]]".to_string());
             }
             if !blocking_running.is_empty() {
-                warn_parts.push(format!(
-                    "Proceso bloqueante activo ({}); se omitirá si sigue corriendo.",
-                    blocking_running.join(", ")
+                warn_parts.push(crate::msg!(
+                    "dev.warning.blockingProcessSkip",
+                    processes = blocking_running.join(", ")
                 ));
             }
             let warning = if warn_parts.is_empty() {

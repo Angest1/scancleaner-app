@@ -1,4 +1,5 @@
 import { ShieldCheck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { DrivesBento } from "../components/home/DrivesBento";
 import { LauncherGrid, type LauncherTarget } from "../components/home/LauncherGrid";
 import { Badge } from "../components/ui/Badge";
@@ -41,27 +42,26 @@ export function HomeView({
   onStartScan,
   onCancelScan,
 }: HomeViewProps) {
+  const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-9 py-2">
+    <div className="sc-stagger flex flex-col gap-9 py-2">
       {/* Hero Welcome + Proton-inspired Launcher */}
-      <div className="flex flex-col items-center text-center gap-6 pt-2">
-        <div className="flex flex-col items-center gap-2 animate-fade-up">
+      <div className="sc-stagger flex flex-col items-center text-center gap-6 pt-2">
+        <div className="flex flex-col items-center gap-2">
           <h1 className="m-0 text-[26px] sm:text-[30px] font-bold tracking-[-0.03em] text-fg-primary leading-tight">
-            {username ? `Bienvenido, ${username}` : "Bienvenido a ScanCleaner"}
+            {username ? t("home.welcomeUser", { username }) : t("home.welcome")}
           </h1>
-          <p className="m-0 text-[14px] text-fg-secondary text-pretty">
-            Todas tus unidades locales están listas para explorar y limpiar al instante.
-          </p>
+          <p className="m-0 text-[14px] text-fg-secondary text-pretty">{t("home.subtitle")}</p>
           <div className="flex items-center justify-center gap-2 flex-wrap mt-1">
             <Badge tone="success">
               <ShieldCheck size={11} />
-              Guardrails activos · Papelera por defecto
+              {t("home.guardrails")}
             </Badge>
-            {isElevated && <Badge tone="warning">Privilegios de Administrador</Badge>}
+            {isElevated && <Badge tone="warning">{t("home.adminRights")}</Badge>}
           </div>
         </div>
 
-        <div className="w-full max-w-[920px]">
+        <div className="sc-stagger w-full max-w-[920px]">
           <LauncherGrid
             activeScanRoot={scanSummary?.rootPath ?? null}
             indexedCount={summaries.length}

@@ -1,5 +1,6 @@
 //! Audit trail in the Windows Application event log: standard users cannot edit its records.
 
+use crate::i18n::{resolve_in, BASE};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use windows::core::PCWSTR;
@@ -29,7 +30,7 @@ pub fn sanitize(message: &str) -> String {
 
 pub fn report(severity: Severity, message: &str) {
     let source_w = wide(SERVICE_NAME);
-    let text_w = wide(&sanitize(message));
+    let text_w = wide(&sanitize(&resolve_in(BASE, message)));
     let (kind, id) = match severity {
         Severity::Info => (EVENTLOG_INFORMATION_TYPE, 1),
         Severity::Warning => (EVENTLOG_WARNING_TYPE, 2),

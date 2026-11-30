@@ -1,12 +1,12 @@
 import { ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
 import { Button } from "./Button";
 
 interface SelectionActionBarProps {
   count: number;
   bytes: number;
-  noun: string;
   actionLabel: string;
   onClear: () => void;
   onAction: () => void;
@@ -15,11 +15,11 @@ interface SelectionActionBarProps {
 export function SelectionActionBar({
   count,
   bytes,
-  noun,
   actionLabel,
   onClear,
   onAction,
 }: SelectionActionBarProps) {
+  const { t } = useTranslation();
   const open = count > 0;
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(open);
@@ -36,8 +36,8 @@ export function SelectionActionBar({
       return () => window.cancelAnimationFrame(raf);
     }
     setVisible(false);
-    const t = window.setTimeout(() => setMounted(false), 170);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setMounted(false), 170);
+    return () => window.clearTimeout(timer);
   }, [open]);
 
   if (!mounted) return null;
@@ -48,13 +48,19 @@ export function SelectionActionBar({
       className="sc-presence-bar sticky bottom-3 z-20 rounded-[12px] bg-tile/95 backdrop-blur-md border border-accent-border shadow-[var(--shadow-floating)] px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap"
     >
       <div className="text-[12.5px] text-fg-secondary">
-        <strong className="text-fg-primary mono">{snapshot.count}</strong> {noun} ·{" "}
-        <strong className="text-accent mono">{formatBytes(snapshot.bytes)}</strong> listos para
-        Dry-run
+        <Trans
+          i18nKey="common.readyForDryRun"
+          values={{ count: snapshot.count, size: formatBytes(snapshot.bytes) }}
+          count={snapshot.count}
+          components={{
+            b: <strong className="text-fg-primary mono" />,
+            c: <strong className="text-accent mono" />,
+          }}
+        />
       </div>
       <div className="flex items-center gap-2">
         <Button size="sm" variant="ghost" onClick={onClear}>
-          Deseleccionar todo
+          {t("common.deselectAll")}
         </Button>
         <Button variant="primary" size="sm" onClick={onAction}>
           <ShieldCheck size={13} />

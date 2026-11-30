@@ -42,6 +42,33 @@ pub struct GlobalCacheIndexEntry {
     pub last_write_ts: i64,
 }
 
+impl GlobalCacheIndexEntry {
+    /// The label as a message: an index made by an earlier version, or by an earlier indexing
+    /// service, has it in Spanish.
+    pub fn message(&self) -> String {
+        if let Some(id) = self
+            .cache_key
+            .strip_prefix("rule:")
+            .and(self.rule_id.as_ref())
+        {
+            return format!("[[rules.{id}.name]]");
+        }
+        match self.cache_key.as_str() {
+            "temp:UserTemp" => "[[cleanup.candidate.userTemp]]",
+            "temp:SystemTemp" => "[[cleanup.candidate.systemTemp]]",
+            _ => match self.label.as_str() {
+                "Caché de npm" => "[[cleanup.candidate.npmCache]]",
+                "Caché de pip" => "[[cleanup.candidate.pipCache]]",
+                "Caché de Composer" => "[[cleanup.candidate.composerCache]]",
+                "Store de pnpm" => "[[cleanup.candidate.pnpmStore]]",
+                "Mozilla Firefox — Caché" => "[[cleanup.candidate.firefoxCache]]",
+                other => other,
+            },
+        }
+        .to_string()
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DerivedIndexes {
@@ -177,7 +204,7 @@ impl DerivedBuildContext {
                 &mut known_global_caches,
                 &temp,
                 "temp:UserTemp",
-                "Archivos temporales del usuario (%TEMP%)",
+                "[[cleanup.candidate.userTemp]]",
                 "user_temp",
                 Some("sys-user-temp"),
             );
@@ -189,7 +216,7 @@ impl DerivedBuildContext {
             &mut known_global_caches,
             &win_temp,
             "temp:SystemTemp",
-            "Archivos temporales del sistema (C:\\Windows\\Temp)",
+            "[[cleanup.candidate.systemTemp]]",
             "system_temp",
             Some("sys-win-temp"),
         );
@@ -214,10 +241,10 @@ impl DerivedBuildContext {
                 }
             }
             for (label, rel) in [
-                ("Caché de npm", "npm-cache"),
-                ("Caché de pip", r"pip\Cache"),
-                ("Caché de Composer", r"Composer\cache"),
-                ("Store de pnpm", "pnpm-store"),
+                ("[[cleanup.candidate.npmCache]]", "npm-cache"),
+                ("[[cleanup.candidate.pipCache]]", r"pip\Cache"),
+                ("[[cleanup.candidate.composerCache]]", r"Composer\cache"),
+                ("[[cleanup.candidate.pnpmStore]]", "pnpm-store"),
             ] {
                 let full = format!(r"{local}\{rel}");
                 insert_cache(
@@ -430,7 +457,7 @@ pub fn finalize_tree_and_derived(tree: &mut ScanTree, ctx: &DerivedBuildContext)
                             nid,
                             KnownGlobalCacheSpec {
                                 cache_key: format!("browser:firefox:{nid}"),
-                                label: "Mozilla Firefox — Caché".to_string(),
+                                label: "[[cleanup.candidate.firefoxCache]]".to_string(),
                                 category: "browser_cache".to_string(),
                                 rule_id: None,
                             },
@@ -708,8 +735,7 @@ pub fn refresh_derived_for_subtree(
                 let is_prot = if parent_prot && !matches!(origin, OriginCategory::Temp) {
                     true
                 } else {
-                    ctx.fast_protection
-                        .is_protected_lower(&path_buf, name_low)
+                    ctx.fast_protection.is_protected_lower(&path_buf, name_low)
                 };
                 if is_prot {
                     tree.add_flag(nid, NodeFlags::PROTECTED);
@@ -866,16 +892,19 @@ pub fn refresh_derived_for_single_node(
         tree.remove_flag(nid, NodeFlags::PROTECTED);
     }
 
-    if matches!(tree.kind_of(nid), NodeKind::File | NodeKind::CloudPlaceholder) {
+    if matches!(
+        tree.kind_of(nid),
+        NodeKind::File | NodeKind::CloudPlaceholder
+    ) {
         let ext = name_low.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
         let tcat = classify_extension(ext, &ctx.rules_config.custom);
         tree.set_type_cat(nid, tcat);
 
         let hidden_mask = (NodeFlags::TOMBSTONE | NodeFlags::OPTIMISTIC_HIDDEN).bits();
         let len = tree.len();
-        tree.derived
-            .top_files
-            .retain(|&id| (id as usize) < len && (tree.flags[id as usize] & hidden_mask) == 0 && id != nid);
+        tree.derived.top_files.retain(|&id| {
+            (id as usize) < len && (tree.flags[id as usize] & hidden_mask) == 0 && id != nid
+        });
         let alloc = tree.allocated_size[idx];
         if alloc > 0 {
             let qualifies = tree.derived.top_files.len() < TOP_INDEX_LIMIT
@@ -1098,5 +1127,48 @@ pub fn volume_root_of_path(path: &Path) -> Option<String> {
         ))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_labels_of_an_earlier_index_become_messages() {
+        let english = |cache_key: &str, label: &str, rule_id: Option<&str>| {
+            let entry = GlobalCacheIndexEntry {
+                node_id: 0,
+                cache_key: cache_key.to_string(),
+                label: label.to_string(),
+                category: String::new(),
+                rule_id: rule_id.map(str::to_string),
+                size_bytes: 0,
+                file_count: 0,
+                last_write_ts: 0,
+            };
+            crate::i18n::resolve_in("en", &entry.message())
+        };
+        let temp = "Archivos temporales del usuario (%TEMP%)";
+        assert_eq!(
+            english("temp:UserTemp", temp, Some("sys-user-temp")),
+            "User temporary files (%TEMP%)"
+        );
+        assert_eq!(
+            english(
+                "rule:sys-wer-user:0",
+                "Reportes WER del usuario",
+                Some("sys-wer-user")
+            ),
+            "User WER reports"
+        );
+        assert_eq!(
+            english("devcache:Caché de npm", "Caché de npm", None),
+            "npm cache"
+        );
+        assert_eq!(
+            english("browser:Brave:GPUCache", "Brave — GPUCache", None),
+            "Brave — GPUCache"
+        );
     }
 }

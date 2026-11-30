@@ -108,7 +108,7 @@ fn read_frame(stream: &PipeStream, deadline: Instant) -> Result<Vec<u8>, String>
         .map_err(|e| format!("{e:?}"))?;
     let len = u32::from_le_bytes(head) as usize;
     if len > MAX_FRAME {
-        return Err("Mensaje demasiado grande.".to_string());
+        return Err("[[errors.delegate.tooLarge]]".to_string());
     }
     let mut body = vec![0u8; len];
     stream
@@ -131,10 +131,10 @@ fn write_frame<T: Serialize>(
 pub fn send_to_app(req: &AppRequest) -> Result<AppResponse, String> {
     let sid = user_sid()?;
     let stream = connect_client(&pipe_name(&sid)?, CONNECT_TIMEOUT)
-        .map_err(|_| "La app abierta no responde.".to_string())?;
+        .map_err(|_| "[[errors.delegate.noAnswer]]".to_string())?;
     // Another account could have created the name first.
     if kernel_object_owner_sid(stream.handle())? != sid {
-        return Err("El pipe pertenece a otra cuenta.".to_string());
+        return Err("[[errors.delegate.otherAccount]]".to_string());
     }
     let deadline = Instant::now() + IO_TIMEOUT;
     write_frame(&stream, req, deadline)?;
@@ -160,7 +160,7 @@ pub fn serve(handle: impl Fn(AppRequest) -> AppResponse + Send + 'static) -> Res
                     let response = match serde_json::from_slice::<AppRequest>(&raw) {
                         Ok(req) => handle(req),
                         Err(_) => AppResponse::Error {
-                            message: "Solicitud no válida.".to_string(),
+                            message: "[[errors.delegate.invalidRequest]]".to_string(),
                         },
                     };
                     if write_frame(&stream, &response, deadline).is_ok() {
@@ -224,7 +224,7 @@ pub fn run_or_delegate(
         AppResponse::Accepted { run_id } => run_id,
         AppResponse::Busy => return Ok(RunOutcome::Omitida),
         AppResponse::Error { message } => return Err(message),
-        _ => return Err("Respuesta inesperada de la app.".to_string()),
+        _ => return Err("[[errors.delegate.unexpected]]".to_string()),
     };
     let mut waited = Duration::ZERO;
     while waited < max_wait {
@@ -236,10 +236,10 @@ pub fn run_or_delegate(
             AppResponse::Running => {}
             AppResponse::Finished { outcome } => return Ok(outcome),
             AppResponse::Error { message } => return Err(message),
-            _ => return Err("Respuesta inesperada de la app.".to_string()),
+            _ => return Err("[[errors.delegate.unexpected]]".to_string()),
         }
     }
-    Err("La app no terminó la limpieza a tiempo.".to_string())
+    Err("[[errors.delegate.timeout]]".to_string())
 }
 
 #[cfg(test)]

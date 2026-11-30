@@ -1,7 +1,9 @@
 import { BarChart3, Clock, Layers } from "lucide-react";
 import { useState } from "react";
-import { colorForCategory, formatBytes } from "../../lib/format";
+import { useTranslation } from "react-i18next";
+import { colorForCategory, formatBytes, formatDay, formatSeconds } from "../../lib/format";
 import type { ScanSnapshot } from "../../lib/ipc";
+import { tx } from "../../lib/messages";
 import { DonutChart } from "../charts/DonutChart";
 import { HorizontalBarChart } from "../charts/HorizontalBarChart";
 import { SnapshotTrendChart } from "../charts/SnapshotTrendChart";
@@ -13,6 +15,7 @@ interface HistoryAnalyticsBentoProps {
 }
 
 export function HistoryAnalyticsBento({ snapshots }: HistoryAnalyticsBentoProps) {
+  const { t } = useTranslation();
   const [rightMode, setRightMode] = useState<"dirs" | "duration">("dirs");
   if (snapshots.length === 0) return null;
 
@@ -26,7 +29,7 @@ export function HistoryAnalyticsBento({ snapshots }: HistoryAnalyticsBentoProps)
           .slice(0, 6)
           .map((c) => ({
             key: c.key,
-            label: c.label,
+            label: tx(c.label),
             value: c.allocatedBytes,
             valueLabel: formatBytes(c.allocatedBytes),
             color: colorForCategory(c.key),
@@ -34,14 +37,14 @@ export function HistoryAnalyticsBento({ snapshots }: HistoryAnalyticsBentoProps)
       : [
           {
             key: "used",
-            label: "Usado en disco",
+            label: t("history.bento.used"),
             value: Math.max(0, latest.totalDiskBytes - latest.freeDiskBytes),
             valueLabel: formatBytes(Math.max(0, latest.totalDiskBytes - latest.freeDiskBytes)),
             color: "var(--accent)",
           },
           {
             key: "free",
-            label: "Espacio libre",
+            label: t("history.bento.free"),
             value: latest.freeDiskBytes,
             valueLabel: formatBytes(latest.freeDiskBytes),
             color: "var(--success)",
@@ -60,7 +63,7 @@ export function HistoryAnalyticsBento({ snapshots }: HistoryAnalyticsBentoProps)
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-fg-primary">
             <Layers size={14} className="text-accent shrink-0" />
-            <span>Último snapshot ({latest.driveRoot})</span>
+            <span>{t("history.bento.lastSnapshot", { drive: latest.driveRoot })}</span>
           </div>
         </div>
         <div className="flex-1 flex items-center justify-center">
@@ -68,7 +71,7 @@ export function HistoryAnalyticsBento({ snapshots }: HistoryAnalyticsBentoProps)
             size={126}
             strokeWidth={15}
             centerValue={formatBytes(latest.scannedAllocatedBytes)}
-            centerLabel={`${latest.fileCount.toLocaleString()} arch.`}
+            centerLabel={t("explorer.filesShort", { count: latest.fileCount })}
             segments={categorySegments}
           />
         </div>
@@ -83,15 +86,17 @@ export function HistoryAnalyticsBento({ snapshots }: HistoryAnalyticsBentoProps)
             ) : (
               <Clock size={14} className="text-accent shrink-0" />
             )}
-            <span>{rightMode === "dirs" ? "Top carpetas" : "Tiempos de escaneo"}</span>
+            <span>
+              {rightMode === "dirs" ? t("history.bento.topFolders") : t("history.bento.scanTimes")}
+            </span>
           </div>
           <SegmentedControl
-            ariaLabel="Gráfico complementario"
+            ariaLabel={t("history.bento.chart")}
             value={rightMode}
             onChange={setRightMode}
             options={[
-              { value: "dirs", label: "Top" },
-              { value: "duration", label: "Tiempo" },
+              { value: "dirs", label: t("history.bento.top") },
+              { value: "duration", label: t("history.bento.time") },
             ]}
           />
         </div>
@@ -99,11 +104,12 @@ export function HistoryAnalyticsBento({ snapshots }: HistoryAnalyticsBentoProps)
         <div className="flex-1 flex flex-col justify-center">
           {rightMode === "dirs" ? (
             <HorizontalBarChart
+              key="dirs"
               maxItems={5}
-              emptyText="Sin carpetas registradas en el último snapshot."
+              emptyText={t("history.bento.noFolders")}
               items={latest.topDirs.slice(0, 5).map((d, idx) => ({
                 key: `${d.name}-${idx}`,
-                label: d.name,
+                label: tx(d.name),
                 value: d.allocatedBytes,
                 valueLabel: formatBytes(d.allocatedBytes),
                 color: ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#06b6d4"][idx % 5],
@@ -111,17 +117,15 @@ export function HistoryAnalyticsBento({ snapshots }: HistoryAnalyticsBentoProps)
             />
           ) : (
             <HorizontalBarChart
+              key="duration"
               maxItems={6}
-              emptyText="Sin tiempos registrados."
+              emptyText={t("history.bento.noTimes")}
               items={recentForDuration.map((s) => ({
                 key: String(s.id),
                 label: `#${s.id} · ${s.driveRoot}`,
-                sublabel: new Date(s.scannedAt).toLocaleDateString("es-ES", {
-                  day: "2-digit",
-                  month: "short",
-                }),
+                sublabel: formatDay(s.scannedAt),
                 value: Math.max(1, s.durationMs),
-                valueLabel: `${(s.durationMs / 1000).toFixed(1)}s`,
+                valueLabel: formatSeconds(s.durationMs),
                 color: s.durationMs > 15_000 ? "var(--warning)" : "var(--accent)",
               }))}
             />

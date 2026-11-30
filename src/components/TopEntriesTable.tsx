@@ -1,9 +1,13 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { File, Folder, FolderOpen, Lock, MoreHorizontal, ShieldPlus, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDeferredReorder } from "../hooks/useDeferredReorder";
+import { useEntrance } from "../hooks/useEntrance";
 import { colorForCategory, formatBytes, formatUnixTs } from "../lib/format";
 import type { TopEntryDto } from "../lib/ipc";
+import { tx } from "../lib/messages";
+import { ORIGIN_META, ORIGIN_ORDER } from "./explorer/origins";
 import { Badge } from "./ui/Badge";
 import { Button } from "./ui/Button";
 import { DetailDrawer, DetailField } from "./ui/DetailDrawer";
@@ -26,32 +30,6 @@ interface TopEntriesTableProps {
 
 type SortKey = "name" | "size" | "date";
 
-const ORIGIN_META: Record<string, { label: string; cleanable: boolean }> = {
-  temp: { label: "Temporales", cleanable: true },
-  browsercache: { label: "Caché navegador", cleanable: true },
-  devartifact: { label: "Artefactos dev", cleanable: true },
-  recyclebin: { label: "Papelera", cleanable: true },
-  downloads: { label: "Descargas", cleanable: false },
-  installedapps: { label: "Aplicaciones", cleanable: false },
-  system: { label: "Sistema", cleanable: false },
-  userother: { label: "Usuario", cleanable: false },
-};
-
-const ORIGIN_ORDER = [
-  "temp",
-  "browsercache",
-  "devartifact",
-  "recyclebin",
-  "downloads",
-  "installedapps",
-  "system",
-  "userother",
-];
-
-function originLabel(key: string): string {
-  return ORIGIN_META[key]?.label ?? key;
-}
-
 export function TopEntriesTable({
   entries,
   kind,
@@ -60,6 +38,8 @@ export function TopEntriesTable({
   onSendToCleanup,
   onProtectPath,
 }: TopEntriesTableProps) {
+  const { t } = useTranslation();
+  const originLabel = (key: string) => (ORIGIN_META[key] ? t(ORIGIN_META[key].label) : key);
   const parentRef = useRef<HTMLDivElement>(null);
   const [sortKey, setSortKey] = useState<SortKey>("size");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
@@ -81,7 +61,6 @@ export function TopEntriesTable({
     }
     return ORIGIN_ORDER.filter((k) => counts.has(k)).map((k) => ({
       key: k,
-      label: originLabel(k),
       count: counts.get(k) ?? 0,
       cleanable: ORIGIN_META[k]?.cleanable ?? false,
     }));
@@ -101,6 +80,7 @@ export function TopEntriesTable({
 
   const getRowKey = useCallback((item: TopEntryDto) => item.nodeId, []);
   const { items: stableRows, containerProps } = useDeferredReorder(sorted, getRowKey, 1000);
+  const rowsIn = useEntrance(stableRows.length > 0, `${kind}-${originFilter}`);
   const rowHeight = density === "compact" ? 42 : 54;
 
   const virtualizer = useVirtualizer({
@@ -113,7 +93,7 @@ export function TopEntriesTable({
   if (entries.length === 0) {
     return (
       <div className="py-8 text-center text-[12.5px] text-fg-muted border border-border-subtle rounded-[10px] bg-canvas/60">
-        No hay elementos para mostrar en este nivel.
+        {t("explorer.table.empty")}
       </div>
     );
   }
@@ -131,7 +111,7 @@ export function TopEntriesTable({
                 : "bg-canvas text-fg-secondary border-border-default hover:text-fg-primary"
             }`}
           >
-            Todas <span className="mono opacity-80">{entries.length}</span>
+            {t("explorer.table.all")} <span className="mono opacity-80">{entries.length}</span>
           </button>
           {categoryCounts.map((c) => (
             <button
@@ -148,7 +128,7 @@ export function TopEntriesTable({
                 className="w-2 h-2 rounded-full shrink-0"
                 style={{ backgroundColor: colorForCategory(c.key) }}
               />
-              {c.label}
+              {originLabel(c.key)}
               <span className="mono opacity-75">{c.count}</span>
             </button>
           ))}
@@ -164,16 +144,16 @@ export function TopEntriesTable({
         >
           <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_88px_40px] md:grid-cols-[minmax(0,1fr)_128px_104px_92px_118px] items-center gap-2 px-3 py-2 border-b border-border-default bg-shell backdrop-blur-md">
             <SortHeaderButton
-              label="Ruta"
+              label={t("explorer.table.path")}
               active={sortKey === "name"}
               dir={sortDir}
               onClick={() => handleSort("name")}
             />
             <span className="hidden md:inline text-[11.5px] font-medium text-fg-muted">
-              Categoría
+              {t("explorer.table.category")}
             </span>
             <SortHeaderButton
-              label="En disco"
+              label={t("explorer.table.onDisk")}
               active={sortKey === "size"}
               dir={sortDir}
               align="right"
@@ -181,7 +161,7 @@ export function TopEntriesTable({
             />
             <div className="hidden md:flex justify-end">
               <SortHeaderButton
-                label="Modificado"
+                label={t("explorer.table.modified")}
                 active={sortKey === "date"}
                 dir={sortDir}
                 align="right"
@@ -189,11 +169,14 @@ export function TopEntriesTable({
               />
             </div>
             <span className="text-right text-[11.5px] font-medium text-fg-muted">
-              <span className="hidden md:inline">Acciones</span>
+              <span className="hidden md:inline">{t("explorer.table.actions")}</span>
             </span>
           </div>
 
-          <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
+          <div
+            className={rowsIn}
+            style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}
+          >
             {virtualizer.getVirtualItems().map((vRow) => {
               const item = stableRows[vRow.index];
               if (!item) return null;
@@ -230,9 +213,14 @@ export function TopEntriesTable({
                           {item.name}
                         </button>
                         {item.isProtected && (
-                          <Badge tone="warning" title={item.protectionReason ?? "Ruta protegida"}>
+                          <Badge
+                            tone="warning"
+                            title={tx(item.protectionReason) || t("explorer.table.protectedPath")}
+                          >
                             <Lock size={10} />
-                            <span className="hidden lg:inline">Protegida</span>
+                            <span className="hidden lg:inline">
+                              {t("explorer.table.protected")}
+                            </span>
                           </Badge>
                         )}
                       </div>
@@ -269,8 +257,8 @@ export function TopEntriesTable({
                         variant="ghost"
                         size="icon"
                         onClick={() => onOpenExplorer(item.fullPath)}
-                        title="Abrir en Explorador"
-                        aria-label={`Abrir ${item.name} en Explorador`}
+                        title={t("explorer.table.openInExplorer")}
+                        aria-label={t("explorer.table.openItem", { name: item.name })}
                       >
                         <FolderOpen size={13} />
                       </Button>
@@ -279,8 +267,8 @@ export function TopEntriesTable({
                           variant="ghost"
                           size="icon"
                           onClick={() => onProtectPath(item)}
-                          title="Proteger esta ruta"
-                          aria-label={`Proteger ${item.name}`}
+                          title={t("explorer.table.protectPath")}
+                          aria-label={t("explorer.table.protectItem", { name: item.name })}
                         >
                           <ShieldPlus size={13} className="text-accent" />
                         </Button>
@@ -292,13 +280,13 @@ export function TopEntriesTable({
                         onClick={() => !item.isProtected && onSendToCleanup(item)}
                         title={
                           item.isProtected
-                            ? (item.protectionReason ?? "Ruta protegida por lista negra")
-                            : "Enviar a Limpieza (Dry-run)"
+                            ? tx(item.protectionReason) || t("explorer.table.blacklistedPath")
+                            : t("explorer.table.sendToCleanup")
                         }
                         aria-label={
                           item.isProtected
-                            ? `${item.name} está protegida`
-                            : `Enviar ${item.name} a limpieza`
+                            ? t("explorer.table.itemProtected", { name: item.name })
+                            : t("explorer.table.sendItem", { name: item.name })
                         }
                       >
                         {item.isProtected ? <Lock size={13} /> : <Trash2 size={13} />}
@@ -308,8 +296,8 @@ export function TopEntriesTable({
                       variant="ghost"
                       size="icon"
                       onClick={() => setInspected(item)}
-                      title="Inspeccionar detalles"
-                      aria-label={`Inspeccionar ${item.name}`}
+                      title={t("explorer.table.inspect")}
+                      aria-label={t("explorer.table.inspectItem", { name: item.name })}
                     >
                       <MoreHorizontal size={14} />
                     </Button>
@@ -324,12 +312,14 @@ export function TopEntriesTable({
       {inspected && (
         <DetailDrawer
           title={inspected.name}
-          subtitle={kind === "dirs" ? "Carpeta en disco" : "Archivo en disco"}
+          subtitle={
+            kind === "dirs" ? t("explorer.table.folderOnDisk") : t("explorer.table.fileOnDisk")
+          }
           badge={
             inspected.isProtected ? (
               <Badge tone="warning">
                 <Lock size={10} />
-                Protegida
+                {t("explorer.table.protected")}
               </Badge>
             ) : undefined
           }
@@ -338,7 +328,7 @@ export function TopEntriesTable({
             <>
               <Button onClick={() => onOpenExplorer(inspected.fullPath)}>
                 <FolderOpen size={13} />
-                Explorador
+                {t("explorer.table.explorer")}
               </Button>
               {!inspected.isProtected && (
                 <Button
@@ -348,7 +338,7 @@ export function TopEntriesTable({
                   }}
                 >
                   <ShieldPlus size={13} className="text-accent" />
-                  Proteger
+                  {t("explorer.table.protect")}
                 </Button>
               )}
               <Button
@@ -362,33 +352,33 @@ export function TopEntriesTable({
                 }}
               >
                 <Trash2 size={13} />
-                Limpiar
+                {t("explorer.table.clean")}
               </Button>
             </>
           }
         >
-          <DetailField label="Tamaño asignado en disco">
+          <DetailField label={t("explorer.table.allocatedSize")}>
             <span className="mono text-[18px] font-semibold text-accent">
               {formatBytes(inspected.allocatedBytes)}
             </span>
           </DetailField>
-          <DetailField label="Ruta completa">
+          <DetailField label={t("explorer.table.fullPath")}>
             <div className="p-2.5 rounded-[8px] bg-canvas border border-border-default mono text-[12px] break-all">
               {inspected.fullPath}
             </div>
           </DetailField>
-          <DetailField label="Última modificación">
+          <DetailField label={t("explorer.table.lastModified")}>
             <span className="tabular">{formatUnixTs(inspected.lastWriteTs)}</span>
           </DetailField>
-          <DetailField label="Categoría de limpieza / origen">
+          <DetailField label={t("explorer.table.cleanupCategory")}>
             <Badge tone={ORIGIN_META[inspected.originCat]?.cleanable ? "success" : "neutral"}>
               {originLabel(inspected.originCat)}
             </Badge>
           </DetailField>
           {inspected.isProtected && (
-            <DetailField label="Motivo de protección">
+            <DetailField label={t("explorer.table.protectionReason")}>
               <span className="text-warning-text">
-                {inspected.protectionReason ?? "En lista negra"}
+                {tx(inspected.protectionReason) || t("explorer.table.blacklisted")}
               </span>
             </DetailField>
           )}

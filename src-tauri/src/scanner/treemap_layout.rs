@@ -69,7 +69,7 @@ pub fn compute_treemap_layout(
 ) -> Result<TreemapLayoutDto, String> {
     let idx = node_id as usize;
     if idx >= tree.len() {
-        return Err("Nodo fuera de rango.".to_string());
+        return Err("[[errors.scan.nodeOutOfRange]]".to_string());
     }
     let width = width.max(1.0);
     let height = height.max(1.0);
@@ -152,7 +152,7 @@ pub fn compute_treemap_layout(
     if other_count > 0 && other_bytes > 0 {
         candidates.push(LayoutCandidate {
             node_id: None,
-            name: format!("Otros ({other_count} elementos)"),
+            name: crate::msg!("treemap.others", count = crate::i18n::count(other_count)),
             full_path: tree
                 .reconstruct_path(node_id)
                 .to_string_lossy()

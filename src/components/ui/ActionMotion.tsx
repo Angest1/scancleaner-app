@@ -1,7 +1,9 @@
 import { CheckCircle2, Sparkles, Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
 import type { CleanupProgressEvent } from "../../lib/ipcTypes";
+import { tx } from "../../lib/messages";
 
 const MINI_DOTS = [
   { id: "accent", color: "var(--accent)", left: 0 },
@@ -48,6 +50,7 @@ export function ActionProgressStage({
   totalItemsFallback,
   totalBytesFallback,
 }: ActionProgressStageProps) {
+  const { t } = useTranslation();
   const [elapsedSec, setElapsedSec] = useState(0);
 
   useEffect(() => {
@@ -119,11 +122,9 @@ export function ActionProgressStage({
       {/* Live current step description */}
       <div className="flex flex-col gap-1 max-w-full">
         <div className="text-[14.5px] font-semibold text-fg-primary">
-          {progress?.currentLabel || title}
+          {tx(progress?.currentLabel) || title}
         </div>
-        <div className="text-[12px] text-fg-secondary">
-          {subtitle ?? "Ejecutando de forma segura con guardrails y auditoría activa…"}
-        </div>
+        <div className="text-[12px] text-fg-secondary">{subtitle ?? t("motion.subtitle")}</div>
         {progress?.currentPath && (
           <div
             className="mono text-[11px] text-fg-muted truncate max-w-[500px] mt-0.5 px-2.5 py-1 rounded-[6px] bg-elevated border border-border-subtle"
@@ -147,9 +148,7 @@ export function ActionProgressStage({
           />
         </div>
         <div className="flex items-center justify-between text-[11.5px] text-fg-secondary mono">
-          <span>
-            {completed} / {total} elementos
-          </span>
+          <span>{t("motion.progress", { completed, total })}</span>
           <span>
             {formatBytes(progress?.freedBytesSoFar ?? 0)} / {formatBytes(totalBytesFallback)}
           </span>

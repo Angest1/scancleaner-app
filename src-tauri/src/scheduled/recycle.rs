@@ -56,10 +56,10 @@ impl RecycleBin for ShellRecycleBin {
             let (item, _) = enumerate()?
                 .into_iter()
                 .find(|(_, e)| *e == wanted)
-                .ok_or("El elemento ya no está en la Papelera.")?;
+                .ok_or("[[errors.recycle.gone]]")?;
             delete_item(&item).map_err(|e| e.message())?;
             if enumerate()?.iter().any(|(_, e)| e.id == wanted.id) {
-                return Err("El elemento sigue en la Papelera.".to_string());
+                return Err("[[errors.recycle.stillThere]]".to_string());
             }
             Ok(())
         })
@@ -79,7 +79,7 @@ fn on_sta<T: Send + 'static>(
         out
     })
     .join()
-    .unwrap_or_else(|_| Err("El hilo de la Papelera falló.".to_string()))
+    .unwrap_or_else(|_| Err("[[errors.recycle.thread]]".to_string()))
 }
 
 fn take(raw: PWSTR) -> Option<String> {

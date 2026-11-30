@@ -39,7 +39,7 @@ fn check_rule(rule: &DevRule) -> Result<(), String> {
         &sources,
     )?;
     if rule.verificado.is_none() {
-        return Err(format!("regla {}: sin fecha de verificación.", rule.id));
+        return Err(format!("rule {}: no verification date.", rule.id));
     }
     if !rule
         .precondiciones
@@ -47,7 +47,7 @@ fn check_rule(rule: &DevRule) -> Result<(), String> {
         .iter()
         .any(|p| p == GAME_RUNNING)
     {
-        return Err(format!("regla {}: falta «{GAME_RUNNING}».", rule.id));
+        return Err(format!("rule {}: missing «{GAME_RUNNING}».", rule.id));
     }
     Ok(())
 }
@@ -89,9 +89,10 @@ pub fn pending_rules(active: &DevRulesCatalog) -> Result<Vec<PendingRule>, Strin
         .into_iter()
         .filter(|r| !active.rules.iter().any(|a| a.id == r.id))
         .map(|r| PendingRule {
-            motivo: r
-                .todo
-                .unwrap_or_else(|| "TODO: verificar en esta versión de Windows.".into()),
+            motivo: match r.todo {
+                Some(_) => format!("[[rules.{}.todo]]", r.id),
+                None => "[[gaming.cleaning.notVerified]]".into(),
+            },
             id: r.id,
             nombre: r.nombre,
             fuentes: r.fuentes,
@@ -166,13 +167,13 @@ fn steam_shader_caches(
             let label = names
                 .get(&app_id)
                 .cloned()
-                .unwrap_or_else(|| format!("juego {app_id}, ya no instalado"));
+                .unwrap_or_else(|| crate::msg!("gaming.cleaning.uninstalledGame", appId = app_id));
             let blocking =
                 matching_blocking_processes(&rule.precondiciones.blocking_processes, running);
             out.push(DevCandidate {
                 id: format!("{}:{}", rule.id, path.to_string_lossy()),
                 rule_id: rule.id.clone(),
-                nombre: format!("Shaders de Steam: {label}"),
+                nombre: crate::msg!("gaming.cleaning.steamShaders", label = label),
                 categoria: rule.categoria,
                 tipo: rule.tipo,
                 nivel: rule.nivel,
@@ -191,8 +192,12 @@ fn steam_shader_caches(
                 pre_commands: Vec::new(),
                 allow_recycle_bin_option: rule.metodo.allow_recycle_bin_option,
                 requires_admin: rule.precondiciones.requires_admin,
-                warning: (!blocking.is_empty())
-                    .then(|| format!("Se omitirá mientras siga activo: {}.", blocking.join(", "))),
+                warning: (!blocking.is_empty()).then(|| {
+                    crate::msg!(
+                        "gaming.cleaning.skippedWhile",
+                        processes = blocking.join(", ")
+                    )
+                }),
                 blocking_processes_running: blocking,
                 blocking_processes_spec: rule.precondiciones.blocking_processes.clone(),
                 blocked_reason: None,
@@ -310,7 +315,8 @@ mod tests {
             .filter(|r| r.id.contains("shader"))
         {
             assert_eq!(r.nivel, SafetyLevel::Revisar);
-            assert!(r.como_regenerar.contains("obliga a recompilar los shaders"));
+            let cost = crate::i18n::resolve_in("es", &r.como_regenerar);
+            assert!(cost.contains("obliga a recompilar los shaders"));
         }
     }
 
@@ -342,7 +348,10 @@ mod tests {
     fn steam_shader_caches_are_named_and_never_preselected() {
         let dir = steam_fixture();
         let found = candidates(&steam_rule_enabled(), &runner(&IDLE), Some(dir.path()));
-        let mut names: Vec<&str> = found.iter().map(|c| c.nombre.as_str()).collect();
+        let mut names: Vec<String> = found
+            .iter()
+            .map(|c| crate::i18n::resolve_in("es", &c.nombre))
+            .collect();
         names.sort();
         assert_eq!(
             names,
@@ -384,7 +393,12 @@ mod tests {
             .map(|c| c.id)
             .collect();
         let p = plan(&ids, &catalog, &runner(&GAME), Some(dir.path()));
-        assert!(p.warnings.iter().all(|w| w.contains(GAME_RUNNING)) && !p.warnings.is_empty());
+        let warnings: Vec<String> = p
+            .warnings
+            .iter()
+            .map(|w| crate::i18n::resolve_in("es", w))
+            .collect();
+        assert!(warnings.iter().all(|w| w.contains("juego en curso")) && !warnings.is_empty());
 
         let logs = tempfile::tempdir().unwrap();
         let guard = SandboxGuard::new(dir.path());

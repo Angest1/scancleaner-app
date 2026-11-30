@@ -1,16 +1,18 @@
 import { ExternalLink } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { api } from "../../lib/ipc";
 import type { GamingStep, GamingStepStatus } from "../../lib/ipcGamingTypes";
+import { tx } from "../../lib/messages";
 import { Badge, type BadgeTone } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { SourceList } from "./SourceList";
 
 const STATUS: Record<GamingStepStatus, { label: string; tone: BadgeTone }> = {
-  pendiente: { label: "Pendiente", tone: "neutral" },
-  "pendiente-reinicio": { label: "Pendiente de reinicio", tone: "warning" },
-  hecho: { label: "Hecho", tone: "success" },
-  detectado: { label: "Detectado", tone: "success" },
+  pendiente: { label: "gaming.step.pending", tone: "neutral" },
+  "pendiente-reinicio": { label: "gaming.step.pendingRestart", tone: "warning" },
+  hecho: { label: "gaming.step.done", tone: "success" },
+  detectado: { label: "gaming.step.detected", tone: "success" },
 };
 
 interface ChecklistStepProps {
@@ -28,6 +30,7 @@ export function ChecklistStep({
   onShowSettings,
   onError,
 }: ChecklistStepProps) {
+  const { t } = useTranslation();
   const detected = step.estado === "detectado";
   const status = STATUS[step.estado];
   const card = step.ajuste;
@@ -46,16 +49,20 @@ export function ChecklistStep({
             />
             <span className="min-w-0">
               <span className="block text-[13.5px] font-semibold text-fg-primary">
-                {number}. {step.titulo}
+                {number}. {tx(step.titulo)}
               </span>
               <span className="block mt-0.5 text-[12.5px] text-fg-secondary text-pretty">
-                {step.explicacion}
+                {tx(step.explicacion)}
               </span>
             </span>
           </label>
           <div className="flex items-center gap-1.5 flex-wrap">
-            {step.reinicio && step.estado === "pendiente" && <Badge>Pide reinicio</Badge>}
-            <Badge tone={status.tone}>{status.label}</Badge>
+            {step.reinicio && step.estado === "pendiente" && (
+              <Badge>{t("gaming.step.needsRestart")}</Badge>
+            )}
+            <Badge key={step.estado} tone={status.tone} className="sc-appear">
+              {t(status.label)}
+            </Badge>
           </div>
         </div>
         <div className="pl-6.5 flex flex-col gap-2">
@@ -69,13 +76,13 @@ export function ChecklistStep({
                     onClick={() => api.gamingOpen(card, a.indice).catch((e) => onError(String(e)))}
                   >
                     <ExternalLink size={12} aria-hidden="true" />
-                    {a.etiqueta}
+                    {tx(a.etiqueta)}
                   </Button>
                 ))}
               {/* Risky cards are only opened from their own place, with their warnings. */}
               {step.opcional && (
                 <Button size="sm" onClick={onShowSettings}>
-                  Ver advertencias en Ajustes
+                  {t("gaming.step.seeWarnings")}
                 </Button>
               )}
             </div>

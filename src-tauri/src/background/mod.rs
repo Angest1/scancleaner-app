@@ -75,7 +75,7 @@ impl Background {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let out = f(&mut store);
         if let Err(e) = store.save_to(&store_path()) {
-            diagnostics::log_warn(&format!("No se pudo guardar background.json: {e}"));
+            diagnostics::log_warn(&format!("Could not save background.json: {e}"));
         }
         out
     }
@@ -92,7 +92,7 @@ pub fn transition(app: &AppHandle, f: impl FnOnce(&Lifecycle, &WinShell) + Send 
             f(&app.state::<Background>().lifecycle, &shell);
         });
     if let Err(e) = spawned {
-        diagnostics::log_warn(&format!("Transición de ventana no iniciada: {e}"));
+        diagnostics::log_warn(&format!("Window transition not started: {e}"));
     }
 }
 
@@ -121,7 +121,7 @@ pub fn start(app: &AppHandle, in_tray: bool) {
     if crate::elevation::is_elevated() {
         let shown = app.clone();
         if let Err(e) = instance::listen_show(move || show_window(&shown)) {
-            diagnostics::log_warn(&format!("Aviso entre instancias no disponible: {e}"));
+            diagnostics::log_warn(&format!("Requests between instances not available: {e}"));
         }
     }
     if in_tray {
@@ -156,7 +156,7 @@ fn repair_autostart(app: &AppHandle) {
             }
         }
         Ok(autostart::Repair::Rewritten) => {
-            diagnostics::log_info("Inicio con Windows: entrada actualizada.");
+            diagnostics::log_info("Start with Windows: entry updated.");
         }
         Ok(autostart::Repair::Nothing) => {}
         Err(e) => diagnostics::log_warn(&e),

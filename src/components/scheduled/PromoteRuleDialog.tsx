@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ScheduledCatalogRule } from "../../lib/ipcScheduledTypes";
+import { tx } from "../../lib/messages";
 import { Button } from "../ui/Button";
 import { AlertBanner } from "../ui/Feedback";
 import { CheckRow } from "../ui/FormFields";
@@ -13,33 +15,31 @@ interface PromoteRuleDialogProps {
 }
 
 export function PromoteRuleDialog({ rule, ageHours, onConfirm, onCancel }: PromoteRuleDialogProps) {
+  const { t } = useTranslation();
   const [understood, setUnderstood] = useState(false);
   return (
     <Modal
-      title={`Automatizar «${rule.nombre}»`}
+      title={t("scheduled.promote.title", { name: tx(rule.nombre) })}
       maxWidthClass="max-w-[560px]"
       onClose={onCancel}
       footer={
         <>
-          <Button onClick={onCancel}>Cancelar</Button>
+          <Button onClick={onCancel}>{t("common.cancel")}</Button>
           <Button variant="danger" disabled={!understood} onClick={onConfirm}>
-            Automatizar esta regla
+            {t("scheduled.promote.confirm")}
           </Button>
         </>
       }
     >
-      <AlertBanner tone="warning">
-        Esta regla es de nivel «revisar»: puede borrar cosas que todavía necesitas. Al automatizarla
-        se ejecutará sin que revises cada elemento, y lo que borre no pasa por la Papelera.
-      </AlertBanner>
+      <AlertBanner tone="warning">{t("scheduled.promote.body")}</AlertBanner>
       <p className="m-0 text-[12.5px] text-fg-secondary">
         {ageHours
-          ? `Solo se borrará lo que lleve más de ${Math.ceil(ageHours / 24)} días sin modificar.`
-          : "Esta regla no tiene un filtro de antigüedad."}
-        {rule.comoRegenerar && ` Cómo recuperarlo: ${rule.comoRegenerar}`}
+          ? t("scheduled.promote.ageFilter", { count: Math.ceil(ageHours / 24) })
+          : t("scheduled.promote.noAgeFilter")}
+        {rule.comoRegenerar && t("scheduled.promote.howToRecover", { how: tx(rule.comoRegenerar) })}
       </p>
       <CheckRow
-        label="Entiendo el riesgo y quiero automatizar solo esta regla en este perfil"
+        label={t("scheduled.promote.accept")}
         checked={understood}
         onChange={setUnderstood}
       />

@@ -69,7 +69,7 @@ impl CommandRunner for SystemCommandRunner {
                         success: false,
                         exit_code: None,
                         stdout: String::new(),
-                        stderr: format!("No se encontró el ejecutable '{program}'."),
+                        stderr: crate::msg!("errors.dev.programNotFound", program = program),
                         timed_out: false,
                         not_found: true,
                     },
@@ -158,9 +158,10 @@ fn spawn_and_wait(
                         success: false,
                         exit_code: None,
                         stdout: String::new(),
-                        stderr: format!(
-                            "Tiempo de espera agotado ({}s) ejecutando '{program}'.",
-                            timeout.as_secs()
+                        stderr: crate::msg!(
+                            "errors.dev.timeout",
+                            seconds = timeout.as_secs(),
+                            program = program
                         ),
                         timed_out: true,
                         not_found: false,

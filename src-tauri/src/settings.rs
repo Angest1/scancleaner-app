@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::i18n;
 use crate::startup::normalize_drive_arg;
 use crate::storage::app_data_dir;
 
@@ -59,12 +60,12 @@ impl LowSpaceSettings {
     pub fn validate(&self) -> Result<(), String> {
         for t in std::iter::once(&self.general).chain(self.drives.values()) {
             if !(1..=90).contains(&t.percent) || t.gb > 100_000 {
-                return Err("El umbral de poco espacio no es válido.".to_string());
+                return Err("[[errors.settings.lowSpace]]".to_string());
             }
         }
         for root in self.drives.keys() {
             if normalize_drive_arg(root).as_ref() != Some(root) {
-                return Err(format!("Unidad no válida: {root}"));
+                return Err(crate::msg!("errors.invalidDrive", drive = root));
             }
         }
         Ok(())
@@ -103,8 +104,14 @@ pub struct AppSettings {
     pub keep_index_in_background: bool,
     #[serde(default)]
     pub low_space: LowSpaceSettings,
+    /// `system` or the code of a language of `locales/`.
+    #[serde(default = "default_language")]
+    pub language: String,
 }
 
+fn default_language() -> String {
+    i18n::SYSTEM.to_string()
+}
 fn default_true() -> bool {
     true
 }
@@ -131,6 +138,7 @@ impl Default for AppSettings {
             minimize_to_tray: false,
             keep_index_in_background: true,
             low_space: LowSpaceSettings::default(),
+            language: default_language(),
         }
     }
 }
@@ -152,6 +160,13 @@ impl AppSettings {
 
     pub fn load() -> Self {
         Self::load_from(&settings_path())
+    }
+
+    /// A language the app does not have becomes `system`.
+    pub fn check_language(&mut self) {
+        if !i18n::codes().contains(&self.language.as_str()) {
+            self.language = default_language();
+        }
     }
 
     pub fn save_to(&self, path: &Path) -> Result<(), String> {

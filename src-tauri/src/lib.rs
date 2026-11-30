@@ -13,6 +13,7 @@ pub mod diagnostics;
 pub mod elevation;
 #[cfg(feature = "gui")]
 pub mod gaming;
+pub mod i18n;
 pub mod index;
 pub mod protection;
 pub mod reconcile;

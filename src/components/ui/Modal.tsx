@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { useExitGhost } from "../../hooks/useExitGhost";
 import { Button } from "./Button";
 
 interface ModalProps {
@@ -20,13 +22,18 @@ export function Modal({
   footer,
   children,
 }: ModalProps) {
+  const { t } = useTranslation();
   const titleId = useId();
   const [closing, setClosing] = useState(false);
   const timerRef = useRef<number | undefined>(undefined);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const leftRef = useRef(false);
+  useExitGhost(overlayRef, leftRef, "modal");
 
   const requestClose = useCallback(() => {
     if (closing) return;
     setClosing(true);
+    leftRef.current = true;
     timerRef.current = window.setTimeout(() => {
       onClose();
     }, 155);
@@ -48,6 +55,7 @@ export function Modal({
 
   const content = (
     <div
+      ref={overlayRef}
       className={`fixed inset-0 z-100 flex items-center justify-center bg-black/50 backdrop-blur-[4px] p-4 sm:p-6 ${
         closing ? "animate-backdrop-out pointer-events-none" : "animate-backdrop-in"
       }`}
@@ -74,7 +82,12 @@ export function Modal({
             </h2>
             {subtitle && <p className="m-0 mt-0.5 text-[12px] text-fg-secondary">{subtitle}</p>}
           </div>
-          <Button variant="ghost" size="icon" onClick={requestClose} aria-label="Cerrar diálogo">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={requestClose}
+            aria-label={t("common.closeDialog")}
+          >
             <X size={15} />
           </Button>
         </div>

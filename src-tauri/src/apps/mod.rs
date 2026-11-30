@@ -595,14 +595,12 @@ pub fn trigger_native_uninstall(
 ) -> Result<String, String> {
     if source == AppSource::StoreMsix {
         open_windows_apps_settings()?;
-        return Ok("Se abrió Configuración de Windows (Aplicaciones instaladas).".to_string());
+        return Ok("[[apps.uninstall.settingsOpened]]".to_string());
     }
 
-    let raw = uninstall_string.ok_or_else(|| {
-        "Esta aplicación no expone UninstallString; usa Configuración de Windows.".to_string()
-    })?;
+    let raw = uninstall_string.ok_or_else(|| "[[errors.apps.noUninstallString]]".to_string())?;
     let (exe, args) = parse_uninstall_command(raw)
-        .ok_or_else(|| "No se pudo interpretar el comando de desinstalación.".to_string())?;
+        .ok_or_else(|| "[[errors.apps.badUninstallCommand]]".to_string())?;
 
     let exe_w: Vec<u16> = exe.encode_utf16().chain(std::iter::once(0)).collect();
     let args_w: Vec<u16> = args.encode_utf16().chain(std::iter::once(0)).collect();
@@ -623,12 +621,12 @@ pub fn trigger_native_uninstall(
         )
     };
     if (res.0 as isize) <= 32 {
-        return Err(format!(
-            "No se pudo iniciar el desinstalador nativo (código {}).",
-            res.0 as isize
+        return Err(crate::msg!(
+            "errors.apps.uninstallerFailed",
+            code = res.0 as isize
         ));
     }
-    Ok(format!("Desinstalador nativo iniciado: {exe}"))
+    Ok(crate::msg!("apps.uninstall.started", exe = exe))
 }
 
 pub fn open_windows_apps_settings() -> Result<(), String> {
@@ -645,7 +643,7 @@ pub fn open_windows_apps_settings() -> Result<(), String> {
         )
     };
     if (res.0 as isize) <= 32 {
-        return Err("No se pudo abrir ms-settings:appsfeatures.".to_string());
+        return Err("[[errors.apps.openAppsSettings]]".to_string());
     }
     Ok(())
 }
@@ -666,7 +664,7 @@ pub(crate) fn open_uri(uri: &str) -> Result<(), String> {
         )
     };
     if (res.0 as isize) <= 32 {
-        return Err(format!("No se pudo abrir {uri}."));
+        return Err(crate::msg!("errors.openUri", uri = uri));
     }
     Ok(())
 }

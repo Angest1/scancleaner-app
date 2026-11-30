@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
 import { api } from "../../lib/ipc";
 import type { CleanProfile, ScheduledPreview } from "../../lib/ipcScheduledTypes";
+import { tx } from "../../lib/messages";
 import { describeConditions, describeSchedule, formatDateTime } from "../../lib/scheduledFormat";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { AlertBanner } from "../ui/Feedback";
 import { Modal } from "../ui/Modal";
+import { SkeletonRows } from "../ui/SkeletonBlocks";
 
 interface PreviewModalProps {
   profile: CleanProfile;
@@ -17,6 +20,7 @@ interface PreviewModalProps {
 }
 
 export function PreviewModal({ profile, onConfirm, onEdit, onClose }: PreviewModalProps) {
+  const { t } = useTranslation();
   const [preview, setPreview] = useState<ScheduledPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,22 +49,26 @@ export function PreviewModal({ profile, onConfirm, onEdit, onClose }: PreviewMod
 
   return (
     <Modal
-      title={onConfirm ? "Activar la limpieza programada" : `Vista previa: ${profile.nombre}`}
-      subtitle={`${profile.nombre} · ${describeSchedule(profile.programacion)}`}
+      title={
+        onConfirm
+          ? t("scheduled.preview.activateTitle")
+          : t("scheduled.preview.title", { name: tx(profile.nombre) })
+      }
+      subtitle={`${tx(profile.nombre)} · ${describeSchedule(profile.programacion)}`}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>{onConfirm ? "Cancelar" : "Cerrar"}</Button>
-          {onEdit && <Button onClick={onEdit}>Editar perfil</Button>}
+          <Button onClick={onClose}>{onConfirm ? t("common.cancel") : t("common.close")}</Button>
+          {onEdit && <Button onClick={onEdit}>{t("scheduled.preview.editProfile")}</Button>}
           {onConfirm && (
             <Button variant="primary" disabled={busy || !preview} onClick={confirm}>
-              {busy ? "Activando…" : "Activar y registrar la tarea"}
+              {busy ? t("scheduled.preview.activating") : t("scheduled.preview.activate")}
             </Button>
           )}
         </>
       }
     >
-      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+      {error && <AlertBanner tone="danger">{tx(error)}</AlertBanner>}
       <div className="flex flex-wrap gap-1.5">
         {describeConditions(profile).map((c) => (
           <Badge key={c}>{c}</Badge>
@@ -68,14 +76,28 @@ export function PreviewModal({ profile, onConfirm, onEdit, onClose }: PreviewMod
       </div>
       {!preview ? (
         !error && (
-          <output className="text-[12.5px] text-fg-secondary">Calculando desde el índice…</output>
+          <>
+            <output className="text-[12.5px] text-fg-secondary">
+              {t("scheduled.preview.computing")}
+            </output>
+            <SkeletonRows count={4} />
+          </>
         )
       ) : (
-        <>
-          <dl className="m-0 grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Figure label="Se liberaría hoy" value={formatBytes(preview.estimatedBytes)} />
-            <Figure label="Próxima ejecución" value={formatDateTime(preview.nextRun)} />
-            <Figure label="Para revisar a mano" value={formatBytes(preview.reviewBytes)} />
+        <div className="sc-stagger flex flex-col gap-3.5">
+          <dl className="sc-stagger m-0 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Figure
+              label={t("scheduled.preview.wouldFree")}
+              value={formatBytes(preview.estimatedBytes)}
+            />
+            <Figure
+              label={t("scheduled.preview.nextRun")}
+              value={formatDateTime(preview.nextRun)}
+            />
+            <Figure
+              label={t("scheduled.preview.toReview")}
+              value={formatBytes(preview.reviewBytes)}
+            />
           </dl>
           <ul className="m-0 p-0 list-none rounded-[10px] border border-border-subtle overflow-hidden">
             {preview.rules.map((r) => (
@@ -85,20 +107,20 @@ export function PreviewModal({ profile, onConfirm, onEdit, onClose }: PreviewMod
               >
                 <div className="min-w-0">
                   <div className={r.skipped ? "text-fg-secondary" : "text-fg-primary"}>
-                    {r.nombre}
+                    {tx(r.nombre)}
                   </div>
                   <div className="text-[11.5px] text-fg-secondary">
-                    {r.skipped ??
-                      `${r.items.toLocaleString("es-ES")} ${r.items === 1 ? "elemento" : "elementos"}`}
+                    {tx(r.skipped) || t("scheduled.preview.items", { count: r.items })}
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
                   {r.skipped ? (
-                    <Badge>No se ejecuta</Badge>
+                    <Badge>{t("scheduled.preview.notRun")}</Badge>
                   ) : (
                     <span className="mono text-fg-primary">
-                      {r.upperBound && <span className="text-fg-secondary font-sans">hasta </span>}
-                      {formatBytes(r.bytes)}
+                      {r.upperBound
+                        ? t("scheduled.preview.upTo", { size: formatBytes(r.bytes) })
+                        : formatBytes(r.bytes)}
                     </span>
                   )}
                 </div>
@@ -106,12 +128,9 @@ export function PreviewModal({ profile, onConfirm, onEdit, onClose }: PreviewMod
             ))}
           </ul>
           {preview.rules.some((r) => r.upperBound) && (
-            <p className="m-0 text-[11.5px] text-fg-secondary">
-              «Hasta» es el tamaño del caché: su herramienta decide qué poda, así que no se suma al
-              total.
-            </p>
+            <p className="m-0 text-[11.5px] text-fg-secondary">{t("scheduled.preview.upToHint")}</p>
           )}
-        </>
+        </div>
       )}
     </Modal>
   );

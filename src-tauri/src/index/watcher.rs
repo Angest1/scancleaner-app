@@ -46,10 +46,10 @@ impl VolumeDirWatcher {
                 None,
             )
         }
-        .map_err(|e| format!("ReadDirectoryChangesW CreateFileW falló: {e}"))?;
+        .map_err(|e| format!("ReadDirectoryChangesW CreateFileW failed: {e}"))?;
 
         if handle == INVALID_HANDLE_VALUE {
-            return Err("Handle inválido para watcher.".to_string());
+            return Err("Invalid handle for the watcher.".to_string());
         }
 
         let stop_flag = Arc::new(AtomicBool::new(false));
@@ -132,7 +132,7 @@ impl VolumeDirWatcher {
                     let _ = CloseHandle(h);
                 }
             })
-            .map_err(|e| format!("Error iniciando hilo watcher: {e}"))?;
+            .map_err(|e| format!("Error starting the watcher thread: {e}"))?;
 
         Ok(Self {
             stop_flag,
