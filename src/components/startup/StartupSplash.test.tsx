@@ -2,7 +2,15 @@
 import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStartupBootstrap } from "../../hooks/useStartupBootstrap";
-import { type StartupBootstrapEvent, api } from "../../lib/ipc";
+import { DEFAULT_SETTINGS } from "../../lib/appSettings";
+import {
+  type DriveInfo,
+  type ScanSummary,
+  type StartupBootstrapEvent,
+  type StartupContext,
+  api,
+} from "../../lib/ipc";
+import type { IndexState } from "../../lib/ipcBackgroundTypes";
 import { StartupSplash } from "./StartupSplash";
 
 vi.mock("../../lib/ipc", async () => {
@@ -13,10 +21,27 @@ vi.mock("../../lib/ipc", async () => {
       ...actual.api,
       getStartupContext: vi.fn(),
       bootstrapStartup: vi.fn(),
+      listDrives: vi.fn(),
+      listIndexedSummaries: vi.fn(),
+      backgroundWaitIndex: vi.fn(),
       showMainWindow: vi.fn().mockResolvedValue(undefined),
     },
   };
 });
+
+const context = (indexState: IndexState): StartupContext => ({
+  elevation: { isElevated: false, username: "dev" },
+  startupDrive: "C:\\",
+  rulesPath: "rules.json",
+  settings: { ...DEFAULT_SETTINGS },
+  serviceStatus: { installed: false, running: false, pipeReachable: false, binaryPath: "" },
+  windowsAnimationsEnabled: true,
+  indexState,
+});
+const summary = { rootPath: "C:\\" } as ScanSummary;
+const drive = { rootPath: "C:\\" } as DriveInfo;
+
+const flush = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 
 describe("StartupSplash & useStartupBootstrap", () => {
   beforeEach(() => {
@@ -30,26 +55,7 @@ describe("StartupSplash & useStartupBootstrap", () => {
   });
 
   it("skips splash completely on hot start when ready arrives in < 300ms", async () => {
-    vi.mocked(api.getStartupContext).mockResolvedValue({
-      elevation: { isElevated: false, username: "dev" },
-      startupDrive: "C:\\",
-      rulesPath: "rules.json",
-      settings: {
-        skipStartupAnimation: false,
-        includeAds: false,
-        startWithWindowsTray: false,
-        uninstallWatchTimeoutMins: 10,
-        driftThresholdPercent: 1,
-        driftThresholdGb: 1,
-      },
-      serviceStatus: {
-        installed: false,
-        running: false,
-        pipeReachable: false,
-        binaryPath: "",
-      },
-      windowsAnimationsEnabled: true,
-    });
+    vi.mocked(api.getStartupContext).mockResolvedValue(context("none"));
 
     vi.mocked(api.bootstrapStartup).mockImplementation(async (onEvent) => {
       const ev: StartupBootstrapEvent = {
@@ -72,6 +78,60 @@ describe("StartupSplash & useStartupBootstrap", () => {
 
     expect(result.current.splashVisible).toBe(false);
     expect(result.current.homeMounted).toBe(true);
+  });
+
+  it("reopens the window from the index in memory, without loading screen nor scan", async () => {
+    vi.mocked(api.getStartupContext).mockResolvedValue(context("ready"));
+    vi.mocked(api.listDrives).mockResolvedValue([drive]);
+    vi.mocked(api.listIndexedSummaries).mockResolvedValue([summary]);
+    const seen: boolean[] = [];
+    const { result } = renderHook(() => {
+      const boot = useStartupBootstrap();
+      seen.push(boot.splashVisible);
+      return boot;
+    });
+    await flush();
+
+    expect(result.current.homeMounted).toBe(true);
+    expect(result.current.activeSummary).toEqual(summary);
+    expect(result.current.drives).toEqual([drive]);
+    expect(api.showMainWindow).toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(seen).not.toContain(true);
+    expect(api.bootstrapStartup).not.toHaveBeenCalled();
+    expect(api.listDrives).toHaveBeenCalledWith(false);
+  });
+
+  it("waits for an index that the tray is still loading instead of loading it again", async () => {
+    vi.mocked(api.getStartupContext).mockResolvedValue(context("loading"));
+    vi.mocked(api.listDrives).mockResolvedValue([drive]);
+    vi.mocked(api.listIndexedSummaries).mockResolvedValue([summary]);
+    let ready: (state: IndexState) => void = () => {};
+    vi.mocked(api.backgroundWaitIndex).mockReturnValue(
+      new Promise((resolve) => {
+        ready = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useStartupBootstrap());
+    await flush();
+    expect(result.current.homeMounted).toBe(false);
+    expect(api.showMainWindow).toHaveBeenCalled();
+
+    ready("ready");
+    await flush();
+    expect(result.current.homeMounted).toBe(true);
+    expect(result.current.splashVisible).toBe(false);
+    expect(api.bootstrapStartup).not.toHaveBeenCalled();
+  });
+
+  it("loads as usual when the index in memory cannot be used", async () => {
+    vi.mocked(api.getStartupContext).mockResolvedValue(context("ready"));
+    vi.mocked(api.listDrives).mockRejectedValue("sin unidades");
+    vi.mocked(api.listIndexedSummaries).mockResolvedValue([summary]);
+    vi.mocked(api.bootstrapStartup).mockResolvedValue(undefined);
+    renderHook(() => useStartupBootstrap());
+    await flush();
+    expect(api.bootstrapStartup).toHaveBeenCalledTimes(1);
   });
 
   it("holds splash for at least 600ms once visible before closing", () => {

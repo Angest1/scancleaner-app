@@ -85,6 +85,9 @@ export function useAppLiveEvents({
               .catch(() => {});
           }),
         );
+        // The window may open while the app is already working.
+        setSyncStatus(await api.syncStatus());
+        setBgJobs(await api.deletionJobsStatus());
         // A toast may have opened the app before this listener existed.
         const pending = await api.takePendingRun();
         if (pending) onOpenCleanupRun(pending);

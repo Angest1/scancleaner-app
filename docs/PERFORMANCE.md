@@ -56,6 +56,25 @@ Medidas con `cargo run --release --manifest-path src-tauri/Cargo.toml --bin scan
 
 ---
 
+## Memoria: ventana y bandeja
+
+Medida el 2026-11-29 con el build release, el índice de las 3 unidades ya guardado y sin elevar. Memoria privada (`PrivateMemorySize64`) tras asentarse; WebView2 suma todos sus procesos.
+
+| Modo | Proceso | WebView2 | Total |
+|---|---:|---:|---:|
+| Ventana, recién abierta | 345 MB | 230 MB (6 procesos) | **575 MB** |
+| Bandeja, arranque con `--background` | 343 MB | 0 | **343 MB** |
+| Ventana, tras aplicar cambios del disco | 450 MB | 217 MB (6 procesos) | **666 MB** |
+| Bandeja, misma sesión | 450 MB | 0 | **450 MB** |
+| Bandeja con «Mantener el índice actualizado» desactivado | 9 MB | 0 | **9 MB** |
+
+- Casi todo lo que queda en la bandeja es el índice. Su tamaño depende de los archivos indexados.
+- Los 105 MB de diferencia entre las dos sesiones aparecieron en el primer minuto de una de ellas, coincidiendo con el paso a la bandeja, y no se liberaron. No se ha aislado la causa; en la otra sesión no ocurrió.
+- Restaurar desde la bandeja: primer pintado a los 364 ms de crear la página, sin pantalla de carga (una medición).
+- En la bandeja el proceso usó 4,3 s de CPU en 75 s, justo después de arrancar. No se midió el consumo en reposo prolongado.
+
+---
+
 ## Notas honestas sobre metas dependientes del entorno
 
 1. **Escaneo MFT en vivo (`\\.\C:`):** En este entorno sin elevación (`Elevated=False`) y sin servicio instalado, el escaneo real de `C:\`, `D:\` y `E:\` ejecutó la ruta de respaldo `FallbackWorkStealing`. Cuando la app corre elevada o con el servicio opcional de indexación instalado desde **Ajustes**, `scan_directory_with_options` selecciona `MftDirect` / `MftService` automáticamente (con el parser medido en **5.46 millones de registros/s** en 8 hilos).

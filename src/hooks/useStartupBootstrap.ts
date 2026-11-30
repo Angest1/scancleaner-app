@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StartupSplashState } from "../components/startup/StartupSplash";
+import { DEFAULT_SETTINGS } from "../lib/appSettings";
 import {
   type AppSettings,
   type DriveInfo,
@@ -9,6 +10,7 @@ import {
   type StartupContext,
   api,
 } from "../lib/ipc";
+import { restoreFromMemory } from "../lib/restoreWindow";
 
 const HOT_START_SKIP_MS = 300;
 
@@ -42,15 +44,6 @@ export interface StartupBootstrapResult {
   retryBootstrap: () => void;
   enterLastIndex: () => void;
 }
-
-const DEFAULT_SETTINGS: AppSettings = {
-  skipStartupAnimation: false,
-  includeAds: false,
-  startWithWindowsTray: false,
-  uninstallWatchTimeoutMins: 10,
-  driftThresholdPercent: 1.0,
-  driftThresholdGb: 1,
-};
 
 function prefersReducedMotionMedia(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
@@ -209,11 +202,27 @@ export function useStartupBootstrap(): StartupBootstrapResult {
 
       api
         .getStartupContext()
-        .then((ctx) => {
+        .then(async (ctx) => {
           setStartup(ctx);
           setSettings(ctx.settings);
           setServiceStatus(ctx.serviceStatus);
           setWinAnimEnabled(ctx.windowsAnimationsEnabled);
+
+          if (!forceSplash) {
+            const memory = await restoreFromMemory(ctx.indexState, () => {
+              api.showMainWindow().catch(() => {});
+              showSplashNow();
+            }).catch(() => null);
+            if (memory) {
+              setDrives(memory.drives);
+              setSummaries(memory.summaries);
+              setActiveSummary(memory.summaries[0]);
+              setSplashVisible(false);
+              setHomeMounted(true);
+              api.showMainWindow().catch(() => {});
+              return;
+            }
+          }
 
           const skipAnim = ctx.settings.skipStartupAnimation;
           if (forceSplash && !skipAnim) {

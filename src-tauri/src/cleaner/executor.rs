@@ -17,6 +17,7 @@ use super::guardrails::{validate_target_path, SandboxGuard};
 use crate::deletion::fast_delete::{
     delete_tree_parallel_fast, has_pending_trash_on_volume, stage_to_same_volume_trash,
 };
+use crate::deletion::stop_signal;
 use crate::reconcile::triggers::{
     measure_real_freed_space, DiskSpaceProvider, WinDiskSpaceProvider,
 };
@@ -662,7 +663,9 @@ pub fn execute_cleanup_plan_with_progress(
                 failed_count,
             );
             let p = PathBuf::from(&item.path);
-            let res = if let Ok(staged) =
+            let res = if stop_signal::requested() {
+                Err(stop_signal::STOPPED_DETAIL.to_string())
+            } else if let Ok(staged) =
                 stage_to_same_volume_trash(&p, &plan.plan_id, sandbox_guard, sandbox_root)
             {
                 if defer_trash_drain {

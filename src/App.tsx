@@ -3,10 +3,12 @@ import { AppHeader, type NavPage } from "./components/AppHeader";
 import { AppSidebar } from "./components/AppSidebar";
 import { AppStatusBanners } from "./components/AppStatusBanners";
 import { CleanupModal } from "./components/CleanupModal";
+import { BackgroundPrompts } from "./components/background/BackgroundPrompts";
 import { StartupSplash } from "./components/startup/StartupSplash";
 import { AmbientMesh } from "./components/ui/AmbientMesh";
 import { ToastOverlay } from "./components/ui/ToastOverlay";
 import { useAppLiveEvents } from "./hooks/useAppLiveEvents";
+import { useBackgroundRequests } from "./hooks/useBackgroundRequests";
 import { useGlobalCleanupModal } from "./hooks/useGlobalCleanupModal";
 import { useStartupBootstrap } from "./hooks/useStartupBootstrap";
 import { type DeletionJobStatus, type ScanProgress, type SyncStatusDto, api } from "./lib/ipc";
@@ -85,6 +87,8 @@ export function App() {
     showToast,
     onOpenCleanupRun: openCleanupRun,
   });
+
+  const background = useBackgroundRequests(setPage, boot.setSettings);
 
   const startScan = useCallback(
     (rootPath: string) => {
@@ -204,6 +208,12 @@ export function App() {
           onEnterLastIndex={boot.enterLastIndex}
         />
       )}
+
+      <BackgroundPrompts
+        prompt={background.prompt}
+        onDone={background.clearPrompt}
+        onToast={showToast}
+      />
 
       {/* Main App Shell — mounts underneath during tick step 2 for zero-jank transition */}
       {boot.homeMounted && (

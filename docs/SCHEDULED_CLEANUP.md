@@ -6,7 +6,7 @@ Opcional y desactivada por defecto. Ejecuta solo reglas seguras, sin ventana, de
 
 1. Al activarla en Ajustes se muestra una vista previa calculada desde el índice. La tarea se registra cuando confirmas.
 2. Windows lanza `scancleaner.exe --scheduled-clean --profile <id>` a la hora programada.
-3. Si la app está abierta, la ejecución se delega a ella por un named pipe del usuario y se ve en el indicador de sincronización. Si hay otra ejecución en curso, sale sin hacer nada.
+3. Si la app está abierta (ventana o [bandeja](BACKGROUND_MODE.md)), la ejecución se delega a ella por un named pipe del usuario y se ve en el indicador de sincronización. Si hay otra ejecución en curso, sale sin hacer nada.
 4. Si no, el proceso baja su prioridad de CPU e I/O, carga el índice, aplica los deltas USN, evalúa las reglas, borra con el pipeline existente, encola la reconciliación, mide el espacio real con `GetDiskFreeSpaceEx` y guarda el índice.
 5. Escribe en el log existente con `origen: programado` y `perfilId`, guarda el resumen y notifica según el perfil.
 
@@ -89,7 +89,7 @@ Si cambias el perfil, la tarea elevada conserva las reglas anteriores y la app a
 
 ## Pausar y desinstalar
 
-- **Pausar:** botón «Pausar» del perfil o «Pausar limpiezas programadas» en la notificación. La tarea queda registrada y deshabilitada.
+- **Pausar:** botón «Pausar» del perfil, o «Pausar limpiezas programadas» en la notificación o en el menú de la bandeja. La tarea queda registrada y deshabilitada.
 - **Desactivar:** el interruptor de Ajustes elimina las tareas de usuario y el registro de notificaciones. Los perfiles se conservan.
 - **Desinstalar la app:** el desinstalador ejecuta `scancleaner.exe --remove-scheduled-tasks`, que elimina la carpeta `\ScanCleaner\` y el registro de notificaciones. Las actualizaciones no lo ejecutan.
 - **Versión portable:** no tiene desinstalador. Desactiva la limpieza programada antes de borrarla, o ejecuta `ScanCleaner.exe --remove-scheduled-tasks`.

@@ -1,0 +1,15 @@
+import type { AppSettings } from "./ipcTypes";
+
+/** Until the stored settings arrive. */
+export const DEFAULT_SETTINGS: AppSettings = {
+  skipStartupAnimation: false,
+  includeAds: false,
+  startWithWindowsTray: false,
+  uninstallWatchTimeoutMins: 10,
+  driftThresholdPercent: 1.0,
+  driftThresholdGb: 1,
+  closeAction: "ask",
+  minimizeToTray: false,
+  keepIndexInBackground: true,
+  lowSpace: { general: { enabled: true, percent: 10, gb: 20 }, drives: {} },
+};

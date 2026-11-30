@@ -1,24 +1,19 @@
 use chrono::Utc;
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::Color;
 use tauri::{Emitter, Manager, RunEvent, WebviewWindowBuilder, WindowEvent};
 use windows::core::PCWSTR;
-use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
 use windows::Win32::System::Registry::{
     RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ, REG_DWORD,
     REG_VALUE_TYPE,
 };
-use windows::Win32::System::Threading::CreateMutexW;
-use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE,
-};
 
+use crate::background::instance::{self, acquire, Launch, WinGate};
+use crate::background::Background;
 use crate::elevation::is_elevated;
 use crate::index::default_index_dir;
 use crate::index::snapshot::{default_snapshot_path, load_volume_snapshot, save_volume_snapshot};
@@ -39,7 +34,8 @@ use crate::startup::{parse_startup_args, StartupMode};
 use crate::state::AppState;
 use crate::storage::{default_db_path, Storage};
 
-use crate::{commands, diagnostics, scheduled, service};
+use crate::scheduled::delegate::{app_is_open, AppRequest};
+use crate::{background, commands, diagnostics, scheduled, service};
 
 const WINDOW_TITLE: &str = "ScanCleaner — Analizador y Limpiador de Discos";
 
@@ -94,45 +90,6 @@ fn initial_window_bg_color() -> Color {
     }
 }
 
-struct InstanceMutex(HANDLE);
-
-impl Drop for InstanceMutex {
-    fn drop(&mut self) {
-        if !self.0.is_invalid() {
-            unsafe {
-                let _ = CloseHandle(self.0);
-            }
-        }
-    }
-}
-
-fn acquire_single_instance_or_focus(relaunch: bool) -> Option<InstanceMutex> {
-    let mutex_name: Vec<u16> = "Local\\ScanCleaner_SingleInstance_v1\0"
-        .encode_utf16()
-        .collect();
-    let handle = unsafe { CreateMutexW(None, false, PCWSTR(mutex_name.as_ptr())) }.ok()?;
-    let already_exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
-
-    if already_exists && !relaunch {
-        let title_w: Vec<u16> = WINDOW_TITLE
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
-        if let Ok(hwnd) = unsafe { FindWindowW(PCWSTR::null(), PCWSTR(title_w.as_ptr())) } {
-            if !hwnd.0.is_null() {
-                unsafe {
-                    let _ = ShowWindow(hwnd, SW_RESTORE);
-                    let _ = SetForegroundWindow(hwnd);
-                    let _ = CloseHandle(handle);
-                }
-                return None;
-            }
-        }
-    }
-
-    Some(InstanceMutex(handle))
-}
-
 fn webview_data_dir(fallback_per_pid: bool) -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
@@ -152,9 +109,9 @@ fn webview_data_dir(fallback_per_pid: bool) -> PathBuf {
     dir
 }
 
-fn build_main_window(app: &tauri::App, data_dir: PathBuf) -> tauri::Result<()> {
+fn build_main_window(app: &tauri::AppHandle, data_dir: PathBuf) -> tauri::Result<()> {
     // Created HIDDEN (`visible(false)`) with exact theme background color to prevent any white flash!
-    // Shown via `cmd_show_main_window` once the first screen paints (or stays hidden if `--minimized-tray`).
+    // Shown via `cmd_show_main_window` once the first screen paints.
     WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
         .title(WINDOW_TITLE)
         .inner_size(1240.0, 820.0)
@@ -165,6 +122,14 @@ fn build_main_window(app: &tauri::App, data_dir: PathBuf) -> tauri::Result<()> {
         .data_directory(data_dir)
         .build()?;
     Ok(())
+}
+
+/// Creates the window. On Windows, outside the main thread once the event loop runs.
+pub(crate) fn open_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
+    if build_main_window(app, webview_data_dir(false)).is_ok() {
+        return Ok(());
+    }
+    build_main_window(app, webview_data_dir(true))
 }
 
 /// Spawns the central background reconciliation worker + 60s free-space drift & volume hotplug monitor.
@@ -183,6 +148,9 @@ fn start_background_sync_workers(app_handle: tauri::AppHandle) {
             loop {
                 std::thread::sleep(Duration::from_millis(80));
                 let state = handle_recon.state::<AppState>();
+                let Some(_work) = handle_recon.state::<Background>().index.work() else {
+                    continue;
+                };
                 let (batch_opt, remaining) = state
                     .reconcile_queue
                     .lock()
@@ -443,6 +411,10 @@ fn start_background_sync_workers(app_handle: tauri::AppHandle) {
                 }
                 for arrived in current_set.difference(&known_drives) {
                     drives_changed = true;
+                    // Loaded when the window opens.
+                    if handle_monitor.state::<Background>().index.suspended() {
+                        continue;
+                    }
                     if let Some(dinfo) = current_drives
                         .iter()
                         .find(|d| normalize_volume_key(&d.root_path) == *arrived)
@@ -481,6 +453,7 @@ fn start_background_sync_workers(app_handle: tauri::AppHandle) {
                 // 2. Every ~60s check free-space drift on every loaded volume
                 if last_drift_check.elapsed() >= Duration::from_secs(60) {
                     last_drift_check = Instant::now();
+                    background::alerts::check(&handle_monitor, &current_drives, &provider);
                     let (pct, min_gb) = state
                         .settings
                         .read()
@@ -547,7 +520,9 @@ pub fn run() {
         _ => {}
     }
     diagnostics::install_panic_hook();
+    background::tray_owner::release_if_main_thread_panics();
     let mut open_run = None;
+    let mut open_page = None;
     let startup = match mode {
         StartupMode::App(app_args) => app_args,
         StartupMode::ScheduledClean { profile_id } => {
@@ -564,6 +539,21 @@ pub fn run() {
                 return;
             }
             open_run = Some(run_id);
+            Default::default()
+        }
+        StartupMode::OpenPage { page } => {
+            if app_is_open() && instance::send(&AppRequest::OpenPage { page: page.clone() }) {
+                return;
+            }
+            open_page = Some(page);
+            Default::default()
+        }
+        StartupMode::QuickClean { token } => {
+            // Never starts anything by itself: only the app that showed the toast knows it.
+            if app_is_open() && instance::send(&AppRequest::QuickClean { token }) {
+                return;
+            }
+            open_page = Some("dev_cleaner".to_string());
             Default::default()
         }
         // Handled above.
@@ -585,19 +575,30 @@ pub fn run() {
     };
 
     diagnostics::log_info(&format!(
-        "ScanCleaner starting (pid={}, elevated={}, minimized_tray={})",
+        "ScanCleaner starting (pid={}, elevated={}, background={})",
         std::process::id(),
         is_elevated(),
-        startup.minimized_tray
+        startup.background
     ));
 
-    let Some(_instance_guard) = acquire_single_instance_or_focus(startup.relaunch) else {
-        return;
-    };
+    let mut gate = WinGate::new(WINDOW_TITLE, startup.relaunch);
+    match acquire(&mut gate, startup.relaunch, startup.background) {
+        Launch::Continue => {}
+        Launch::HandedOver => return,
+        Launch::Unresponsive => {
+            diagnostics::log_warn("Otra instancia está abierta y no responde.");
+            if !startup.background {
+                instance::explain_unresponsive();
+            }
+            return;
+        }
+    }
 
     let storage = Storage::open(default_db_path()).expect("No se pudo inicializar SQLite");
     let app_state = AppState::new(storage, startup.drive);
-    let start_minimized = startup.minimized_tray;
+    let start_in_tray = startup.background;
+    let background_state = Background::default();
+    background_state.lifecycle.set_page(open_page);
     let scheduled_state = scheduled::session::ScheduledState::default();
     if let Ok(mut pending) = scheduled_state.pending_open.lock() {
         *pending = open_run;
@@ -606,60 +607,12 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(app_state)
         .manage(scheduled_state)
+        .manage(background_state)
         .setup(move |app| {
-            let primary_dir = webview_data_dir(false);
-            if build_main_window(app, primary_dir).is_err() {
-                let fallback_dir = webview_data_dir(true);
-                build_main_window(app, fallback_dir)?;
+            background::start(app.handle(), start_in_tray);
+            if !start_in_tray || !background::tray::available(app.handle()) {
+                open_main_window(app.handle())?;
             }
-
-            // Build system tray icon so background index stays fresh when minimized to tray
-            if let Ok(show_item) =
-                MenuItem::with_id(app, "tray_show", "Abrir ScanCleaner", true, None::<&str>)
-            {
-                if let Ok(quit_item) =
-                    MenuItem::with_id(app, "tray_quit", "Salir", true, None::<&str>)
-                {
-                    if let Ok(menu) = Menu::with_items(app, &[&show_item, &quit_item]) {
-                        let mut builder = TrayIconBuilder::new()
-                            .tooltip("ScanCleaner — Índice de disco activo")
-                            .menu(&menu)
-                            .on_menu_event(|app_h, ev| match ev.id.as_ref() {
-                                "tray_show" => {
-                                    if let Some(w) = app_h.get_webview_window("main") {
-                                        let _ = w.show();
-                                        let _ = w.unminimize();
-                                        let _ = w.set_focus();
-                                    }
-                                }
-                                "tray_quit" => {
-                                    app_h.exit(0);
-                                }
-                                _ => {}
-                            })
-                            .on_tray_icon_event(|tray, event| {
-                                if let TrayIconEvent::Click {
-                                    button: MouseButton::Left,
-                                    button_state: MouseButtonState::Up,
-                                    ..
-                                } = event
-                                {
-                                    if let Some(w) = tray.app_handle().get_webview_window("main") {
-                                        let _ = w.show();
-                                        let _ = w.unminimize();
-                                        let _ = w.set_focus();
-                                    }
-                                }
-                            });
-                        if let Some(icon) = app.default_window_icon() {
-                            builder = builder.icon(icon.clone());
-                        }
-                        let _ = builder.build(app);
-                    }
-                }
-            }
-
-            let _ = start_minimized;
             start_background_sync_workers(app.handle().clone());
             scheduled::session::start(app.handle());
             Ok(())
@@ -670,14 +623,17 @@ pub fn run() {
                     WindowEvent::Focused(true) => {
                         let _ = window.emit("window-focused", true);
                     }
-                    WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => {
-                        let state = window.state::<AppState>();
-                        if let Ok(guard) = state.cancel_flag.lock() {
-                            if let Some(flag) = guard.as_ref() {
-                                flag.store(true, Ordering::Relaxed);
-                            }
-                        }
-                        window.app_handle().exit(0);
+                    WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
+                        background::transition(window.app_handle(), |lc, shell| {
+                            lc.close_requested(shell);
+                        });
+                    }
+                    // Minimizing arrives as an empty size.
+                    WindowEvent::Resized(size) if size.width == 0 && size.height == 0 => {
+                        background::transition(window.app_handle(), |lc, shell| {
+                            lc.minimized(shell);
+                        });
                     }
                     _ => {}
                 }
@@ -740,6 +696,13 @@ pub fn run() {
             commands::cmd_resolve_valid_node,
             commands::cmd_list_diagnostic_logs,
             commands::cmd_open_logs_folder,
+            commands::background::cmd_background_take_request,
+            commands::background::cmd_background_close_choice,
+            commands::background::cmd_background_quit_choice,
+            commands::background::cmd_background_quick_clean,
+            commands::background::cmd_background_wait_index,
+            commands::background::cmd_autostart_status,
+            commands::background::cmd_open_startup_apps,
             commands::scheduled::cmd_scheduled_state,
             commands::scheduled::cmd_scheduled_catalog,
             commands::scheduled::cmd_scheduled_default_profile,
@@ -763,9 +726,23 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building ScanCleaner");
 
-    app.run(|_app_handle, event| {
-        if let RunEvent::Exit = event {
-            std::process::exit(0);
-        }
-    });
+    let handle = app.handle().clone();
+    let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        app.run(|app, event| match event {
+            // The last window was destroyed: the app stays in the tray.
+            RunEvent::ExitRequested {
+                code: None, api, ..
+            } if background::tray::available(app) => api.prevent_exit(),
+            // Also how a session ends.
+            RunEvent::Exit => {
+                background::exit::finalize(app);
+                std::process::exit(0);
+            }
+            _ => {}
+        });
+    }));
+    if ran.is_err() {
+        background::tray::remove(&handle);
+        std::process::exit(1);
+    }
 }

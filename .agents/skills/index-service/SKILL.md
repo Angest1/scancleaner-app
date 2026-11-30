@@ -22,7 +22,7 @@ src-tauri/src/service/pipe.rs                E/S asíncrona con plazo y cancelac
 src-tauri/src/service/protocol.rs            operaciones, límites, SID, SDDL, framing
 src-tauri/src/service/client.rs              cliente de la app y verificación del servidor
 src-tauri/src/service/security.rs            SID, descriptores y comprobación de permisos
-src-tauri/src/service/installer.rs           instalación, desinstalación, inicio con Windows
+src-tauri/src/service/installer.rs           instalación y desinstalación
 src-tauri/src/service/eventlog.rs            registro de eventos con límite de frecuencia
 src-tauri/src/startup.rs                     argumentos de arranque y relanzamiento
 src-tauri/src/elevation/mod.rs               detección de elevación y relanzamiento
@@ -44,6 +44,7 @@ docs/SERVICE_PROTOCOL.md                     especificación
 - El cliente llama a `verify_server` antes de enviar nada; el servidor compara el SID del token antes de interpretar la solicitud.
 - El instalador usa carpetas conocidas, nunca variables de entorno, y no borra archivos que no puso.
 - Un cambio de mensajes sube `PROTOCOL_VERSION` y el nombre del pipe, y actualiza `docs/SERVICE_PROTOCOL.md` en el mismo cambio.
+- El inicio con Windows ya no está aquí: `src-tauri/src/background/autostart.rs`. `--minimized-tray` se acepta como `--background` por las entradas antiguas.
 - La app debe funcionar igual si el servicio no existe, no responde o es de otra versión.
 
 - La limpieza programada no pasa por el servicio. Sus argumentos (`--scheduled-clean`, `--register-elevated-task`…) se interpretan en `startup.rs` con forma exacta; los verbos elevados salen antes de cargar nada escrito por el usuario (`desktop.rs`).

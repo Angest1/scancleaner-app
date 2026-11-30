@@ -1,5 +1,4 @@
 import {
-  BellOff,
   CheckCircle2,
   Database,
   RefreshCw,
@@ -8,7 +7,8 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { BackgroundSection } from "../components/background/BackgroundSection";
 import { ScheduledCleanSection } from "../components/scheduled/ScheduledCleanSection";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -35,6 +35,7 @@ export function SettingsView({
   onRescanAll,
 }: SettingsViewProps) {
   const [saving, setSaving] = useState(false);
+  const lastSave = useRef(0);
   const [svcBusy, setSvcBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,17 +49,25 @@ export function SettingsView({
 
   const updateSettings = (patch: Partial<AppSettings>) => {
     const next = { ...settings, ...patch };
+    const id = ++lastSave.current;
+    const latest = () => id === lastSave.current;
+    // Shown at once: leaving a field and clicking another control are two changes in a row.
+    onSettingsChange(next);
     setSaving(true);
     setError(null);
     setNotice(null);
     api
       .saveAppSettings(next)
       .then((saved) => {
+        if (!latest()) return;
         onSettingsChange(saved);
         setNotice("Preferencias guardadas.");
       })
-      .catch((e) => setError(String(e)))
-      .finally(() => setSaving(false));
+      .catch((e) => {
+        setError(String(e));
+        if (latest()) onSettingsChange(settings);
+      })
+      .finally(() => latest() && setSaving(false));
   };
 
   const handleInstallService = () => {
@@ -101,7 +110,7 @@ export function SettingsView({
             Ajustes
           </h1>
           <p className="m-0 mt-1 text-[13px] text-fg-secondary text-pretty">
-            Controla el servicio de indexación, la limpieza programada, el arranque en bandeja y la
+            Controla el servicio de indexación, la limpieza programada, el segundo plano y la
             pantalla de inicio.
           </p>
         </div>
@@ -179,35 +188,16 @@ export function SettingsView({
 
       <ScheduledCleanSection drives={drives} />
 
-      {/* Startup, Tray & Motion preferences */}
+      <BackgroundSection
+        settings={settings}
+        saving={saving}
+        drives={drives}
+        onUpdate={updateSettings}
+      />
+
+      {/* Startup & Motion preferences */}
       <Card className="flex flex-col gap-4">
-        <h2 className="m-0 text-[15px] font-semibold text-fg-primary">
-          Arranque, bandeja y rendimiento
-        </h2>
-
-        <label className="flex items-start justify-between gap-4 cursor-pointer py-1">
-          <div className="flex items-start gap-2.5">
-            <BellOff size={16} className="text-fg-secondary mt-0.5 shrink-0" aria-hidden="true" />
-            <div>
-              <div className="text-[13.5px] font-medium text-fg-primary">
-                Iniciar con Windows en la bandeja del sistema
-              </div>
-              <div className="text-[12px] text-fg-secondary">
-                Mantiene el índice de tus discos actualizado en segundo plano con prioridad de I/O
-                reducida. Desactivado por defecto.
-              </div>
-            </div>
-          </div>
-          <input
-            type="checkbox"
-            className="mt-1 accent-accent w-4 h-4 shrink-0"
-            checked={settings.startWithWindowsTray}
-            disabled={saving}
-            onChange={(e) => updateSettings({ startWithWindowsTray: e.target.checked })}
-          />
-        </label>
-
-        <div className="border-t border-border-subtle" />
+        <h2 className="m-0 text-[15px] font-semibold text-fg-primary">Arranque y rendimiento</h2>
 
         <label className="flex items-start justify-between gap-4 cursor-pointer py-1">
           <div className="flex items-start gap-2.5">

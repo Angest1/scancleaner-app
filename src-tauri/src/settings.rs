@@ -1,8 +1,75 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::startup::normalize_drive_arg;
 use crate::storage::app_data_dir;
+
+/// What the X button (and Alt+F4) does.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CloseAction {
+    #[default]
+    Ask,
+    Tray,
+    Exit,
+}
+
+/// Low free space: below `percent` of the drive or below `gb`, whichever is larger.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpaceThreshold {
+    pub enabled: bool,
+    pub percent: u8,
+    pub gb: u32,
+}
+
+impl Default for SpaceThreshold {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            percent: 10,
+            gb: 20,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LowSpaceSettings {
+    #[serde(default)]
+    pub general: SpaceThreshold,
+    /// Overrides by drive root (`C:\`).
+    #[serde(default)]
+    pub drives: BTreeMap<String, SpaceThreshold>,
+}
+
+impl LowSpaceSettings {
+    pub fn for_drive(&self, root: &str) -> SpaceThreshold {
+        match self.drives.get(root) {
+            Some(own) => SpaceThreshold {
+                enabled: own.enabled && self.general.enabled,
+                ..*own
+            },
+            None => self.general,
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        for t in std::iter::once(&self.general).chain(self.drives.values()) {
+            if !(1..=90).contains(&t.percent) || t.gb > 100_000 {
+                return Err("El umbral de poco espacio no es válido.".to_string());
+            }
+        }
+        for root in self.drives.keys() {
+            if normalize_drive_arg(root).as_ref() != Some(root) {
+                return Err(format!("Unidad no válida: {root}"));
+            }
+        }
+        Ok(())
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,8 +92,22 @@ pub struct AppSettings {
     /// Umbral mínimo absoluto en GB para deriva de espacio libre (default 1 GB).
     #[serde(default = "default_drift_gb")]
     pub drift_threshold_gb: u64,
+    /// Al cerrar la ventana: preguntar, minimizar a la bandeja o salir.
+    #[serde(default)]
+    pub close_action: CloseAction,
+    /// El botón minimizar lleva la app a la bandeja.
+    #[serde(default)]
+    pub minimize_to_tray: bool,
+    /// En la bandeja, seguir los cambios del disco. Si no, se sincroniza al abrir.
+    #[serde(default = "default_true")]
+    pub keep_index_in_background: bool,
+    #[serde(default)]
+    pub low_space: LowSpaceSettings,
 }
 
+fn default_true() -> bool {
+    true
+}
 fn default_uninstall_timeout_mins() -> u64 {
     10
 }
@@ -46,6 +127,10 @@ impl Default for AppSettings {
             uninstall_watch_timeout_mins: default_uninstall_timeout_mins(),
             drift_threshold_percent: default_drift_percent(),
             drift_threshold_gb: default_drift_gb(),
+            close_action: CloseAction::default(),
+            minimize_to_tray: false,
+            keep_index_in_background: true,
+            low_space: LowSpaceSettings::default(),
         }
     }
 }

@@ -36,6 +36,11 @@ pub fn build_toast(policy: &NotifyPolicy, s: &RunSummary) -> Option<ToastContent
     let title = match s.outcome {
         RunOutcome::Exito | RunOutcome::Omitida => format!("Liberados {freed}"),
         RunOutcome::Parcial => format!("Limpieza parcial: liberados {freed}"),
+        RunOutcome::Error | RunOutcome::Interrumpida
+            if s.profile_id == crate::background::quick_clean::PROFILE_ID =>
+        {
+            "La limpieza rápida falló".to_string()
+        }
         RunOutcome::Error | RunOutcome::Interrumpida => "La limpieza programada falló".to_string(),
     };
     let mut lines = Vec::new();
@@ -65,7 +70,7 @@ pub fn build_toast(policy: &NotifyPolicy, s: &RunSummary) -> Option<ToastContent
     })
 }
 
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     text.chars()
         .filter(|c| !c.is_control())
         .map(|c| match c {
@@ -99,7 +104,7 @@ pub fn toast_xml(t: &ToastContent, pause_token: &str) -> String {
 
 // TODO: verificar en Windows 11 que basta el AUMID registrado en HKCU, sin acceso directo en el
 // menú Inicio.
-fn show(xml: &str) -> windows::core::Result<()> {
+pub(crate) fn show(xml: &str) -> windows::core::Result<()> {
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(xml))?;
     let toast = ToastNotification::CreateToastNotification(&doc)?;

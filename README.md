@@ -27,6 +27,10 @@ Aplicación de escritorio ligera para Windows 10/11 construida con **Tauri v2 (R
 
 Opcional y desactivada por defecto. Ejecuta solo reglas seguras desde el Programador de tareas de Windows, sin ventana y con vista previa antes de activarla. Cómo funciona, qué limpia y cómo quitarla: [docs/SCHEDULED_CLEANUP.md](docs/SCHEDULED_CLEANUP.md).
 
+## Segundo plano y bandeja del sistema
+
+Al cerrar la ventana, ScanCleaner pregunta si quieres dejarla en la bandeja o salir. En la bandeja mantiene el índice al día, avisa si queda poco espacio y ofrece una limpieza rápida. Puede iniciar con Windows; viene desactivado. Modos, salida y cómo desactivar cada cosa: [docs/BACKGROUND_MODE.md](docs/BACKGROUND_MODE.md).
+
 ## ¿Por qué no incluimos debloat automático?
 
 - **Es difícil de revertir:** los scripts de *debloat* cambian registro, políticas, servicios y paquetes aprovisionados. Deshacerlo suele exigir reinstalar Windows, y cada actualización puede romperlo.

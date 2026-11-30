@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 use tauri::{Emitter, Manager};
 
+use crate::background::{self, Background};
 use crate::dev_cleaner::resolver::expand_env_vars;
 use crate::dev_cleaner::scan_dev_cleanup_from_trees;
 use crate::dev_cleaner::schema::{DevCleanerConfig, DevScanReport};
@@ -15,6 +16,7 @@ use crate::elevation::is_elevated;
 use crate::reconcile::queue::{BackgroundIoGuard, ReconcilePriority};
 use crate::scanner::model::ScanTree;
 use crate::service::security::current_user_sid_string;
+use crate::startup::OPEN_PAGES;
 use crate::state::{AppState, VolumeSlot};
 
 use super::activation;
@@ -88,6 +90,12 @@ pub fn preview(app: &tauri::AppHandle, profile: &CleanProfile) -> Result<Evaluat
     Ok(evaluate_profile(profile, RunMode::User, &deps))
 }
 
+/// What can be recovered according to the live index.
+pub fn dev_report(app: &tauri::AppHandle) -> Result<DevScanReport, String> {
+    let slots = app.state::<AppState>().all_available_volume_slots();
+    report_from_slots(&slots, &DevCleanerConfig::load())
+}
+
 fn set_syncing(app: &tauri::AppHandle, syncing: bool) {
     let state = app.state::<AppState>();
     let dto = state.sync_status.lock().ok().map(|mut st| {
@@ -114,7 +122,20 @@ pub fn start_run(
         .filter(|p| attended || (config.enabled && p.activo && !p.pausado))
         .cloned()
         .ok_or("El perfil no existe o no está activo.")?;
-    let catalog = ScheduledCatalog::load()?;
+    start_profile_run(app, profile, ScheduledCatalog::load()?, attended)
+}
+
+pub fn start_profile_run(
+    app: &tauri::AppHandle,
+    profile: CleanProfile,
+    catalog: ScheduledCatalog,
+    attended: bool,
+) -> Result<Option<String>, String> {
+    let background = app.state::<Background>();
+    let cleaning = background.activity.begin();
+    if background.lifecycle.leaving() {
+        return Ok(None);
+    }
     let Some(lock) = RunLock::acquire(USER_LOCK) else {
         return Ok(None);
     };
@@ -129,9 +150,10 @@ pub fn start_run(
         .name("scheduled-clean".to_string())
         .spawn(move || {
             let _lock = lock;
+            background::index::ensure(&app);
             let _bg = BackgroundIoGuard::enter_if_low_priority(ReconcilePriority::Low);
             let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                run_in_app(&app, &profile, &catalog, &id, attended)
+                run_in_app(&app, &profile, &catalog, &id, attended, &cleaning)
             }))
             .unwrap_or(RunOutcome::Error);
             set_syncing(&app, false);
@@ -150,6 +172,7 @@ fn run_in_app(
     catalog: &ScheduledCatalog,
     run_id: &str,
     attended: bool,
+    cleaning: &background::activity::CleaningGuard,
 ) -> RunOutcome {
     set_syncing(app, true);
     let state = app.state::<AppState>();
@@ -157,6 +180,7 @@ fn run_in_app(
     let view = SlotView(slots.clone());
     let progress_app = app.clone();
     let on_progress = move |done: usize, total: usize| {
+        cleaning.progress(done, total);
         if done.is_multiple_of(25) {
             // The reconcile worker may have cleared the flag meanwhile.
             set_syncing(&progress_app, true);
@@ -187,18 +211,17 @@ pub fn open_run(app: &tauri::AppHandle, run_id: &str) {
     if let Ok(mut pending) = app.state::<ScheduledState>().pending_open.lock() {
         *pending = Some(run_id.to_string());
     }
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
-    }
+    background::show_window(app);
     let _ = app.emit("open-cleanup-run", run_id);
 }
 
 fn answer(app: &tauri::AppHandle, req: AppRequest) -> AppResponse {
     match req {
         AppRequest::RunProfile { profile_id } => match start_run(app, &profile_id, false) {
-            Ok(Some(run_id)) => AppResponse::Accepted { run_id },
+            Ok(Some(run_id)) => {
+                app.state::<Background>().exit.delegated(&run_id);
+                AppResponse::Accepted { run_id }
+            }
             Ok(None) => AppResponse::Busy,
             Err(message) => AppResponse::Error { message },
         },
@@ -206,7 +229,10 @@ fn answer(app: &tauri::AppHandle, req: AppRequest) -> AppResponse {
             let state = app.state::<ScheduledState>();
             let found = state.runs.lock().ok().and_then(|r| r.get(&run_id).copied());
             match found {
-                Some(Some(outcome)) => AppResponse::Finished { outcome },
+                Some(Some(outcome)) => {
+                    app.state::<Background>().exit.delivered(&run_id);
+                    AppResponse::Finished { outcome }
+                }
                 Some(None) => AppResponse::Running,
                 None => AppResponse::Error {
                     message: "Ejecución desconocida.".to_string(),
@@ -225,6 +251,31 @@ fn answer(app: &tauri::AppHandle, req: AppRequest) -> AppResponse {
         AppRequest::ConfigChanged => {
             let _ = app.emit("scheduled-config-changed", ());
             AppResponse::Ok
+        }
+        // The caller keeps trying until it can start by itself.
+        AppRequest::Show | AppRequest::OpenPage { .. }
+            if app.state::<Background>().lifecycle.gone() =>
+        {
+            AppResponse::Busy
+        }
+        AppRequest::Show => {
+            background::show_window(app);
+            AppResponse::Ok
+        }
+        AppRequest::OpenPage { page } => {
+            if !OPEN_PAGES.contains(&page.as_str()) {
+                return AppResponse::Error {
+                    message: "Página desconocida.".to_string(),
+                };
+            }
+            background::open_page(app, &page);
+            AppResponse::Ok
+        }
+        AppRequest::QuickClean { token } => {
+            match background::quick_clean::start_from_toast(app, &token) {
+                Ok(()) => AppResponse::Ok,
+                Err(message) => AppResponse::Error { message },
+            }
         }
     }
 }

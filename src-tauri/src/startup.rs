@@ -7,13 +7,16 @@ use crate::service::protocol::parse_user_sid;
 pub struct AppArgs {
     pub drive: Option<String>,
     pub relaunch: bool,
-    pub minimized_tray: bool,
+    /// `--background`: start in the tray, without window.
+    pub background: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StartupMode {
     App(AppArgs),
-    InstallService { allowed_sid: String },
+    InstallService {
+        allowed_sid: String,
+    },
     UninstallService,
     /// Scheduled run of one profile, without window.
     ScheduledClean {
@@ -41,11 +44,23 @@ pub enum StartupMode {
     PauseScheduled {
         token: String,
     },
+    /// Button of a background toast: shows one of [`OPEN_PAGES`].
+    OpenPage {
+        page: String,
+    },
+    /// "Limpiar ahora" of a background toast.
+    QuickClean {
+        token: String,
+    },
     Invalid,
 }
 
 pub const RUN_URI_PREFIX: &str = "scancleaner://run/";
 pub const PAUSE_URI_PREFIX: &str = "scancleaner://pause/";
+pub const OPEN_URI_PREFIX: &str = "scancleaner://open/";
+pub const QUICK_CLEAN_URI_PREFIX: &str = "scancleaner://quick-clean/";
+/// Views a toast or the tray can open.
+pub const OPEN_PAGES: [&str; 3] = ["home", "dev_cleaner", "settings"];
 
 const SCHEDULED_VERB: &str = "--scheduled-clean";
 const REGISTER_TASK_VERB: &str = "--register-elevated-task";
@@ -78,12 +93,24 @@ fn parse_uri(uri: &str) -> StartupMode {
             };
         }
     }
-    if let Some(token) = clean.strip_prefix(PAUSE_URI_PREFIX) {
-        if token.len() == 32 && token.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return StartupMode::PauseScheduled {
-                token: token.to_string(),
-            };
-        }
+    let is_token = |t: &&str| t.len() == 32 && t.bytes().all(|b| b.is_ascii_hexdigit());
+    if let Some(token) = clean.strip_prefix(PAUSE_URI_PREFIX).filter(is_token) {
+        return StartupMode::PauseScheduled {
+            token: token.to_string(),
+        };
+    }
+    if let Some(token) = clean.strip_prefix(QUICK_CLEAN_URI_PREFIX).filter(is_token) {
+        return StartupMode::QuickClean {
+            token: token.to_string(),
+        };
+    }
+    if let Some(page) = clean
+        .strip_prefix(OPEN_URI_PREFIX)
+        .filter(|p| OPEN_PAGES.contains(p))
+    {
+        return StartupMode::OpenPage {
+            page: page.to_string(),
+        };
     }
     StartupMode::Invalid
 }
@@ -159,7 +186,8 @@ fn parse_app_args(args: &[&str]) -> AppArgs {
     while let Some(arg) = it.next() {
         match *arg {
             "--relaunch" => out.relaunch = true,
-            "--minimized-tray" => out.minimized_tray = true,
+            // The second spelling was written to the Run key by earlier versions.
+            "--background" | "--minimized-tray" => out.background = true,
             "--drive" => out.drive = it.next().and_then(|v| normalize_drive_arg(v)),
             _ => {}
         }
@@ -241,7 +269,7 @@ mod tests {
             StartupMode::App(AppArgs {
                 drive: Some("C:\\".to_string()),
                 relaunch: true,
-                minimized_tray: false
+                background: false
             })
         );
     }
@@ -279,8 +307,20 @@ mod tests {
             vec!["--scheduled-clean", "--profile", "../x"],
             vec!["--scheduled-clean", "--profile", "p", "--drive", "C:"],
             vec!["--scheduled-clean", "--profile", "p", "--elevated"],
-            vec!["--register-elevated-task", "--user-sid", SID, "--spec", "zz"],
-            vec!["--register-elevated-task", "--user-sid", "S-1-1-0", "--spec", "7b7d"],
+            vec![
+                "--register-elevated-task",
+                "--user-sid",
+                SID,
+                "--spec",
+                "zz",
+            ],
+            vec![
+                "--register-elevated-task",
+                "--user-sid",
+                "S-1-1-0",
+                "--spec",
+                "7b7d",
+            ],
             vec!["--remove-scheduled-tasks", "--relaunch"],
             vec!["--relaunch", "--create-restore-point"],
         ] {
@@ -302,10 +342,38 @@ mod tests {
             "scancleaner://run/C:/x",
             "scancleaner://pause/corto",
             "scancleaner://clean/all",
+            "scancleaner://open/history",
+            "scancleaner://open/../settings",
+            "scancleaner://quick-clean/",
+            "scancleaner://quick-clean/zz504e04f8941d39a0c0305e82c33011",
             "scancleaner:",
         ] {
             assert_eq!(parse(&[bad]), StartupMode::Invalid, "{bad}");
         }
         assert_eq!(parse(&["--relaunch", &run]), StartupMode::Invalid);
+        assert_eq!(
+            parse(&["scancleaner://open/dev_cleaner/"]),
+            StartupMode::OpenPage {
+                page: "dev_cleaner".to_string()
+            }
+        );
+        let token = "3f2504e04f8941d39a0c0305e82c3301".to_string();
+        assert_eq!(
+            parse(&[&format!("scancleaner://quick-clean/{token}")]),
+            StartupMode::QuickClean { token }
+        );
+    }
+
+    #[test]
+    fn background_start_accepts_the_spelling_of_earlier_versions() {
+        for flag in ["--background", "--minimized-tray"] {
+            assert_eq!(
+                parse(&[flag]),
+                StartupMode::App(AppArgs {
+                    background: true,
+                    ..AppArgs::default()
+                })
+            );
+        }
     }
 }

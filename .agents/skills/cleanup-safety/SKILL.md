@@ -38,6 +38,8 @@ src-tauri/src/scheduled/profile.rs        perfiles, validación y promociones
 src-tauri/src/apps/preinstalled.rs        apps preinstaladas: bloqueos y desinstalación por usuario
 src-tauri/src/deletion/fast_delete.rs     staging y borrado paralelo
 src-tauri/src/deletion/queue.rs           trabajos en segundo plano
+src-tauri/src/deletion/stop_signal.rs     parada entre ítems al salir
+src-tauri/src/background/quick_clean.rs   limpieza rápida de la bandeja
 src-tauri/src/protection/mod.rs           rutas protegidas críticas y de usuario
 src-tauri/src/storage/mod.rs              append_cleanup_log (JSONL)
 src-tauri/src/commands/mod.rs             comandos que emiten y consumen planes
@@ -45,6 +47,7 @@ src-tauri/tests/sandbox_fixtures.rs       escaneo y limpieza en TempDir
 src-tauri/tests/dev_cleaner_tests.rs      reglas, bloqueos y comandos simulados
 src-tauri/tests/protection_and_system_tests.rs   rutas protegidas
 src-tauri/tests/engine_and_sync_tests.rs  borrado rápido y protección
+src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una prueba)
 ```
 
 ## Rules
@@ -60,6 +63,9 @@ src-tauri/tests/engine_and_sync_tests.rs  borrado rápido y protección
 - `promovidaEn` solo lo escribe `promote_rule`; guardar un perfil conserva el valor almacenado. Nunca se promueve en lote.
 - Una ejecución desatendida no mata procesos, no lanza `preCommands` y no sustituye una herramienta oficial ausente por un borrado.
 - Las reglas `scheduledRules` de `rules.json` no entran en el catálogo manual.
+- `stop_signal::request()` es del proceso entero y no se deshace: se pide al salir. Los ejecutores lo miran entre ítems y dejan los restantes intactos.
+- Toda ejecución dentro de la app se anuncia con `begin_cleaning`; si no, «Salir» no sabría que hay una en curso.
+- Limpieza rápida: solo reglas seguras sin administrador ni promociones, y solo con una clave de un uso o la confirmación en la ventana.
 - Apps preinstaladas: `remove_apps` repite los bloqueos en Rust. Solo usuario actual, nunca programado, sin paquetes aprovisionados.
 
 ## Control coverage

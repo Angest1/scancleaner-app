@@ -25,6 +25,7 @@ src/components/ui/                   primitivos
 src/components/home/                 launcher y Bento
 src/components/ui/FormFields.tsx     casillas, números y grupos de formulario
 src/components/scheduled/            limpieza programada (Ajustes)
+src/components/background/            diálogos de cierre y salida, y «Segundo plano» (Ajustes)
 src/components/history/CleanupRunsPanel.tsx  historial de limpiezas
 src/components/TreemapCanvas.tsx     treemap en Canvas 2D
 src/components/treemapRenderer.ts    dibujo del treemap
@@ -41,6 +42,8 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 - Solo se animan `transform` y `opacity`. El parallax y las entradas se apagan con `prefers-reduced-motion`.
 - Listas largas con `@tanstack/react-virtual`; miles de rectángulos en Canvas, nunca en el DOM.
 - Un `Modal` a la vez: `Escape` cierra todos los abiertos. Para confirmar dentro de otro, se sustituye su contenido (`PromoteRuleDialog`). El cierre del `Modal` no se puede vetar.
+- Los diálogos que pide la bandeja van en la raíz de `App`, fuera de `homeMounted`: pueden llegar antes que la vista.
+- Un campo numérico de Ajustes se guarda al salir de él y solo si es válido. `updateSettings` aplica el cambio en pantalla antes de guardarlo: dos cambios seguidos no se pisan.
 - Fuentes empaquetadas con `@fontsource`; métricas con `tabular-nums`.
 - El launcher de `impeccable` (descarga un binario), sus hooks y su modo `live` solo se ejecutan con permiso explícito del usuario en la sesión.
 

@@ -130,7 +130,7 @@ fn change(
     }
 }
 
-fn all_runs() -> Vec<crate::scheduled::runner::RunSummary> {
+pub(crate) fn all_runs() -> Vec<crate::scheduled::runner::RunSummary> {
     let mut runs = read_runs(&runs_dir());
     if let Ok(dir) = elevated::elevated_data_dir() {
         runs.extend(read_runs(&dir));

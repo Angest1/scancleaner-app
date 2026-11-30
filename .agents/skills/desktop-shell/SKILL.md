@@ -10,7 +10,7 @@ metadata:
 
 ## Purpose and scope
 
-Una sola ventana (`main`) con contenido empaquetado, un puente IPC de comandos propios y un binario portable que el usuario ejecuta desde `release-portable\ScanCleaner.exe`. Sin red, sin autoactualización y sin plugins de Tauri.
+Una sola ventana (`main`) con contenido empaquetado, un ícono de bandeja que sobrevive a ella, un puente IPC de comandos propios y un binario portable que el usuario ejecuta desde `release-portable\ScanCleaner.exe`. Sin red, sin autoactualización y sin plugins de Tauri.
 
 ## Files
 
@@ -24,7 +24,21 @@ src-tauri/src/commands/scheduled.rs  comandos de limpieza programada e historial
 src-tauri/src/commands/preinstalled.rs  comandos de apps preinstaladas
 src-tauri/src/scheduled/session.rs   ejecución dentro de la app y autorreparación de tareas
 src-tauri/src/scheduled/delegate.rs  named pipe por usuario entre instancias de la app
-src-tauri/windows-hooks.nsh          quita las tareas programadas al desinstalar
+src-tauri/src/background/lifecycle.rs  transiciones ventana, bandeja y salida (sin Windows ni Tauri)
+src-tauri/src/background/shell.rs    las ejecuta en la app real
+src-tauri/src/background/instance.rs instancia única
+src-tauri/src/background/index.rs    índice en memoria sin ventana
+src-tauri/src/background/exit.rs     secuencia de salida y cierre de sesión
+src-tauri/src/background/tray.rs     ícono y menú; lo que dicen, en tray_model.rs
+src-tauri/src/background/tray_owner.rs  borra el ícono al salir y los huérfanos al arrancar
+src-tauri/src/background/autostart.rs  inicio con Windows
+src-tauri/src/background/alerts.rs   alertas de espacio
+src-tauri/src/commands/background.rs comandos de segundo plano
+src/lib/restoreWindow.ts             contenido de una ventana recreada
+src/hooks/useBackgroundRequests.ts   páginas y preguntas que pide la bandeja
+scripts/gen-tray-icons.mjs           genera src-tauri/icons/tray/
+docs/BACKGROUND_MODE.md              modos, salida y cómo desactivarlo
+src-tauri/windows-hooks.nsh          quita las tareas programadas y el inicio con Windows al desinstalar
 src-tauri/src/apps/mod.rs            apps instaladas y desinstalación nativa
 src-tauri/src/state.rs               estado compartido
 src-tauri/src/index/snapshot.rs      snapshots con magic, versión y CRC32
@@ -47,6 +61,12 @@ package.json                         scripts y packageManager
 - Las actions de CI van fijadas por commit con la versión en comentario.
 
 - `cmd_scheduled_*` cambia la configuración solo con `change()` (bloqueo, guardado y tareas en un paso; si las tareas fallan, se restaura). `tareaElevada` y `promovidaEn` no se aceptan desde la ventana.
+- Toda transición de ventana pasa por `background::transition`, que la saca del hilo principal: crear o destruir la ventana en él se bloquea.
+- El estado que deba sobrevivir a la bandeja vive en Rust. El webview se destruye y lo que haya en React se pierde; una pregunta o página pendiente se entrega con `cmd_background_take_request`.
+- Nada de `src-tauri/src/background/` programa limpiezas: el horario es solo del Programador de tareas (lo vigila una prueba).
+- Al salir no se pregunta nada después de `Lifecycle::leave`, y cada paso de `exit.rs` tiene plazo: también corre al apagar Windows.
+- `process::exit` se salta la limpieza de Tauri, incluido el ícono: todo camino de salida con ícono pasa antes por `tray_owner::release`. Ocultarlo (`set_visible(false)`) no lo borra.
+- `StartupApproved` solo se lee. La app no reactiva lo que el usuario desactivó.
 - El pipe entre instancias solo admite al mismo usuario y mensajes acotados; una app elevada no lo sirve.
 
 ## Control coverage
@@ -64,7 +84,7 @@ package.json                         scripts y packageManager
 | DSK-01.9 | partial | `src-tauri/src/dev_cleaner/process.rs` | Listas de argumentos y timeout; los ejecutables se resuelven por PATH |
 | DSK-01.10 | partial | `src-tauri/src/index/snapshot.rs` | Snapshots atómicos y con CRC; el archivo de protección de usuario ilegible se ignora sin aviso |
 | DSK-01.11 | n/a | | La app no maneja secretos |
-| DSK-01.12 | met | `src-tauri/src/startup.rs` | Instancia única; verbos privilegiados exactos y unidad validada |
+| DSK-01.12 | met | `src-tauri/src/background/instance.rs` | Instancia única también en la bandeja; en `startup.rs`, verbos privilegiados exactos y unidad validada |
 | DSK-01.13 | met | `src-tauri/Cargo.toml` | La feature `devtools` no está activada |
 | DSK-01.14 | partial | `src-tauri/src/desktop.rs` | Perfiles WebView2 separados; la sesión elevada lee datos que el usuario normal puede escribir |
 | DSK-01.15 | met | `src-tauri/tauri.conf.json` | `connect-src` solo admite `'self'` e IPC |
@@ -94,6 +114,7 @@ package.json                         scripts y packageManager
 ## Common errors / traps
 
 - Editar el script inline de `index.html` es seguro (Tauri recalcula el hash); moverlo a un manejador `onclick` no lo es.
+- Minimizar llega como `Resized(0,0)`; cerrar la última ventana pide salir (`ExitRequested` sin código) y hay que impedirlo.
 - `pnpm build` no regenera el portable: hace falta `pnpm tauri build --no-bundle` y la copia.
 - Para añadir un comando: función en `commands/mod.rs`, registro en `desktop.rs`, cliente en `ipc.ts` y tipos en `ipcTypes.ts`.
 

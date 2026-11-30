@@ -19,7 +19,7 @@ use crate::service::security::{
 
 use super::runner::RunOutcome;
 
-const APP_INSTANCE_MUTEX: &str = "Local\\ScanCleaner_SingleInstance_v1";
+pub const APP_INSTANCE_MUTEX: &str = "Local\\ScanCleaner_SingleInstance_v1";
 pub const USER_LOCK: &str = "Local\\ScanCleaner_ScheduledRun_v1";
 pub const ELEVATED_LOCK: &str = "Local\\ScanCleaner_ScheduledRunElevated_v1";
 const MAX_FRAME: usize = 4096;
@@ -57,10 +57,26 @@ pub fn app_is_open() -> bool {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AppRequest {
-    RunProfile { profile_id: String },
-    RunStatus { run_id: String },
-    OpenRun { run_id: String },
+    RunProfile {
+        profile_id: String,
+    },
+    RunStatus {
+        run_id: String,
+    },
+    OpenRun {
+        run_id: String,
+    },
     ConfigChanged,
+    /// Show the window.
+    Show,
+    /// Show one of [`crate::startup::OPEN_PAGES`].
+    OpenPage {
+        page: String,
+    },
+    /// A toast of this very process was confirmed; the token is single use.
+    QuickClean {
+        token: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -331,6 +347,7 @@ mod tests {
         let ok = r#"{"op":"run_profile","profile_id":"p"}"#;
         assert!(serde_json::from_str::<AppRequest>(ok).is_ok());
         for bad in [
+            r#"{"op":"quick_clean","token":"t","profile_id":"p"}"#,
             r#"{"op":"run_profile","profile_id":"p","path":"C:\\x"}"#,
             r#"{"op":"delete","path":"C:\\x"}"#,
         ] {

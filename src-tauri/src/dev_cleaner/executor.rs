@@ -12,6 +12,7 @@ use windows::Win32::UI::Shell::{
 use crate::cleaner::executor::{delete_to_recycle_bin_sta, remove_permanently_safe};
 use crate::cleaner::guardrails::{is_reparse_point, SandboxGuard};
 use crate::deletion::fast_delete::{delete_tree_parallel_fast, stage_to_same_volume_trash};
+use crate::deletion::stop_signal;
 use crate::elevation::is_elevated;
 use crate::reconcile::triggers::{
     measure_real_freed_space, DiskSpaceProvider, WinDiskSpaceProvider,
@@ -550,6 +551,20 @@ fn execute_single_dev_item(
     defer_drain_paths: Option<&Mutex<Vec<PathBuf>>>,
 ) -> DevExecutionOutcome {
     let method_label = format_method_label(item);
+
+    if stop_signal::requested() {
+        return DevExecutionOutcome {
+            id: item.id.clone(),
+            rule_id: item.rule_id.clone(),
+            nombre: item.nombre.clone(),
+            path: item.path.clone(),
+            method_label,
+            estimated_bytes: item.estimated_bytes,
+            freed_bytes: 0,
+            status: "skipped".to_string(),
+            detail: Some(stop_signal::STOPPED_DETAIL.to_string()),
+        };
+    }
 
     // 1. Re-check blocking processes immediately before executing
     let active_procs = matching_blocking_processes(&item.blocking_processes_spec, running);

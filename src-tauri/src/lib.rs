@@ -1,4 +1,6 @@
 pub mod apps;
+#[cfg(feature = "gui")]
+pub mod background;
 pub mod categorizer;
 pub mod cleaner;
 #[cfg(feature = "gui")]

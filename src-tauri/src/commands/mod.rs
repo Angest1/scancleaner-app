@@ -1,3 +1,4 @@
+pub mod background;
 pub mod preinstalled;
 pub mod scheduled;
 
@@ -16,6 +17,7 @@ use crate::apps::{
     list_installed_apps, open_windows_apps_settings, trigger_native_uninstall, AppSource,
     InstalledApp,
 };
+use crate::background::{autostart, Background};
 use crate::categorizer::{classify_tree, user_rules_path, CategoryBreakdown, RulesConfig};
 use crate::cleaner::detectors::{discover_cleanup_candidates_from_trees, CleanupCandidatesReport};
 use crate::cleaner::executor::{
@@ -62,7 +64,7 @@ use crate::scanner::treemap_layout::{compute_treemap_layout, TreemapLayoutDto};
 use crate::scanner::{scan_directory_with_options, ScanOptions};
 use crate::service::client::{ping_service, ServiceUsnJournalReader};
 use crate::service::installer::{
-    query_service_status, request_service_action_uac, set_start_with_windows, IndexingServiceStatus,
+    query_service_status, request_service_action_uac, IndexingServiceStatus,
 };
 use crate::settings::AppSettings;
 use crate::state::AppState;
@@ -81,6 +83,8 @@ pub struct StartupContext {
     pub settings: AppSettings,
     pub service_status: IndexingServiceStatus,
     pub windows_animations_enabled: bool,
+    /// `ready`, `loading` or `none`: whether the index is already in memory.
+    pub index_state: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -216,7 +220,10 @@ pub fn is_windows_animations_enabled() -> bool {
 }
 
 #[tauri::command]
-pub async fn get_startup_context(state: State<'_, AppState>) -> Result<StartupContext, String> {
+pub async fn get_startup_context(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<StartupContext, String> {
     let settings = state.settings.read().map(|g| g.clone()).unwrap_or_default();
     let startup_drive = state.startup_drive.clone();
     tauri::async_runtime::spawn_blocking(move || StartupContext {
@@ -226,6 +233,7 @@ pub async fn get_startup_context(state: State<'_, AppState>) -> Result<StartupCo
         settings,
         service_status: query_service_status(),
         windows_animations_enabled: is_windows_animations_enabled(),
+        index_state: crate::background::index::status(&app).to_string(),
     })
     .await
     .map_err(|e| e.to_string())
@@ -311,6 +319,7 @@ pub async fn cmd_bootstrap_startup(
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let t0 = Instant::now();
+    let loading = app.state::<Background>().index.loading();
     let drives: Vec<DriveInfo> = tauri::async_runtime::spawn_blocking(|| {
         list_drives(false)
             .into_iter()
@@ -528,6 +537,7 @@ pub async fn cmd_bootstrap_startup(
         std::thread::Builder::new()
             .name("startup-bg-sync".to_string())
             .spawn(move || {
+                let _loading = loading;
                 let _io_guard = crate::reconcile::queue::BackgroundIoGuard::enter_if_low_priority(
                     ReconcilePriority::Low,
                 );
@@ -845,6 +855,9 @@ pub async fn cmd_bootstrap_startup(
 }
 
 pub fn start_watcher_for_drive(app: &tauri::AppHandle, drive_root: &str) {
+    if app.state::<Background>().index.suspended() {
+        return;
+    }
     let key = normalize_volume_key(drive_root);
     let state = app.state::<AppState>();
     if let Ok(guard) = state.watchers.lock() {
@@ -1484,6 +1497,17 @@ pub async fn cmd_preview_cleanup(
     Ok(plan)
 }
 
+fn begin_cleaning(
+    app: &tauri::AppHandle,
+) -> Result<std::sync::Arc<crate::background::activity::CleaningGuard>, String> {
+    let background = app.state::<Background>();
+    let cleaning = Arc::new(background.activity.begin());
+    if background.lifecycle.leaving() {
+        return Err("La app se está cerrando.".to_string());
+    }
+    Ok(cleaning)
+}
+
 #[tauri::command]
 pub async fn cmd_execute_cleanup(
     plan_id: String,
@@ -1491,6 +1515,8 @@ pub async fn cmd_execute_cleanup(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<CleanupResult, String> {
+    let cleaning = begin_cleaning(&app)?;
+    let _in_progress = cleaning.clone();
     let plan = {
         let mut guard = state.pending_plans.lock().map_err(|e| e.to_string())?;
         guard
@@ -1521,6 +1547,7 @@ pub async fn cmd_execute_cleanup(
     let app_prog = app.clone();
     let (result, staged_paths) = tauri::async_runtime::spawn_blocking(move || {
         let on_prog = move |ev: crate::cleaner::executor::CleanupProgressEvent| {
+            cleaning.progress(ev.completed_items, ev.total_items);
             let _ = app_prog.emit("cleanup-progress", ev);
         };
         execute_cleanup_plan_with_progress(
@@ -1759,6 +1786,8 @@ pub async fn cmd_dev_execute(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<DevCleanupResult, String> {
+    let cleaning = begin_cleaning(&app)?;
+    let _in_progress = cleaning.clone();
     let plan = {
         let mut guard = state.pending_dev_plans.lock().map_err(|e| e.to_string())?;
         guard
@@ -1791,6 +1820,7 @@ pub async fn cmd_dev_execute(
             let catalog = DevRulesCatalog::load_embedded()?;
             let runner = SystemCommandRunner;
             let on_prog = move |ev: crate::dev_cleaner::executor::DevCleanupProgressEvent| {
+                cleaning.progress(ev.completed_items, ev.total_items);
                 let _ = app_prog.emit("dev-cleanup-progress", ev);
             };
             Ok(execute_dev_cleanup_plan_with_progress(
@@ -2077,8 +2107,10 @@ pub fn cmd_save_app_settings(
         .read()
         .map(|g| g.start_with_windows_tray)
         .unwrap_or(false);
+    settings.low_space.validate()?;
     if settings.start_with_windows_tray != prev_tray {
-        set_start_with_windows(settings.start_with_windows_tray)?;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        autostart::apply(&autostart::HkcuRun, settings.start_with_windows_tray, &exe)?;
     }
     settings.save()?;
     if let Ok(mut g) = state.settings.write() {

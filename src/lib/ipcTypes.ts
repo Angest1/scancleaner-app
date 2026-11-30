@@ -1,3 +1,5 @@
+import type { CloseAction, LowSpaceSettings } from "./ipcBackgroundTypes";
+
 export type ScanEngineMode =
   | "mft_direct"
   | "mft_service"
@@ -12,6 +14,10 @@ export interface AppSettings {
   uninstallWatchTimeoutMins: number;
   driftThresholdPercent: number;
   driftThresholdGb: number;
+  closeAction: CloseAction;
+  minimizeToTray: boolean;
+  keepIndexInBackground: boolean;
+  lowSpace: LowSpaceSettings;
 }
 
 export interface IndexingServiceStatus {

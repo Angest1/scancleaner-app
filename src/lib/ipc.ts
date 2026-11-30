@@ -1,5 +1,11 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
+  AutostartStatus,
+  BackgroundRequest,
+  IndexState,
+  QuitChoice,
+} from "./ipcBackgroundTypes";
+import type {
   DevCleanerConfig,
   DevCleanupPlan,
   DevCleanupResult,
@@ -126,6 +132,7 @@ export interface StartupContext {
   settings: AppSettings;
   serviceStatus: IndexingServiceStatus;
   windowsAnimationsEnabled: boolean;
+  indexState: IndexState;
 }
 
 export type StartupBootstrapEvent =
@@ -331,5 +338,14 @@ export const api = {
   preinstalledRemove: (fullNames: string[]) =>
     invoke<PreinstalledRemoval[]>("cmd_preinstalled_remove", { fullNames }),
   createRestorePoint: () => invoke<void>("cmd_create_restore_point"),
+  backgroundTakeRequest: () => invoke<BackgroundRequest>("cmd_background_take_request"),
+  backgroundCloseChoice: (toTray: boolean, remember: boolean) =>
+    invoke<void>("cmd_background_close_choice", { toTray, remember }),
+  backgroundQuitChoice: (choice: QuitChoice) =>
+    invoke<void>("cmd_background_quit_choice", { choice }),
+  backgroundQuickClean: () => invoke<void>("cmd_background_quick_clean"),
+  backgroundWaitIndex: () => invoke<IndexState>("cmd_background_wait_index"),
+  autostartStatus: () => invoke<AutostartStatus>("cmd_autostart_status"),
+  openStartupApps: () => invoke<void>("cmd_open_startup_apps"),
   openStore: (familyName: string) => invoke<void>("cmd_open_store", { familyName }),
 };

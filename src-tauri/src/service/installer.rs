@@ -12,10 +12,6 @@ use windows::Win32::Foundation::{
     WAIT_OBJECT_0,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::System::Registry::{
-    RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-    KEY_SET_VALUE, REG_SZ,
-};
 use windows::Win32::System::Services::{
     ChangeServiceConfig2W, CloseServiceHandle, ControlService, CreateServiceW, DeleteService,
     OpenSCManagerW, OpenServiceW, QueryServiceStatus, StartServiceW, SC_HANDLE, SC_MANAGER_CONNECT,
@@ -491,47 +487,6 @@ fn remove_service_files(dir: &Path) -> Result<(), String> {
     }
     // Fails on a non-empty folder, which is exactly what we want.
     fs::remove_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))
-}
-
-/// Sets or removes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\ScanCleaner`
-/// so the app starts minimized to the system tray with Windows (disabled by default).
-pub fn set_start_with_windows(enabled: bool) -> Result<(), String> {
-    let subkey: Vec<u16> = r"Software\Microsoft\Windows\CurrentVersion\Run\0"
-        .encode_utf16()
-        .collect();
-    let val_name: Vec<u16> = "ScanCleaner\0".encode_utf16().collect();
-
-    let mut hkey = HKEY::default();
-    unsafe {
-        RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            PCWSTR(subkey.as_ptr()),
-            0,
-            KEY_SET_VALUE,
-            &mut hkey,
-        )
-    }
-    .ok()
-    .map_err(|e| format!("No se pudo abrir clave Run de HKCU: {e}"))?;
-
-    let res = if enabled {
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let cmd = format!("\"{}\" --minimized-tray", exe.display());
-        let data: Vec<u16> = cmd.encode_utf16().chain(std::iter::once(0)).collect();
-        let bytes =
-            unsafe { std::slice::from_raw_parts(data.as_ptr().cast::<u8>(), data.len() * 2) };
-        unsafe { RegSetValueExW(hkey, PCWSTR(val_name.as_ptr()), 0, REG_SZ, Some(bytes)) }
-            .ok()
-            .map_err(|e| format!("RegSetValueExW falló: {e}"))
-    } else {
-        let _ = unsafe { RegDeleteValueW(hkey, PCWSTR(val_name.as_ptr())) };
-        Ok(())
-    };
-
-    unsafe {
-        let _ = RegCloseKey(hkey);
-    }
-    res
 }
 
 #[cfg(test)]

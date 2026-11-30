@@ -5,6 +5,8 @@ use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 
+use crate::deletion::stop_signal;
+
 use super::profile::Conditions;
 
 /// Time kept to finish cleanly before the Task Scheduler ends the process.
@@ -17,6 +19,10 @@ pub trait RuntimeProbe: Send + Sync {
     fn on_battery(&self) -> Option<bool>;
     fn elapsed(&self) -> Duration;
     fn sleep(&self, d: Duration);
+    /// The app is leaving and the user asked to stop after the current item.
+    fn stop_requested(&self) -> bool {
+        false
+    }
 }
 
 pub struct WinProbe {
@@ -60,6 +66,10 @@ impl RuntimeProbe for WinProbe {
     fn sleep(&self, d: Duration) {
         std::thread::sleep(d);
     }
+
+    fn stop_requested(&self) -> bool {
+        stop_signal::requested()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +77,7 @@ pub enum StopReason {
     TimeLimit,
     IdleEnded,
     Battery,
+    AppExit,
 }
 
 impl StopReason {
@@ -75,6 +86,7 @@ impl StopReason {
             Self::TimeLimit => "Se alcanzó el límite de duración.",
             Self::IdleEnded => "El equipo volvió a usarse.",
             Self::Battery => "El equipo pasó a batería.",
+            Self::AppExit => "Se detuvo al salir de la app.",
         }
     }
 }
@@ -134,6 +146,9 @@ impl<'a> StopGuard<'a> {
 
     /// Called between items, so the current one always finishes.
     pub fn check(&self) -> Option<StopReason> {
+        if self.probe.stop_requested() {
+            return Some(StopReason::AppExit);
+        }
         if self.probe.elapsed() >= self.limit() {
             return Some(StopReason::TimeLimit);
         }
@@ -172,6 +187,7 @@ pub mod tests {
         pub idle: Mutex<Vec<u64>>,
         pub battery: Mutex<bool>,
         pub elapsed: Mutex<Vec<u64>>,
+        pub stop: Mutex<bool>,
     }
 
     impl FakeProbe {
@@ -180,6 +196,7 @@ pub mod tests {
                 idle: Mutex::new(vec![999_999]),
                 battery: Mutex::new(false),
                 elapsed: Mutex::new(vec![0]),
+                stop: Mutex::new(false),
             }
         }
     }
@@ -204,6 +221,9 @@ pub mod tests {
             Duration::from_secs(next(&self.elapsed))
         }
         fn sleep(&self, _: Duration) {}
+        fn stop_requested(&self) -> bool {
+            *self.stop.lock().unwrap()
+        }
     }
 
     #[test]
@@ -252,6 +272,19 @@ pub mod tests {
         assert_eq!(guard.wait_until_ready(), Ok(()));
         *probe.idle.lock().unwrap() = vec![1];
         assert_eq!(guard.check_running(), None);
+    }
+
+    #[test]
+    fn leaving_the_app_stops_any_run_between_items() {
+        let cond = Conditions::default();
+        let probe = FakeProbe::idle_forever();
+        for attended in [false, true] {
+            *probe.stop.lock().unwrap() = false;
+            let guard = StopGuard::new(&cond, &probe, attended);
+            assert_eq!(guard.check_running(), None);
+            *probe.stop.lock().unwrap() = true;
+            assert_eq!(guard.check_running(), Some(StopReason::AppExit));
+        }
     }
 
     #[test]
