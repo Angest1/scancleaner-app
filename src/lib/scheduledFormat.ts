@@ -64,6 +64,7 @@ export const OUTCOME: Record<CleanupRunOutcome, { label: string; tone: BadgeTone
   parcial: { label: "Parcial", tone: "warning" },
   error: { label: "Con error", tone: "danger" },
   omitida: { label: "Omitida", tone: "neutral" },
+  pospuesta: { label: "Pospuesta", tone: "neutral" },
   interrumpida: { label: "Interrumpida", tone: "danger" },
 };
 

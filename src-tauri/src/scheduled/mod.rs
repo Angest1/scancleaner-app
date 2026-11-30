@@ -9,6 +9,7 @@ pub mod evaluate;
 pub mod history;
 pub mod profile;
 pub mod recycle;
+pub mod retry;
 pub mod rules;
 pub mod runner;
 pub mod session;

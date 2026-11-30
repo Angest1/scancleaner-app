@@ -191,7 +191,7 @@ pub fn cmd_scheduled_catalog() -> Result<Vec<CatalogRule>, String> {
     let catalog = ScheduledCatalog::load()?;
     Ok(catalog
         .rules()
-        .filter(|r| catalog.is_schedulable(r))
+        .filter(|r| catalog.is_schedulable(r) && catalog.tried_here(r))
         .map(|r: &DevRule| CatalogRule {
             id: r.id.clone(),
             nombre: r.nombre.clone(),

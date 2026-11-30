@@ -151,12 +151,21 @@ fn start_background_sync_workers(app_handle: tauri::AppHandle) {
                 let Some(_work) = handle_recon.state::<Background>().index.work() else {
                     continue;
                 };
+                let waiting = state
+                    .reconcile_queue
+                    .lock()
+                    .is_ok_and(|q| q.pending_count() > 0);
+                let in_game = waiting && background::game_watch::quiet(&handle_recon);
                 let (batch_opt, remaining) = state
                     .reconcile_queue
                     .lock()
                     .ok()
                     .map(|mut q| {
-                        let b = q.pop_ready(Instant::now());
+                        let b = if in_game {
+                            q.pop_urgent(Instant::now())
+                        } else {
+                            q.pop_ready(Instant::now())
+                        };
                         let rem = q.pending_count();
                         (b, rem)
                     })
@@ -525,9 +534,10 @@ pub fn run() {
     let mut open_page = None;
     let startup = match mode {
         StartupMode::App(app_args) => app_args,
-        StartupMode::ScheduledClean { profile_id } => {
-            std::process::exit(scheduled::cli::scheduled_clean(&profile_id))
-        }
+        StartupMode::ScheduledClean {
+            profile_id,
+            attempt,
+        } => std::process::exit(scheduled::cli::scheduled_clean(&profile_id, attempt)),
         StartupMode::RemoveScheduledTasks => {
             std::process::exit(scheduled::activation::remove_all())
         }
@@ -722,6 +732,18 @@ pub fn run() {
             commands::preinstalled::cmd_preinstalled_remove,
             commands::preinstalled::cmd_create_restore_point,
             commands::preinstalled::cmd_open_store,
+            commands::gaming::cmd_gaming_cleaning,
+            commands::gaming::cmd_gaming_preview,
+            commands::gaming::cmd_gaming_execute,
+            commands::gaming::cmd_gaming_settings,
+            commands::gaming::cmd_gaming_limits,
+            commands::gaming::cmd_gaming_checklist,
+            commands::gaming::cmd_gaming_checklist_mark,
+            commands::gaming::cmd_gaming_checklist_reset,
+            commands::gaming::cmd_gaming_checklist_export,
+            commands::gaming::cmd_gaming_set_unplayed_days,
+            commands::gaming::cmd_gaming_open,
+            commands::gaming::cmd_gaming_open_source,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ScanCleaner");

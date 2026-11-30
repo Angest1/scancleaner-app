@@ -31,6 +31,10 @@ Opcional y desactivada por defecto. Ejecuta solo reglas seguras desde el Program
 
 Al cerrar la ventana, ScanCleaner pregunta si quieres dejarla en la bandeja o salir. En la bandeja mantiene el índice al día, avisa si queda poco espacio y ofrece una limpieza rápida. Puede iniciar con Windows; viene desactivado. Modos, salida y cómo desactivar cada cosa: [docs/BACKGROUND_MODE.md](docs/BACKGROUND_MODE.md).
 
+## Gaming
+
+Reúne cachés de juegos, ajustes recomendados y una guía de instalación fresca, cada uno con sus fuentes. ScanCleaner lee el estado y abre la página de Windows; no cambia ajustes. Qué hace, qué no y qué falta verificar: [docs/GAMING.md](docs/GAMING.md).
+
 ## ¿Por qué no incluimos debloat automático?
 
 - **Es difícil de revertir:** los scripts de *debloat* cambian registro, políticas, servicios y paquetes aprovisionados. Deshacerlo suele exigir reinstalar Windows, y cada actualización puede romperlo.

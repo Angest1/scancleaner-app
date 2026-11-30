@@ -13,6 +13,8 @@ use crate::dev_cleaner::scan_dev_cleanup_from_trees;
 use crate::dev_cleaner::schema::{DevCleanerConfig, DevScanReport};
 use crate::diagnostics;
 use crate::elevation::is_elevated;
+use crate::gaming::activity::{GameAwareRunner, WinActivity};
+use crate::gaming::steam::steam_root;
 use crate::reconcile::queue::{BackgroundIoGuard, ReconcilePriority};
 use crate::scanner::model::ScanTree;
 use crate::service::security::current_user_sid_string;
@@ -75,7 +77,10 @@ pub fn preview(app: &tauri::AppHandle, profile: &CleanProfile) -> Result<Evaluat
     let catalog = ScheduledCatalog::load()?;
     let slots = app.state::<AppState>().all_available_volume_slots();
     let view = SlotView(slots.clone());
-    let runner = crate::dev_cleaner::process::SystemCommandRunner;
+    let runner = GameAwareRunner {
+        inner: &crate::dev_cleaner::process::SystemCommandRunner,
+        probe: &WinActivity,
+    };
     let deps = EvalDeps {
         catalog: &catalog,
         view: &view,
@@ -85,6 +90,7 @@ pub fn preview(app: &tauri::AppHandle, profile: &CleanProfile) -> Result<Evaluat
         recycle: &ShellRecycleBin,
         expand: &expand_env_vars,
         drives: fixed_drives(),
+        steam_root: steam_root(),
         now_ts: Utc::now().timestamp(),
     };
     Ok(evaluate_profile(profile, RunMode::User, &deps))

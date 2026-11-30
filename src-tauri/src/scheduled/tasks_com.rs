@@ -14,7 +14,8 @@ use windows::Win32::System::TaskScheduler::{
     ITaskDefinition, ITaskFolder, ITaskService, ITrigger, IWeeklyTrigger, TaskScheduler,
     TASK_ACTION_EXEC, TASK_CREATE_OR_UPDATE, TASK_INSTANCES_IGNORE_NEW,
     TASK_LOGON_INTERACTIVE_TOKEN, TASK_RUNLEVEL_HIGHEST, TASK_RUNLEVEL_LUA, TASK_TRIGGER_DAILY,
-    TASK_TRIGGER_IDLE, TASK_TRIGGER_LOGON, TASK_TRIGGER_MONTHLY, TASK_TRIGGER_WEEKLY,
+    TASK_TRIGGER_IDLE, TASK_TRIGGER_LOGON, TASK_TRIGGER_MONTHLY, TASK_TRIGGER_TIME,
+    TASK_TRIGGER_WEEKLY,
 };
 
 use super::profile::Schedule;
@@ -95,15 +96,24 @@ fn start_boundary(hour: u8, minute: u8) -> BSTR {
     if time <= now.time() {
         day += ChronoDuration::days(1);
     }
-    BSTR::from(
-        NaiveDateTime::new(day, time)
-            .format("%Y-%m-%dT%H:%M:%S")
-            .to_string(),
-    )
+    boundary(NaiveDateTime::new(day, time))
+}
+
+fn boundary(at: NaiveDateTime) -> BSTR {
+    BSTR::from(at.format("%Y-%m-%dT%H:%M:%S").to_string())
 }
 
 unsafe fn add_trigger(def: &ITaskDefinition, spec: &TaskSpec) -> windows::core::Result<()> {
     let triggers = def.Triggers()?;
+    if let Some(once) = &spec.run_once {
+        let t = triggers.Create(TASK_TRIGGER_TIME)?;
+        t.SetStartBoundary(&boundary(once.at))?;
+        t.SetEndBoundary(&boundary(once.expires))?;
+        // Needs the end boundary above; without it the Task Scheduler rejects the task.
+        def.Settings()?
+            .SetDeleteExpiredTaskAfter(&BSTR::from("PT0S"))?;
+        return t.SetEnabled(VARIANT_TRUE);
+    }
     let trigger: ITrigger = match &spec.schedule {
         Schedule::Diaria { hora, minuto } => {
             let t = triggers.Create(TASK_TRIGGER_DAILY)?;
@@ -304,12 +314,59 @@ impl TaskBackend for ComTaskBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::System::TaskScheduler::TASK_VALIDATE_ONLY;
 
     #[test]
     fn never_run_is_not_a_date() {
         assert_eq!(ole_date(0.0), None);
         assert_eq!(ole_date(36_494.0), None);
         assert!(ole_date(46_000.5).is_some_and(|d| d.starts_with("2025-12-09T12:00:00")));
+    }
+
+    /// Asks the real Task Scheduler to check the retry task without registering it.
+    #[test]
+    #[ignore = "needs the Task Scheduler of this computer; registers nothing"]
+    fn the_task_scheduler_accepts_the_retry_task() {
+        let p = super::super::profile::CleanProfile::default_weekly();
+        let at = Local::now().naive_local() + ChronoDuration::minutes(30);
+        let sid = crate::service::security::current_user_sid_string().unwrap();
+        let spec = super::super::tasks::retry_task(
+            &p,
+            std::path::Path::new(r"C:\Windows\System32\whoami.exe"),
+            &sid,
+            1,
+            at,
+            at + ChronoDuration::hours(24),
+        );
+        let xml = with_service(|service| unsafe {
+            let def = build(service, &spec)?;
+            let mut xml = BSTR::default();
+            def.XmlText(&mut xml)?;
+            let none = VARIANT::default();
+            // The validation may return no task: only an error code matters.
+            let checked = service
+                .GetFolder(&BSTR::from("\\"))?
+                .RegisterTaskDefinition(
+                    &BSTR::from(spec.name.as_str()),
+                    &def,
+                    TASK_VALIDATE_ONLY.0,
+                    &none,
+                    &none,
+                    TASK_LOGON_INTERACTIVE_TOKEN,
+                    &none,
+                );
+            if let Err(e) = checked {
+                if e.code().is_err() {
+                    return Err(e);
+                }
+            }
+            Ok(xml.to_string())
+        })
+        .unwrap();
+        assert!(xml.contains("<TimeTrigger>"), "{xml}");
+        assert!(xml.contains("<EndBoundary>"), "{xml}");
+        assert!(xml.contains("<DeleteExpiredTaskAfter>PT0S"), "{xml}");
+        assert!(!xml.contains("<CalendarTrigger>"), "{xml}");
     }
 
     #[test]

@@ -119,6 +119,7 @@ struct World {
     candidates: Vec<DevCandidate>,
     attended: bool,
     pct_free: u64,
+    steam_root: Option<PathBuf>,
 }
 
 impl World {
@@ -136,6 +137,7 @@ impl World {
             candidates: Vec::new(),
             attended: false,
             pct_free: 50,
+            steam_root: None,
         }
     }
 
@@ -189,6 +191,7 @@ impl World {
                     total: 100,
                     free: self.pct_free,
                 }],
+                steam_root: self.steam_root.clone(),
                 now_ts: Utc::now().timestamp(),
             },
             executor: &self.executor,
@@ -531,6 +534,90 @@ fn exit_codes_tell_success_partial_and_error_apart() {
     w.executor.fail = vec!["a.tmp", "b.tmp"];
     assert_eq!(w.run(&p).outcome.exit_code(), 4);
     assert_eq!(RunOutcome::Omitida.exit_code(), 5);
+    assert_eq!(RunOutcome::Pospuesta.exit_code(), 6);
+}
+
+#[test]
+fn a_game_postpones_the_run_unless_the_user_started_it() {
+    let p = profile(&["sys-user-temp"]);
+    let mut w = World::new();
+    w.file("viejo.tmp", 30 * HOUR);
+    *w.probe.game.lock().unwrap() = vec![true];
+    let s = w.run(&p);
+    assert_eq!(s.outcome, RunOutcome::Pospuesta);
+    assert!(w.executor.names().is_empty());
+    assert!(s.skipped_rules.is_empty(), "ni siquiera se evalúa");
+    assert!(!should_notify(&NotifyPolicy::Siempre, &s));
+    w.attended = true;
+    assert_eq!(w.run(&p).outcome, RunOutcome::Exito);
+    assert_eq!(w.executor.names(), ["viejo.tmp"]);
+}
+
+#[test]
+fn a_game_that_starts_halfway_leaves_the_rest_for_later() {
+    let w = World::new();
+    for i in 0..5 {
+        w.file(&format!("{i}.tmp"), 30 * HOUR);
+    }
+    // At the start, after the wait and before the first two items: no game yet.
+    *w.probe.game.lock().unwrap() = vec![false, false, false, false, true];
+    let s = w.run(&profile(&["sys-user-temp"]));
+    assert_eq!(s.outcome, RunOutcome::Pospuesta, "{s:?}");
+    assert_eq!((s.items_ok, s.pending_items), (2, 3));
+    assert_eq!(w.executor.names().len(), 2);
+    assert!(s.reason.unwrap().contains("Quedan 3"));
+}
+
+/// The Steam rule as if it were verified, on a temporary Steam folder.
+fn steam_world() -> (World, String, PathBuf) {
+    let mut w = World::new();
+    let cache = w.temp.path().join("steamapps/shadercache/252950");
+    w.file("steamapps/shadercache/252950/x.bin", 30 * HOUR);
+    let mut rule = crate::gaming::cleaning::all_rules()
+        .unwrap()
+        .into_iter()
+        .find(|r| r.id == "gaming-steam-shader-cache")
+        .unwrap();
+    rule.enabled = true;
+    rule.verificado.as_mut().unwrap().builds = vec!["19045.6466".to_string()];
+    let id = rule.id.clone();
+    w.catalog = ScheduledCatalog::load().unwrap().with_rule(rule, 19045);
+    w.steam_root = Some(w.temp.path().to_path_buf());
+    (w, id, cache)
+}
+
+fn promoted(id: &str) -> CleanProfile {
+    let mut p = profile(&[id]);
+    p.reglas[0].promovida_en = Some("2026-11-30T00:00:00Z".to_string());
+    p
+}
+
+#[test]
+fn a_gaming_rule_runs_only_when_the_user_promoted_it() {
+    let (w, id, cache) = steam_world();
+    let s = w.run(&profile(&[&id]));
+    assert!(w.executor.names().is_empty());
+    assert!(s.skipped_rules[0].motivo.contains("revisión"));
+
+    let p = promoted(&id);
+    let eval = w.evaluate(&p);
+    assert_eq!(eval.items.len(), 1);
+    assert!(!eval.items[0].candidate.preselected);
+    assert_eq!(w.run(&p).outcome, RunOutcome::Exito);
+    assert_eq!(w.executor.names(), ["252950"]);
+    assert!(cache.join("x.bin").exists(), "nada se borra");
+}
+
+#[test]
+fn steam_or_a_game_hold_back_a_gaming_rule_even_when_the_user_starts_the_run() {
+    for blocking in ["steam.exe", crate::gaming::activity::GAME_RUNNING] {
+        let (mut w, id, _) = steam_world();
+        w.attended = true;
+        w.runner.processes.insert(blocking.to_string());
+        let s = w.run(&promoted(&id));
+        assert!(w.executor.names().is_empty(), "{blocking}");
+        assert!(s.skipped_rules[0].motivo.contains(blocking), "{s:?}");
+    }
 }
 
 #[test]

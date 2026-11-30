@@ -16,6 +16,7 @@ export const DEV_CATEGORY_COLORS: Record<DevRuleCategory, string> = {
   IDE: "#f59e0b",
   Testing: "#ec4899",
   Sistema: "#64748b",
+  Gaming: "#a855f7",
 };
 
 interface DevSummaryChartsProps {

@@ -11,6 +11,8 @@ mod desktop;
 pub mod dev_cleaner;
 pub mod diagnostics;
 pub mod elevation;
+#[cfg(feature = "gui")]
+pub mod gaming;
 pub mod index;
 pub mod protection;
 pub mod reconcile;

@@ -108,3 +108,45 @@ fn a_missing_elevated_task_only_warns() {
     assert_eq!(r.warnings.len(), 1);
     assert!(b.specs.borrow().iter().all(|s| !s.highest_privileges));
 }
+
+#[test]
+fn a_pending_retry_is_kept_only_while_it_makes_sense() {
+    let exe = r"D:\app\s.exe";
+    let kept = |cfg: &ScheduledConfig, exe_now: &str| {
+        let b = FakeBackend::default();
+        let at = chrono::NaiveDateTime::default();
+        let p = CleanProfile::default_weekly();
+        b.register(&retry_task(&p, Path::new(exe), SID, 1, at, at))
+            .unwrap();
+        let report = sync(cfg, exe_now, &b);
+        let name = retry_task_name(&p.id);
+        let there = b.tasks.borrow().iter().any(|t| t.name == name);
+        assert_ne!(there, report.removed.contains(&name));
+        there
+    };
+    let with = |f: &dyn Fn(&mut ScheduledConfig)| {
+        let mut cfg = config();
+        f(&mut cfg);
+        cfg
+    };
+    assert!(kept(&config(), exe));
+    assert!(!kept(&config(), r"E:\otra\s.exe"));
+    assert!(!kept(&with(&|c| c.enabled = false), exe));
+    assert!(!kept(&with(&|c| c.profiles[0].pausado = true), exe));
+    assert!(!kept(&with(&|c| c.profiles[0].activo = false), exe));
+    assert!(!kept(&with(&|c| c.profiles.clear()), exe));
+    assert!(!kept(
+        &with(&|c| c.profiles[0].condiciones.reintentos_max = 0),
+        exe
+    ));
+}
+
+#[test]
+fn only_the_retry_runs_once() {
+    let p = CleanProfile::default_weekly();
+    let exe = Path::new(r"D:\s.exe");
+    assert!(user_task(&p, exe, SID).run_once.is_none());
+    assert!(elevated_task(&p, exe, SID, String::new())
+        .run_once
+        .is_none());
+}

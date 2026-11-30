@@ -15,6 +15,9 @@ pub const DEFAULT_PROFILE_ID: &str = "mantenimiento-semanal";
 pub const MAX_RULES: usize = 100;
 pub const MAX_AGE_HOURS: u32 = 24 * 3650;
 const MAX_PROFILES: usize = 20;
+/// Retries of a run postponed by a game.
+pub const MAX_RETRIES: u8 = 4;
+const DEFAULT_RETRY_MIN: u16 = 30;
 
 /// Day numbers follow the Task Scheduler: 0 = Sunday … 6 = Saturday.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,6 +91,35 @@ pub struct Conditions {
     /// Cleans only the drives whose free space is below this percentage.
     #[serde(default)]
     pub espacio_libre_menor_pct: Option<u8>,
+    /// Wait before trying again a run postponed by a game. The defaults are not written: the
+    /// arguments of the elevated tasks that already exist must not change.
+    #[serde(
+        default = "default_retry_min",
+        skip_serializing_if = "is_default_retry_min"
+    )]
+    pub reintento_min: u16,
+    /// 0 = never try again.
+    #[serde(
+        default = "default_retries_max",
+        skip_serializing_if = "is_default_retries_max"
+    )]
+    pub reintentos_max: u8,
+}
+
+fn default_retry_min() -> u16 {
+    DEFAULT_RETRY_MIN
+}
+
+fn is_default_retry_min(value: &u16) -> bool {
+    *value == DEFAULT_RETRY_MIN
+}
+
+fn default_retries_max() -> u8 {
+    MAX_RETRIES
+}
+
+fn is_default_retries_max(value: &u8) -> bool {
+    *value == MAX_RETRIES
 }
 
 impl Default for Conditions {
@@ -100,6 +132,8 @@ impl Default for Conditions {
             detener_fin_inactividad: true,
             limite_min: 60,
             espacio_libre_menor_pct: None,
+            reintento_min: DEFAULT_RETRY_MIN,
+            reintentos_max: MAX_RETRIES,
         }
     }
 }
@@ -117,6 +151,14 @@ impl Conditions {
             .is_some_and(|p| !(1..=99).contains(&p))
         {
             return Err("El porcentaje de espacio libre debe estar entre 1 y 99.".to_string());
+        }
+        if !(5..=240).contains(&self.reintento_min) {
+            return Err("La espera entre reintentos debe estar entre 5 y 240 minutos.".to_string());
+        }
+        if self.reintentos_max > MAX_RETRIES {
+            return Err(format!(
+                "Los reintentos no pueden ser más de {MAX_RETRIES}."
+            ));
         }
         Ok(())
     }
@@ -460,6 +502,41 @@ mod tests {
         let path = dir.path().join("c.json");
         fs::write(&path, "{ roto").unwrap();
         assert!(ScheduledConfig::load_from(&path).is_err());
+    }
+
+    #[test]
+    fn profiles_saved_before_the_retries_load_with_the_defaults_and_do_not_change() {
+        let old = r#"{"soloConCorriente":true,"detenerEnBateria":true,"soloInactivo":true,
+            "inactivoMin":10,"detenerFinInactividad":true,"limiteMin":60,
+            "espacioLibreMenorPct":null}"#;
+        let loaded: Conditions = serde_json::from_str(old).unwrap();
+        assert_eq!((loaded.reintento_min, loaded.reintentos_max), (30, 4));
+        let written: serde_json::Value = serde_json::to_value(&loaded).unwrap();
+        let before: serde_json::Value = serde_json::from_str(old).unwrap();
+        assert_eq!(written, before);
+
+        let changed = Conditions {
+            reintento_min: 45,
+            reintentos_max: 0,
+            ..Conditions::default()
+        };
+        let text = serde_json::to_string(&changed).unwrap();
+        assert_eq!(serde_json::from_str::<Conditions>(&text).unwrap(), changed);
+    }
+
+    #[test]
+    fn retries_have_limits() {
+        let valid = |reintento_min, reintentos_max| {
+            Conditions {
+                reintento_min,
+                reintentos_max,
+                ..Conditions::default()
+            }
+            .validate()
+            .is_ok()
+        };
+        assert!(valid(5, 0) && valid(240, 4));
+        assert!(!valid(4, 4) && !valid(241, 4) && !valid(30, 5));
     }
 
     #[test]

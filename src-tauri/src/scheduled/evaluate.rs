@@ -20,9 +20,10 @@ use crate::dev_cleaner::resolver::{
     build_docker_wsl_info, measure_dir_no_reparse, resolve_non_project_rules,
 };
 use crate::dev_cleaner::schema::{
-    BlacklistNeverSpec, CleanMethodKind, DevCandidate, DevCleanerConfig, DevRule, DevScanReport,
-    RuleKind, SafetyLevel,
+    BlacklistNeverSpec, CleanMethodKind, DevCandidate, DevCleanerConfig, DevRule, DevRulesCatalog,
+    DevScanReport, RuleCategory, RuleKind, SafetyLevel,
 };
+use crate::gaming::cleaning;
 use crate::protection::is_protected_default;
 use crate::scanner::derived::volume_root_of_path;
 use crate::scanner::model::{NodeFlags, NodeKind, ScanTree};
@@ -363,6 +364,8 @@ pub struct EvalDeps<'a> {
     pub recycle: &'a dyn RecycleBin,
     pub expand: &'a dyn Fn(&str) -> Option<PathBuf>,
     pub drives: Vec<DriveSpace>,
+    /// Steam folder, for the gaming rules.
+    pub steam_root: Option<PathBuf>,
     pub now_ts: i64,
 }
 
@@ -617,15 +620,27 @@ impl RuleCtx<'_> {
         }
     }
 
+    /// Gaming rules are not in the analysis: they are resolved as in the Gaming section.
+    fn gaming_items(&self) -> Result<Vec<EvalItem>, String> {
+        let only_this = DevRulesCatalog {
+            schema_version: self.deps.catalog.catalog.schema_version,
+            blacklist_never: self.deps.catalog.catalog.blacklist_never.clone(),
+            rules: vec![self.rule.clone()],
+            scheduled_rules: Vec::new(),
+            gaming_rules: Vec::new(),
+        };
+        self.found_items(&cleaning::candidates(
+            &only_this,
+            self.deps.runner,
+            self.deps.steam_root.as_deref(),
+        ))
+    }
+
     /// Candidates of the existing analysis that belong to the rule.
-    fn report_items(&self, report: &DevScanReport) -> Result<Vec<EvalItem>, String> {
+    fn found_items(&self, candidates: &[DevCandidate]) -> Result<Vec<EvalItem>, String> {
         let mut found = Vec::new();
         let mut reason = None;
-        for c in report
-            .candidates
-            .iter()
-            .filter(|c| c.rule_id == self.rule.id)
-        {
+        for c in candidates.iter().filter(|c| c.rule_id == self.rule.id) {
             if let Some(r) = &c.blocked_reason {
                 reason = Some(r.clone());
             } else if c.method != self.rule.metodo.tipo {
@@ -674,7 +689,8 @@ impl RuleCtx<'_> {
                 c.command = self.rule.metodo.comando.clone();
                 Ok(vec![pipeline_item(c)])
             }
-            _ => self.report_items(report.ok_or("No se pudo analizar la regla.")?),
+            _ if self.rule.categoria == RuleCategory::Gaming => self.gaming_items(),
+            _ => self.found_items(&report.ok_or("No se pudo analizar la regla.")?.candidates),
         }
     }
 }

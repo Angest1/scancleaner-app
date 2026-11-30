@@ -168,6 +168,28 @@ export function ConditionFields({ profile, onChange }: FieldsProps) {
           onChange={(n) => set({ espacioLibreMenorPct: n })}
         />
       </div>
+      <div className="flex items-center flex-wrap gap-4">
+        <NumberField
+          label="Reintentos si hay un juego"
+          value={c.reintentosMax ?? 4}
+          min={0}
+          max={4}
+          onChange={(n) => set({ reintentosMax: n ?? 4 })}
+        />
+        <NumberField
+          label="Cada"
+          value={c.reintentoMin ?? 30}
+          min={5}
+          max={240}
+          unit="min"
+          disabled={c.reintentosMax === 0}
+          onChange={(n) => set({ reintentoMin: n ?? 30 })}
+        />
+      </div>
+      <p className="m-0 text-[11.5px] text-fg-secondary">
+        Con un juego o una app en pantalla completa, la limpieza se pospone. Las reglas de la tarea
+        elevada esperan a su siguiente fecha.
+      </p>
     </FieldGroup>
   );
 }
@@ -242,7 +264,8 @@ export function DriveAndNotifyFields({
           )}
         </div>
         <p className="m-0 text-[11.5px] text-fg-secondary">
-          Los errores y las ejecuciones parciales siempre se notifican.
+          Los errores y las ejecuciones parciales siempre se notifican. Durante un juego, solo los
+          errores.
         </p>
       </FieldGroup>
     </>

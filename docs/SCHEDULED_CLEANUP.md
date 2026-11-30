@@ -5,7 +5,7 @@ Opcional y desactivada por defecto. Ejecuta solo reglas seguras, sin ventana, de
 ## Cómo funciona
 
 1. Al activarla en Ajustes se muestra una vista previa calculada desde el índice. La tarea se registra cuando confirmas.
-2. Windows lanza `scancleaner.exe --scheduled-clean --profile <id>` a la hora programada.
+2. Windows lanza `scancleaner.exe --scheduled-clean --profile <id>` a la hora programada. Si hay un juego, [se pospone](#con-un-juego-en-curso) antes de leer el índice.
 3. Si la app está abierta (ventana o [bandeja](BACKGROUND_MODE.md)), la ejecución se delega a ella por un named pipe del usuario y se ve en el indicador de sincronización. Si hay otra ejecución en curso, sale sin hacer nada.
 4. Si no, el proceso baja su prioridad de CPU e I/O, carga el índice, aplica los deltas USN, evalúa las reglas, borra con el pipeline existente, encola la reconciliación, mide el espacio real con `GetDiskFreeSpaceEx` y guarda el índice.
 5. Escribe en el log existente con `origen: programado` y `perfilId`, guarda el resumen y notifica según el perfil.
@@ -20,10 +20,26 @@ La vista previa y la ejecución usan la misma función (`scheduled::evaluate::ev
 | 3 | Parcial: hubo fallos o se detuvo antes de terminar |
 | 4 | Error |
 | 5 | Omitida: otra ejecución en curso o no se cumplen las condiciones |
+| 6 | Pospuesta: hay un juego en curso |
+
+### Con un juego en curso
+
+Cuenta como juego lo que Windows declara con `SHQueryUserNotificationState`: pantalla completa Direct3D, modo presentación u «ocupado» (cualquier app a pantalla completa, también un vídeo). Si Windows no responde, se considera que no hay juego. No se mira qué procesos hay.
+
+- Se comprueba antes de empezar, después de esperar la inactividad y antes de cada elemento. Lo que falta queda pendiente y el elemento en curso termina.
+- La ejecución queda en el historial como «Pospuesta», sin notificación.
+- El reintento es una tarea de un solo uso, `retry.<id>`: cada 30 minutos y hasta 4 veces. Se cambia en el perfil (de 5 a 240 minutos; 0 reintentos lo desactiva).
+- Si el equipo está apagado a esa hora, se intenta al encenderlo durante las 24 horas siguientes. Después Windows borra la tarea.
+- Agotados los reintentos, espera a la siguiente fecha del perfil.
+- «Ejecutar ahora» y la limpieza rápida no se posponen: las pediste tú.
+- La tarea elevada también se pospone, pero no se reintenta: registrar otra tarea elevada pediría UAC.
+- Durante un juego solo se notifican las ejecuciones con error.
+
+No se usa `RestartOnFailure`: en Windows 10 19045 no reintentó al salir con código 6.
 
 ## Tareas registradas
 
-Carpeta `\ScanCleaner\`, una o dos tareas por perfil.
+Carpeta `\ScanCleaner\`, una o dos tareas por perfil y, mientras haya un reintento pendiente, `retry.<id>`. Esta última tiene los ajustes de la tarea de usuario, los argumentos `--scheduled-clean --profile <id> --retry <1-4>`, un solo disparo con caducidad y `DeleteExpiredTaskAfter`.
 
 | Ajuste | Tarea de usuario `clean.<id>` | Tarea elevada `admin.<id>` |
 |---|---|---|
@@ -41,7 +57,7 @@ Carpeta `\ScanCleaner\`, una o dos tareas por perfil.
 | Prioridad | 7 | 7 |
 | Permisos de la tarea | Los de Windows | Solo SYSTEM y Administradores la modifican; tú puedes verla y ejecutarla |
 
-Al iniciar, la app repara las tareas que faltan o apuntan a otra ruta y elimina las que sobran. La tarea elevada no se repara sola: la app avisa, porque exige UAC.
+Al iniciar, la app repara las tareas que faltan o apuntan a otra ruta y elimina las que sobran, también un reintento de un perfil pausado, borrado o sin reintentos. La tarea elevada no se repara sola: la app avisa, porque exige UAC.
 
 El proceso se detiene por sí mismo al terminar el elemento actual si queda poco para el límite, si vuelves a usar el equipo o si pasa a batería.
 
@@ -61,6 +77,8 @@ Domingo a las 13:00, solo con corriente, con el equipo inactivo 10 minutos, lím
 | `prog-docker-builder-poda` | `docker builder prune -f --filter until=168h`, solo si Docker está corriendo |
 | `android-gradle-daemon-logs` | Logs del daemon de Gradle con más de 14 días |
 | `prog-ide-logs` | Logs de los IDE con más de 14 días |
+
+Ninguna regla gaming va por defecto. Las verificadas en tu versión de Windows se pueden añadir; las de nivel `revisar`, una por una y con confirmación. Hoy no hay ninguna verificada (ver [GAMING.md](GAMING.md)).
 
 Los cachés completos (npm, pip, Composer…) no van por defecto. Puedes añadirlos con un umbral, para que solo se vacíen si superan cierto tamaño.
 

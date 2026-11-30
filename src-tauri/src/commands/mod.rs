@@ -1,4 +1,5 @@
 pub mod background;
+pub mod gaming;
 pub mod preinstalled;
 pub mod scheduled;
 

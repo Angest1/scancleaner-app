@@ -6,7 +6,8 @@ export type DevRuleCategory =
   | "Docker"
   | "IDE"
   | "Sistema"
-  | "Testing";
+  | "Testing"
+  | "Gaming";
 
 export type DevRuleKind = "cache-global" | "artefacto-proyecto" | "sistema";
 export type DevSafetyLevel = "seguro" | "revisar" | "nunca";

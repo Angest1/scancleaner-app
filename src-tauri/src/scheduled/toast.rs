@@ -4,6 +4,8 @@ use windows::core::HSTRING;
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
 
+use crate::gaming::activity::{self, WinActivity};
+
 use super::activation::{self, AUMID};
 use super::profile::{NotifyPolicy, ScheduledConfig};
 use super::runner::{should_notify, RunOutcome, RunSummary};
@@ -34,7 +36,9 @@ pub fn build_toast(policy: &NotifyPolicy, s: &RunSummary) -> Option<ToastContent
     }
     let freed = human_bytes(s.real_freed_bytes);
     let title = match s.outcome {
-        RunOutcome::Exito | RunOutcome::Omitida => format!("Liberados {freed}"),
+        RunOutcome::Exito | RunOutcome::Omitida | RunOutcome::Pospuesta => {
+            format!("Liberados {freed}")
+        }
         RunOutcome::Parcial => format!("Limpieza parcial: liberados {freed}"),
         RunOutcome::Error | RunOutcome::Interrumpida
             if s.profile_id == crate::background::quick_clean::PROFILE_ID =>
@@ -111,7 +115,15 @@ pub(crate) fn show(xml: &str) -> windows::core::Result<()> {
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?.Show(&toast)
 }
 
+/// During a game only a failed run interrupts; the history keeps the rest.
+fn silenced(outcome: RunOutcome, in_game: bool) -> bool {
+    in_game && !matches!(outcome, RunOutcome::Error | RunOutcome::Interrumpida)
+}
+
 pub fn notify_run(policy: &NotifyPolicy, s: &RunSummary) {
+    if silenced(s.outcome, activity::current(&WinActivity).en_juego) {
+        return;
+    }
     let Some(content) = build_toast(policy, s) else {
         return;
     };
@@ -162,10 +174,27 @@ mod tests {
                 let t = build_toast(&policy, &s).expect("los errores siempre notifican");
                 assert_eq!(t.lines[0], "motivo");
             }
-            assert!(build_toast(&policy, &summary(RunOutcome::Omitida, 0)).is_none());
+            for quiet in [RunOutcome::Omitida, RunOutcome::Pospuesta] {
+                assert!(build_toast(&policy, &summary(quiet, 0)).is_none());
+            }
         }
         let more = NotifyPolicy::SiLiberaMas { mb: 100 };
         assert!(build_toast(&more, &summary(RunOutcome::Exito, 101)).is_some());
+    }
+
+    #[test]
+    fn during_a_game_only_failures_interrupt() {
+        for (outcome, quiet) in [
+            (RunOutcome::Exito, true),
+            (RunOutcome::Parcial, true),
+            (RunOutcome::Omitida, true),
+            (RunOutcome::Pospuesta, true),
+            (RunOutcome::Error, false),
+            (RunOutcome::Interrumpida, false),
+        ] {
+            assert_eq!(silenced(outcome, true), quiet, "{outcome:?}");
+            assert!(!silenced(outcome, false), "{outcome:?}");
+        }
     }
 
     #[test]

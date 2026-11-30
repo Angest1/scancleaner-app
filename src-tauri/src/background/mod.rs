@@ -5,6 +5,7 @@ pub mod activity;
 pub mod alerts;
 pub mod autostart;
 pub mod exit;
+pub mod game_watch;
 pub mod icons;
 pub mod index;
 pub mod instance;
@@ -42,6 +43,7 @@ pub struct Background {
     pub quick_tokens: quick_clean::Tokens,
     pub estimates: alerts::EstimateCache,
     pub exit: exit::ExitState,
+    pub game: game_watch::GameWatch,
     pub window_created: Mutex<Option<Instant>>,
     pub store: Mutex<Store>,
 }
@@ -57,6 +59,7 @@ impl Default for Background {
             quick_tokens: quick_clean::Tokens::default(),
             estimates: alerts::EstimateCache::default(),
             exit: exit::ExitState::default(),
+            game: game_watch::GameWatch::default(),
             window_created: Mutex::default(),
             store: Mutex::new(Store::load_from(&store_path())),
         }
@@ -170,6 +173,7 @@ mod tests {
             ("activity.rs", include_str!("activity.rs")),
             ("alerts.rs", include_str!("alerts.rs")),
             ("exit.rs", include_str!("exit.rs")),
+            ("game_watch.rs", include_str!("game_watch.rs")),
             ("index.rs", include_str!("index.rs")),
             ("lifecycle.rs", include_str!("lifecycle.rs")),
             ("quick_clean.rs", include_str!("quick_clean.rs")),

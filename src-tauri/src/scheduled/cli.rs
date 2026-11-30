@@ -12,6 +12,8 @@ use crate::dev_cleaner::scan_dev_cleanup_from_trees;
 use crate::dev_cleaner::schema::{DevCleanerConfig, DevScanReport};
 use crate::diagnostics;
 use crate::elevation::is_elevated;
+use crate::gaming::activity::{GameAwareRunner, WinActivity};
+use crate::gaming::steam::steam_root;
 use crate::index::snapshot::{default_snapshot_path, load_volume_snapshot, save_volume_snapshot};
 use crate::index::usn::{
     sync_tree_with_usn, RealFileMetaLookup, UsnJournalReader, UsnSyncOutcome, WinUsnJournalReader,
@@ -28,6 +30,7 @@ use crate::scanner::fallback_walk::reconcile_subtree_fallback;
 use crate::scanner::is_volume_root;
 use crate::scanner::model::{FileSystemType, ScanTree};
 use crate::service::client::{ping_service, ServiceUsnJournalReader};
+use crate::service::security::current_user_sid_string;
 use crate::storage::logs_dir;
 
 use super::delegate::{run_or_delegate, WinLink};
@@ -35,11 +38,13 @@ use super::evaluate::{file_in_use, DriveSpace, EvalDeps, FsView, IndexView};
 use super::history::{append_run, runs_dir};
 use super::profile::{check_user_protection_file, CleanProfile, ScheduledConfig};
 use super::recycle::ShellRecycleBin;
+use super::retry;
 use super::rules::{RunMode, ScheduledCatalog};
 use super::runner::{
     run_profile, CachedProcessRunner, PipelineExecutor, RunDeps, RunOutcome, RunSummary,
 };
-use super::stop::{StopGuard, WinProbe};
+use super::stop::{RuntimeProbe, StopGuard, StopReason, WinProbe};
+use super::tasks_com::ComTaskBackend;
 use super::toast;
 
 fn fixed_drive_infos() -> Vec<DriveInfo> {
@@ -176,7 +181,11 @@ pub fn run_local(profile: &CleanProfile, run_id: &str, local: &LocalRun) -> RunS
         return RunSummary::new(profile, RunMode::User, run_id).finish(RunOutcome::Error, Some(e));
     }
     let system = SystemCommandRunner;
-    let runner = CachedProcessRunner::new(&system);
+    let game_aware = GameAwareRunner {
+        inner: &system,
+        probe: &WinActivity,
+    };
+    let runner = CachedProcessRunner::new(&game_aware);
     let executor = PipelineExecutor {
         catalog: local.catalog,
         runner: &runner,
@@ -193,6 +202,7 @@ pub fn run_local(profile: &CleanProfile, run_id: &str, local: &LocalRun) -> RunS
             recycle: &ShellRecycleBin,
             expand: &expand_env_vars,
             drives: fixed_drives(),
+            steam_root: steam_root(),
             now_ts: chrono::Utc::now().timestamp(),
         },
         executor: &executor,
@@ -222,8 +232,10 @@ fn run_headless(profile: &CleanProfile, catalog: &ScheduledCatalog) -> RunOutcom
     // Wait first: the index must be read when the run starts, not minutes earlier.
     let probe = WinProbe::default();
     let summary = match StopGuard::new(&profile.condiciones, &probe, false).wait_until_ready() {
-        Err(reason) => RunSummary::new(profile, RunMode::User, &run_id)
-            .finish(RunOutcome::Omitida, Some(reason.message().to_string())),
+        Err(reason) => RunSummary::new(profile, RunMode::User, &run_id).finish(
+            RunOutcome::not_started(reason),
+            Some(reason.message().to_string()),
+        ),
         Ok(()) => {
             let trees = load_index(profile, catalog);
             let summary = {
@@ -251,8 +263,29 @@ fn run_headless(profile: &CleanProfile, catalog: &ScheduledCatalog) -> RunOutcom
     summary.outcome
 }
 
-/// Entry point of `--scheduled-clean --profile <id>`; returns the process exit code.
-pub fn scheduled_clean(profile_id: &str) -> i32 {
+/// Leaves the retry task as the outcome asks. Never changes the outcome.
+fn arrange_retry(profile: &CleanProfile, outcome: RunOutcome, attempt: u8) {
+    let arranged = std::env::current_exe()
+        .map_err(|e| e.to_string())
+        .and_then(|exe| {
+            let owner = retry::Owner {
+                exe: &exe,
+                user_sid: &current_user_sid_string()?,
+            };
+            let now = chrono::Local::now().naive_local();
+            retry::after_run(profile, outcome, attempt, &owner, &ComTaskBackend, now)
+        });
+    match arranged {
+        Ok(Some(n)) => diagnostics::log_info(&format!(
+            "Limpieza programada pospuesta por un juego: reintento {n} registrado."
+        )),
+        Ok(None) => {}
+        Err(e) => diagnostics::log_warn(&format!("No se pudo preparar el reintento: {e}")),
+    }
+}
+
+/// Entry point of `--scheduled-clean --profile <id> [--retry <n>]`; returns the process exit code.
+pub fn scheduled_clean(profile_id: &str, attempt: u8) -> i32 {
     let (config, catalog) = match (ScheduledConfig::load(), ScheduledCatalog::load()) {
         (Ok(c), Ok(k)) => (c, k),
         (Err(e), _) | (_, Err(e)) => {
@@ -268,16 +301,26 @@ pub fn scheduled_clean(profile_id: &str) -> i32 {
         return RunOutcome::Omitida.exit_code();
     };
     let max_wait = Duration::from_secs(u64::from(profile.condiciones.limite_min) * 60);
-    let link = WinLink::default();
-    let outcome = run_or_delegate(&link, profile_id, max_wait, || {
-        run_headless(profile, &catalog)
-    })
-    .unwrap_or_else(|e| {
+    let without_running = |outcome, reason| {
         let run_id = uuid::Uuid::new_v4().to_string();
-        let s = RunSummary::new(profile, RunMode::User, &run_id).finish(RunOutcome::Error, Some(e));
+        let s = RunSummary::new(profile, RunMode::User, &run_id).finish(outcome, Some(reason));
         conclude(profile, &s);
         s.outcome
-    });
+    };
+    // Before anything heavy: neither the index is read nor the open app is asked to run.
+    let outcome = if WinProbe::default().game_running() {
+        without_running(
+            RunOutcome::Pospuesta,
+            StopReason::Game.message().to_string(),
+        )
+    } else {
+        let link = WinLink::default();
+        run_or_delegate(&link, profile_id, max_wait, || {
+            run_headless(profile, &catalog)
+        })
+        .unwrap_or_else(|e| without_running(RunOutcome::Error, e))
+    };
+    arrange_retry(profile, outcome, attempt);
     toast::flush();
     outcome.exit_code()
 }

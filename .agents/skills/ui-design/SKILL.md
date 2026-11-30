@@ -26,6 +26,8 @@ src/components/home/                 launcher y Bento
 src/components/ui/FormFields.tsx     casillas, números y grupos de formulario
 src/components/scheduled/            limpieza programada (Ajustes)
 src/components/background/            diálogos de cierre y salida, y «Segundo plano» (Ajustes)
+src/components/gaming/               limpieza, ajustes y checklist de Gaming
+src/hooks/useOnWindowFocus.ts        relee al recuperar el foco
 src/components/history/CleanupRunsPanel.tsx  historial de limpiezas
 src/components/TreemapCanvas.tsx     treemap en Canvas 2D
 src/components/treemapRenderer.ts    dibujo del treemap
@@ -44,6 +46,7 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 - Un `Modal` a la vez: `Escape` cierra todos los abiertos. Para confirmar dentro de otro, se sustituye su contenido (`PromoteRuleDialog`). El cierre del `Modal` no se puede vetar.
 - Los diálogos que pide la bandeja van en la raíz de `App`, fuera de `homeMounted`: pueden llegar antes que la vista.
 - Un campo numérico de Ajustes se guarda al salir de él y solo si es válido. `updateSettings` aplica el cambio en pantalla antes de guardarlo: dos cambios seguidos no se pisan.
+- Gaming: sin puntajes ni promesas de rendimiento; toda tarjeta muestra sus fuentes y su estado desconocido. Lo que está dentro de un `Disclosure` cerrado lleva `inert`.
 - Fuentes empaquetadas con `@fontsource`; métricas con `tabular-nums`.
 - El launcher de `impeccable` (descarga un binario), sus hooks y su modo `live` solo se ejecutan con permiso explícito del usuario en la sesión.
 

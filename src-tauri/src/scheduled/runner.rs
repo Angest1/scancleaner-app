@@ -24,7 +24,7 @@ use super::evaluate::{
 };
 use super::profile::{CleanProfile, NotifyPolicy};
 use super::rules::{RunMode, ScheduledCatalog};
-use super::stop::{RuntimeProbe, StopGuard};
+use super::stop::{RuntimeProbe, StopGuard, StopReason};
 
 const MAX_LISTED: usize = 20;
 
@@ -36,6 +36,8 @@ pub enum RunOutcome {
     Error,
     /// Nothing was done: another run in progress, or the conditions were not met.
     Omitida,
+    /// A game was running: what is left is tried again later.
+    Pospuesta,
     /// The process ended before writing its summary.
     Interrumpida,
 }
@@ -48,6 +50,15 @@ impl RunOutcome {
             Self::Parcial => 3,
             Self::Error | Self::Interrumpida => 4,
             Self::Omitida => 5,
+            Self::Pospuesta => 6,
+        }
+    }
+
+    /// Of a run that could not start for `reason`.
+    pub fn not_started(reason: StopReason) -> Self {
+        match reason {
+            StopReason::Game => Self::Pospuesta,
+            _ => Self::Omitida,
         }
     }
 }
@@ -133,7 +144,7 @@ impl RunSummary {
 pub fn should_notify(policy: &NotifyPolicy, s: &RunSummary) -> bool {
     match s.outcome {
         RunOutcome::Error | RunOutcome::Parcial | RunOutcome::Interrumpida => true,
-        RunOutcome::Omitida => false,
+        RunOutcome::Omitida | RunOutcome::Pospuesta => false,
         RunOutcome::Exito => match policy {
             NotifyPolicy::Siempre => true,
             NotifyPolicy::Nunca => false,
@@ -404,14 +415,14 @@ fn execute(
     guard: &StopGuard,
     eval: &Evaluation,
     s: &mut RunSummary,
-) -> Option<&'static str> {
+) -> Option<StopReason> {
     let mut by_category: BTreeMap<String, u64> = BTreeMap::new();
     let total = eval.items.len();
     let mut stopped = None;
     for (idx, item) in eval.items.iter().enumerate() {
         if let Some(reason) = guard.check_running() {
             s.pending_items = total - idx;
-            stopped = Some(reason.message());
+            stopped = Some(reason);
             break;
         }
         (deps.on_progress)(idx, total);
@@ -463,7 +474,10 @@ pub fn run_profile(
         let mut s = RunSummary::new(profile, mode, run_id);
         let guard = StopGuard::new(&profile.condiciones, deps.probe, deps.attended);
         if let Err(reason) = guard.wait_until_ready() {
-            return s.finish(RunOutcome::Omitida, Some(reason.message().to_string()));
+            return s.finish(
+                RunOutcome::not_started(reason),
+                Some(reason.message().to_string()),
+            );
         }
         let drives = super::evaluate::allowed_drives(profile, &deps.eval.drives);
         if drives.is_empty() {
@@ -498,9 +512,15 @@ pub fn run_profile(
         match (stopped, s.items_failed, s.items_ok) {
             (Some(reason), _, _) => {
                 let pending = s.pending_items;
+                let reason_text = reason.message();
                 s.finish(
-                    RunOutcome::Parcial,
-                    Some(format!("{reason} Quedan {pending} elementos pendientes.")),
+                    match reason {
+                        StopReason::Game => RunOutcome::Pospuesta,
+                        _ => RunOutcome::Parcial,
+                    },
+                    Some(format!(
+                        "{reason_text} Quedan {pending} elementos pendientes."
+                    )),
                 )
             }
             (None, 0, _) => s.finish(RunOutcome::Exito, None),

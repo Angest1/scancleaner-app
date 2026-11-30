@@ -16,6 +16,10 @@ export interface CleanConditions {
   detenerFinInactividad: boolean;
   limiteMin: number;
   espacioLibreMenorPct: number | null;
+  /** Wait before retrying a run postponed by a game. Not sent when it is 30. */
+  reintentoMin?: number;
+  /** 0 = never. Not sent when it is 4. */
+  reintentosMax?: number;
 }
 
 export interface CleanProfileRule {
@@ -53,7 +57,13 @@ export interface ScheduledTaskStatus {
   lastResult: number | null;
 }
 
-export type CleanupRunOutcome = "exito" | "parcial" | "error" | "omitida" | "interrumpida";
+export type CleanupRunOutcome =
+  | "exito"
+  | "parcial"
+  | "error"
+  | "omitida"
+  | "pospuesta"
+  | "interrumpida";
 
 export interface CleanupRun {
   runId: string;

@@ -21,7 +21,7 @@ use super::low_space::{free_percent, is_low, should_notify, AlertMark};
 use super::shell::WinShell;
 use super::store::Store;
 use super::tray_model::TrayDrive;
-use super::{index, toasts, Background};
+use super::{game_watch, index, toasts, Background};
 
 const ESTIMATES_EVERY: Duration = Duration::from_secs(30 * 60);
 
@@ -89,6 +89,7 @@ pub fn refresh_estimates(app: &AppHandle) {
         || state.index.suspended()
         || state.index.is_loading()
         || state.activity.cleaning()
+        || game_watch::quiet(app)
         || cache.busy.swap(true, Ordering::SeqCst)
     {
         return;
@@ -160,7 +161,12 @@ pub fn due(drives: &[TrayDrive], store: &mut Store, now: i64) -> Vec<TrayDrive> 
 pub fn check(app: &AppHandle, drives: &[DriveInfo], provider: &dyn DiskSpaceProvider) {
     let shell = WinShell(app.clone());
     let state = app.state::<Background>();
-    if shell.has_window() || state.lifecycle.leaving() || state.activity.cleaning() {
+    if shell.has_window()
+        || state.lifecycle.leaving()
+        || state.activity.cleaning()
+        // Nothing is marked: what is still low is notified by the first check after the game.
+        || game_watch::quiet(app)
+    {
         return;
     }
     let readings = read_drives(drives, provider, &shell.settings().low_space);

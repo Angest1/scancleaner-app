@@ -17,6 +17,7 @@ import { AppsView } from "./pages/AppsView";
 import { CleanerView } from "./pages/CleanerView";
 import { DevCleanerView } from "./pages/DevCleanerView";
 import { ExplorerView } from "./pages/ExplorerView";
+import { GamingView } from "./pages/GamingView";
 import { HistoryView } from "./pages/HistoryView";
 import { HomeView } from "./pages/HomeView";
 import { PreinstalledAppsView } from "./pages/PreinstalledAppsView";
@@ -340,6 +341,8 @@ export function App() {
                       onRelaunchAdmin={handleRelaunchAdmin}
                     />
                   )}
+
+                  {page === "gaming" && <GamingView onToast={showToast} />}
 
                   {page === "protected" && <ProtectedPathsView />}
 

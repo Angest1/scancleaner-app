@@ -18,6 +18,12 @@ import type {
   SystemFilesReport,
 } from "./ipcDevTypes";
 import type {
+  GamingChecklist,
+  GamingCleaningReport,
+  GamingLimits,
+  GamingSettingsReport,
+} from "./ipcGamingTypes";
+import type {
   CleanProfile,
   CleanupRun,
   PreinstalledApp,
@@ -348,4 +354,17 @@ export const api = {
   autostartStatus: () => invoke<AutostartStatus>("cmd_autostart_status"),
   openStartupApps: () => invoke<void>("cmd_open_startup_apps"),
   openStore: (familyName: string) => invoke<void>("cmd_open_store", { familyName }),
+  gamingCleaning: () => invoke<GamingCleaningReport>("cmd_gaming_cleaning"),
+  gamingPreview: (ids: string[]) => invoke<DevCleanupPlan>("cmd_gaming_preview", { ids }),
+  gamingExecute: (planId: string) => invoke<DevCleanupResult>("cmd_gaming_execute", { planId }),
+  gamingSettings: () => invoke<GamingSettingsReport>("cmd_gaming_settings"),
+  gamingLimits: () => invoke<GamingLimits>("cmd_gaming_limits"),
+  gamingChecklist: () => invoke<GamingChecklist>("cmd_gaming_checklist"),
+  gamingMark: (step: string, done: boolean) =>
+    invoke<GamingChecklist>("cmd_gaming_checklist_mark", { step, done }),
+  gamingReset: () => invoke<GamingChecklist>("cmd_gaming_checklist_reset"),
+  gamingExport: () => invoke<string | null>("cmd_gaming_checklist_export"),
+  gamingSetUnplayedDays: (days: number) => invoke<void>("cmd_gaming_set_unplayed_days", { days }),
+  gamingOpen: (item: string, index: number) => invoke<void>("cmd_gaming_open", { item, index }),
+  gamingOpenSource: (url: string) => invoke<void>("cmd_gaming_open_source", { url }),
 };

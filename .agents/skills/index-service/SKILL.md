@@ -47,7 +47,7 @@ docs/SERVICE_PROTOCOL.md                     especificación
 - El inicio con Windows ya no está aquí: `src-tauri/src/background/autostart.rs`. `--minimized-tray` se acepta como `--background` por las entradas antiguas.
 - La app debe funcionar igual si el servicio no existe, no responde o es de otra versión.
 
-- La limpieza programada no pasa por el servicio. Sus argumentos (`--scheduled-clean`, `--register-elevated-task`…) se interpretan en `startup.rs` con forma exacta; los verbos elevados salen antes de cargar nada escrito por el usuario (`desktop.rs`).
+- La limpieza programada no pasa por el servicio. Sus argumentos (`--scheduled-clean`, con `--retry <1-4>` en un reintento, `--register-elevated-task`…) se interpretan en `startup.rs` con forma exacta; los verbos elevados salen antes de cargar nada escrito por el usuario (`desktop.rs`).
 
 ## Control coverage
 

@@ -167,6 +167,57 @@ describe("ScheduledCleanSection", () => {
     );
   });
 
+  it("retries a postponed run every 30 minutes up to four times unless the user changes it", async () => {
+    vi.mocked(api.scheduledState).mockResolvedValue(active);
+    render(<ScheduledCleanSection drives={[]} />);
+    fireEvent.click(await screen.findByText("Editar"));
+    const times = (await screen.findByLabelText(/Reintentos si hay un juego/)) as HTMLInputElement;
+    const wait = screen.getByLabelText(/^Cada/) as HTMLInputElement;
+    expect([times.value, wait.value]).toEqual(["4", "30"]);
+
+    fireEvent.change(wait, { target: { value: "45" } });
+    fireEvent.change(times, { target: { value: "0" } });
+    expect(wait.disabled).toBe(true);
+    fireEvent.click(screen.getByText("Guardar perfil"));
+    await waitFor(() => expect(api.scheduledSaveProfile).toHaveBeenCalledTimes(1));
+    const saved = vi.mocked(api.scheduledSaveProfile).mock.calls[0][0];
+    expect(saved.condiciones).toEqual({
+      ...profile.condiciones,
+      reintentoMin: 45,
+      reintentosMax: 0,
+    });
+  });
+
+  it("shows a postponed run as neither an error nor a success", async () => {
+    vi.mocked(api.scheduledState).mockResolvedValue({
+      ...active,
+      lastRuns: [
+        {
+          profileId: profile.id,
+          run: {
+            runId: "r1",
+            date: "2026-11-30T13:00:00",
+            origen: "programado",
+            profileName: profile.nombre,
+            elevated: false,
+            outcome: "pospuesta",
+            reason: "Hay un juego o una app en pantalla completa.",
+            estimatedBytes: 0,
+            freedBytes: 0,
+            realFreedBytes: 0,
+            reviewBytes: 0,
+            items: 0,
+            errors: [],
+            categories: [],
+            skippedRules: [],
+          },
+        },
+      ],
+    });
+    render(<ScheduledCleanSection drives={[]} />);
+    expect(await screen.findByText(/Pospuesta/)).toBeTruthy();
+  });
+
   it("pauses without deleting and asks before deleting", async () => {
     vi.mocked(api.scheduledState).mockResolvedValue(active);
     render(<ScheduledCleanSection drives={[]} />);

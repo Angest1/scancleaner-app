@@ -22,7 +22,12 @@ src-tauri/src/startup.rs             argumentos de arranque
 src-tauri/src/commands/mod.rs        comandos expuestos a la UI
 src-tauri/src/commands/scheduled.rs  comandos de limpieza programada e historial
 src-tauri/src/commands/preinstalled.rs  comandos de apps preinstaladas
+src-tauri/src/commands/gaming.rs     comandos del apartado Gaming
+src-tauri/src/gaming/catalog.json    tarjetas, pasos, accesos y fuentes
+src-tauri/src/gaming/hardware.rs     lecturas del sistema (DXGI, pantalla, energía, WMI)
 src-tauri/src/scheduled/session.rs   ejecución dentro de la app y autorreparación de tareas
+src-tauri/src/scheduled/retry.rs     reintento de una ejecución pospuesta (tarea de un solo uso)
+src-tauri/src/background/game_watch.rs bandeja en silencio con un juego en curso
 src-tauri/src/scheduled/delegate.rs  named pipe por usuario entre instancias de la app
 src-tauri/src/background/lifecycle.rs  transiciones ventana, bandeja y salida (sin Windows ni Tauri)
 src-tauri/src/background/shell.rs    las ejecuta en la app real
@@ -60,6 +65,9 @@ package.json                         scripts y packageManager
 - El único gestor es pnpm (versión en `packageManager`). Los hooks de Tauri, la CI, el README y la regla del portable usan pnpm.
 - Las actions de CI van fijadas por commit con la versión en comentario.
 
+- `cmd_gaming_open` recibe el id de un ítem y una posición; el destino sale del catálogo compilado. `cmd_gaming_open_source` solo abre enlaces del catálogo.
+- `src-tauri/src/gaming/` solo lee: una prueba revisa su código y falla si usa APIs que escriben el registro, servicios o características. Un ítem nuevo lleva fuente oficial y build probado, o `enabled: false` con `TODO: verificar`.
+- Una lectura que falla es «desconocido», nunca un valor por defecto.
 - `cmd_scheduled_*` cambia la configuración solo con `change()` (bloqueo, guardado y tareas en un paso; si las tareas fallan, se restaura). `tareaElevada` y `promovidaEn` no se aceptan desde la ventana.
 - Toda transición de ventana pasa por `background::transition`, que la saca del hilo principal: crear o destruir la ventana en él se bloquea.
 - El estado que deba sobrevivir a la bandeja vive en Rust. El webview se destruye y lo que haya en React se pierde; una pregunta o página pendiente se entrega con `cmd_background_take_request`.
@@ -117,6 +125,9 @@ package.json                         scripts y packageManager
 - Minimizar llega como `Resized(0,0)`; cerrar la última ventana pide salir (`ExitRequested` sin código) y hay que impedirlo.
 - `pnpm build` no regenera el portable: hace falta `pnpm tauri build --no-bundle` y la copia.
 - Para añadir un comando: función en `commands/mod.rs`, registro en `desktop.rs`, cliente en `ipc.ts` y tipos en `ipcTypes.ts`.
+
+- WMI: `CoSetProxyBlanket` va en cada interfaz devuelta (servicios y enumerador), o la consulta da 0x80041003. Una matriz `uint32` llega como `VT_I4`.
+- `cleanmgr.exe` y `OptionalFeatures.exe` no aparecen en la lista de `ms-settings:`: se abren por su ruta en `System32`, solo los de `NATIVE_TOOLS`.
 
 ## Upstream candidates
 

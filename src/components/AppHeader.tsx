@@ -2,6 +2,7 @@ import {
   AppWindow,
   Code2,
   FolderTree,
+  Gamepad2,
   History,
   Home,
   Menu,
@@ -22,6 +23,7 @@ export type NavPage =
   | "explorer"
   | "cleaner"
   | "dev_cleaner"
+  | "gaming"
   | "apps"
   | "preinstalled"
   | "protected"
@@ -33,6 +35,7 @@ const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
   { id: "explorer", label: "Explorador", icon: FolderTree },
   { id: "cleaner", label: "Limpieza", icon: Sparkles },
   { id: "dev_cleaner", label: "Dev", icon: Code2 },
+  { id: "gaming", label: "Gaming", icon: Gamepad2 },
   { id: "apps", label: "Apps", icon: AppWindow },
   { id: "preinstalled", label: "Preinstaladas", icon: PackageMinus },
   { id: "protected", label: "Protegidas", icon: ShieldCheck },

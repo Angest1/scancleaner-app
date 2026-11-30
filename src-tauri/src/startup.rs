@@ -21,6 +21,8 @@ pub enum StartupMode {
     /// Scheduled run of one profile, without window.
     ScheduledClean {
         profile_id: String,
+        /// 0 for the scheduled run; 1 and up for the retries of a postponed one.
+        attempt: u8,
     },
     /// Elevated scheduled run; only the elevated task starts it.
     ElevatedClean {
@@ -129,6 +131,15 @@ pub fn parse_startup_args(args: &[String]) -> StartupMode {
         [SCHEDULED_VERB, "--profile", id] if is_valid_profile_id(id) => {
             StartupMode::ScheduledClean {
                 profile_id: (*id).to_string(),
+                attempt: 0,
+            }
+        }
+        [SCHEDULED_VERB, "--profile", id, "--retry", attempt @ ("1" | "2" | "3" | "4")]
+            if is_valid_profile_id(id) =>
+        {
+            StartupMode::ScheduledClean {
+                profile_id: (*id).to_string(),
+                attempt: attempt.parse().unwrap_or(0),
             }
         }
         [SCHEDULED_VERB, "--profile", id, "--elevated", "--plan", plan]
@@ -280,9 +291,19 @@ mod tests {
         assert_eq!(
             parse(&["--scheduled-clean", "--profile", &profile_id]),
             StartupMode::ScheduledClean {
-                profile_id: profile_id.clone()
+                profile_id: profile_id.clone(),
+                attempt: 0
             }
         );
+        for (text, attempt) in [("1", 1), ("4", 4)] {
+            assert_eq!(
+                parse(&["--scheduled-clean", "--profile", "p", "--retry", text]),
+                StartupMode::ScheduledClean {
+                    profile_id: "p".to_string(),
+                    attempt
+                }
+            );
+        }
         let elevated = [
             "--scheduled-clean",
             "--profile",
@@ -307,6 +328,11 @@ mod tests {
             vec!["--scheduled-clean", "--profile", "../x"],
             vec!["--scheduled-clean", "--profile", "p", "--drive", "C:"],
             vec!["--scheduled-clean", "--profile", "p", "--elevated"],
+            vec!["--scheduled-clean", "--profile", "p", "--retry"],
+            vec!["--scheduled-clean", "--profile", "p", "--retry", "0"],
+            vec!["--scheduled-clean", "--profile", "p", "--retry", "5"],
+            vec!["--scheduled-clean", "--profile", "p", "--retry", "01"],
+            vec!["--scheduled-clean", "--profile", "../x", "--retry", "1"],
             vec![
                 "--register-elevated-task",
                 "--user-sid",

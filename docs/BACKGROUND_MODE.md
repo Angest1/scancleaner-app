@@ -31,6 +31,7 @@ Cuando se dispara una tarea:
 | Ventana o bandeja | La app: el proceso de la tarea le delega la ejecución por IPC y espera su resultado |
 | Cerrada | El propio proceso de la tarea, sin interfaz |
 | Otra ejecución en curso | Nadie: sale con código 5 |
+| Hay un juego en curso | Nadie: sale con código 6 y deja un reintento |
 | Elevada | Nadie: no sirve el pipe y la tarea termina con error. Ya era así antes de la bandeja |
 
 El detalle de la limpieza está en [SCHEDULED_CLEANUP.md](SCHEDULED_CLEANUP.md).
@@ -82,6 +83,17 @@ Se comprueban con la verificación de deriva (cada 60 s), solo en la bandeja y s
 - Una unidad más pequeña que el límite en GB usa solo el porcentaje; si no, siempre estaría «baja».
 - Una alerta por unidad cada 24 h, salvo que el espacio libre baje otros 5 puntos.
 - «No molestar» lo aplica Windows a las notificaciones.
+
+## Con un juego en curso
+
+Solo en la bandeja, y con la misma detección que la limpieza programada. El estado se pregunta como mucho cada 5 segundos y solo si hay algo pendiente.
+
+- **Reconciliación:** se pausan los lotes de prioridad media y baja. Siguen los que causaste tú. Nada se pierde: quedan en la cola hasta que termina el juego. Una unidad que acumula más de 256 rutas se procesa igualmente, con E/S de fondo.
+- **Alertas de espacio:** no se muestran ni se marcan. Si al terminar el juego la unidad sigue baja, avisa la siguiente comprobación.
+- **Estimación de lo recuperable:** espera.
+- **Notificaciones de limpiezas:** solo las que terminan con error. El resto queda en el historial.
+
+Las notificaciones que responden a algo que acabas de pedir (menú de la bandeja, primer aviso al cerrar) no cambian.
 
 ## Iniciar con Windows
 

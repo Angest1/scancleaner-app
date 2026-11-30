@@ -35,6 +35,8 @@ src-tauri/src/scheduled/evaluate.rs       qué limpiaría un perfil (vista previ
 src-tauri/src/scheduled/runner.rs         ejecución desatendida sobre el pipeline existente
 src-tauri/src/scheduled/elevated.rs       tarea elevada: ubicación, plan y borrado por identificador
 src-tauri/src/scheduled/profile.rs        perfiles, validación y promociones
+src-tauri/src/gaming/cleaning.rs          reglas gaming, sus candidatos y su plan
+src-tauri/src/gaming/activity.rs          juego en curso como proceso bloqueante
 src-tauri/src/apps/preinstalled.rs        apps preinstaladas: bloqueos y desinstalación por usuario
 src-tauri/src/deletion/fast_delete.rs     staging y borrado paralelo
 src-tauri/src/deletion/queue.rs           trabajos en segundo plano
@@ -63,6 +65,8 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 - `promovidaEn` solo lo escribe `promote_rule`; guardar un perfil conserva el valor almacenado. Nunca se promueve en lote.
 - Una ejecución desatendida no mata procesos, no lanza `preCommands` y no sustituye una herramienta oficial ausente por un borrado.
 - Las reglas `scheduledRules` de `rules.json` no entran en el catálogo manual.
+- Las `gamingRules` tampoco. Las `enabled` entran en `ScheduledCatalog`, `automatic_gate` exige además un build probado de esta familia de Windows (`tried_here`) y ningún perfil por defecto las incluye. En Gaming se cargan solo con `enabled`, fuente oficial legible y un build probado de la misma familia de Windows. Todas listan `juego en curso` en `blockingProcesses` y nunca se preseleccionan.
+- Gaming reutiliza `pending_dev_plans` y `cmd_dev_execute`; no tiene ejecutor propio. Un juego nunca es un candidato: solo se lista.
 - `stop_signal::request()` es del proceso entero y no se deshace: se pide al salir. Los ejecutores lo miran entre ítems y dejan los restantes intactos.
 - Toda ejecución dentro de la app se anuncia con `begin_cleaning`; si no, «Salir» no sabría que hay una en curso.
 - Limpieza rápida: solo reglas seguras sin administrador ni promociones, y solo con una clave de un uso o la confirmación en la ventana.
@@ -99,6 +103,9 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 - Añadir una regla a `rules.json` no basta: revisa `validate_dev_rule_and_command` y añade un caso a `src-tauri/tests/dev_cleaner_tests.rs`.
 - El tamaño del plan no es el espacio liberado (hardlinks, sparse, compresión, VHDX de Docker).
 - Para una fuente nueva de candidatos: plan, `validate_target_path`, log, medición y prueba en sandbox, en ese orden.
+
+- Juego en curso: `StopGuard` pospone la limpieza desatendida (`RunOutcome::Pospuesta`, código 6) y `scheduled/retry.rs` registra `retry.<id>`. `GameAwareRunner` es otra cosa: bloquea las reglas gaming, también en «Ejecutar ahora». Un runner nuevo que evalúe reglas lo necesita.
+- `Conditions` viaja en los argumentos de la tarea elevada: un campo nuevo no se escribe con su valor por defecto (`skip_serializing_if`), o todas las tareas elevadas existentes dejan de coincidir.
 
 ## Upstream candidates
 

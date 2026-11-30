@@ -1351,5 +1351,176 @@
       },
       "comoRegenerar": "Los IDE crean logs nuevos al iniciar."
     }
+  ],
+  "gamingRules": [
+    {
+      "id": "gaming-nvidia-shader-cache",
+      "nombre": "Caché de shaders de NVIDIA",
+      "categoria": "Gaming",
+      "tipo": "cache-global",
+      "ubicacion": {
+        "envFallback": ["%LOCALAPPDATA%\\NVIDIA\\DXCache", "%LOCALAPPDATA%\\NVIDIA\\GLCache"],
+        "specialDetector": "dir_contents"
+      },
+      "deteccion": {
+        "requiredMarkers": [],
+        "requireGitIgnoredIfRepo": false,
+        "requireProjectAgeDays": false
+      },
+      "nivel": "revisar",
+      "metodo": {
+        "tipo": "papelera",
+        "allowRecycleBinOption": true
+      },
+      "precondiciones": {
+        "blockingProcesses": ["juego en curso"],
+        "preCommands": [],
+        "requiresAdmin": false
+      },
+      "rutasAfectadas": ["%LOCALAPPDATA%\\NVIDIA\\DXCache", "%LOCALAPPDATA%\\NVIDIA\\GLCache"],
+      "comoRegenerar": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos. El tamaño máximo se controla en «Shader Cache Size» del panel del driver; ScanCleaner no lo cambia.",
+      "enabled": false,
+      "todo": "TODO: verificar en un equipo con GPU NVIDIA (DXCache, GLCache y LocalLow\\NVIDIA\\PerDriverVersion\\DXCache). El artículo oficial no se pudo leer directamente (403) y pide apagar antes «Shader Cache Size» y reiniciar.",
+      "fuentes": [
+        {
+          "tipo": "oficial",
+          "titulo": "NVIDIA Support: borrar la caché de shaders",
+          "url": "https://nvidia.custhelp.com/app/answers/detail/a_id/5735",
+          "soloIndice": true,
+          "nota": "Vista solo a través del índice de búsqueda; la página rechaza la lectura automática (403)."
+        }
+      ],
+      "verificado": {
+        "fecha": "2026-11-30",
+        "builds": []
+      }
+    },
+    {
+      "id": "gaming-intel-shader-cache",
+      "nombre": "Caché de shaders de Intel",
+      "categoria": "Gaming",
+      "tipo": "cache-global",
+      "ubicacion": {
+        "envFallback": ["%USERPROFILE%\\AppData\\LocalLow\\Intel\\ShaderCache"],
+        "specialDetector": "dir_contents"
+      },
+      "deteccion": {
+        "requiredMarkers": [],
+        "requireGitIgnoredIfRepo": false,
+        "requireProjectAgeDays": false
+      },
+      "nivel": "revisar",
+      "metodo": {
+        "tipo": "papelera",
+        "allowRecycleBinOption": true
+      },
+      "precondiciones": {
+        "blockingProcesses": ["juego en curso"],
+        "preCommands": [],
+        "requiresAdmin": false
+      },
+      "rutasAfectadas": ["%USERPROFILE%\\AppData\\LocalLow\\Intel\\ShaderCache"],
+      "comoRegenerar": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos.",
+      "enabled": false,
+      "todo": "TODO: verificar en un equipo con GPU Intel. El artículo oficial da la ruta solo para un juego concreto.",
+      "fuentes": [
+        {
+          "tipo": "oficial",
+          "titulo": "Intel Support 000100668",
+          "url": "https://www.intel.com/content/www/us/en/support/articles/000100668.html",
+          "nota": "Artículo específico de un juego."
+        }
+      ],
+      "verificado": {
+        "fecha": "2026-11-30",
+        "builds": []
+      }
+    },
+    {
+      "id": "gaming-steam-shader-cache",
+      "nombre": "Caché de shaders de Steam por juego",
+      "categoria": "Gaming",
+      "tipo": "cache-global",
+      "ubicacion": {
+        "specialDetector": "steam_shader_cache"
+      },
+      "deteccion": {
+        "requiredMarkers": [],
+        "requireGitIgnoredIfRepo": false,
+        "requireProjectAgeDays": false
+      },
+      "nivel": "revisar",
+      "metodo": {
+        "tipo": "papelera",
+        "allowRecycleBinOption": true
+      },
+      "precondiciones": {
+        "blockingProcesses": ["juego en curso", "steam.exe"],
+        "preCommands": [],
+        "requiresAdmin": false
+      },
+      "rutasAfectadas": [],
+      "comoRegenerar": "Borrar estos cachés obliga a recompilar los shaders; los juegos pueden tener tirones la primera vez. Recomendado solo tras actualizar el driver de la GPU o ante problemas gráficos.",
+      "enabled": false,
+      "todo": "TODO: verificar. No hay artículo oficial de Valve sobre el borrado manual de steamapps\\shadercache; solo incidencias en su GitHub. Sin fuente oficial no se habilita.",
+      "fuentes": [
+        {
+          "tipo": "contraste",
+          "titulo": "ValveSoftware/steam-for-linux, incidencia 7533",
+          "url": "https://github.com/ValveSoftware/steam-for-linux/issues/7533",
+          "nota": "Repositorio de Valve, pero contenido de usuarios y de Linux."
+        }
+      ],
+      "verificado": {
+        "fecha": "2026-11-30",
+        "builds": []
+      }
+    },
+    {
+      "id": "gaming-epic-webcache",
+      "nombre": "Caché web del launcher de Epic Games",
+      "categoria": "Gaming",
+      "tipo": "cache-global",
+      "ubicacion": {
+        "envFallback": [
+          "%LOCALAPPDATA%\\EpicGamesLauncher\\Saved\\webcache",
+          "%LOCALAPPDATA%\\EpicGamesLauncher\\Saved\\webcache_4147",
+          "%LOCALAPPDATA%\\EpicGamesLauncher\\Saved\\webcache_4430"
+        ],
+        "specialDetector": "dir_contents"
+      },
+      "deteccion": {
+        "requiredMarkers": [],
+        "requireGitIgnoredIfRepo": false,
+        "requireProjectAgeDays": false
+      },
+      "nivel": "revisar",
+      "metodo": {
+        "tipo": "papelera",
+        "allowRecycleBinOption": true
+      },
+      "precondiciones": {
+        "blockingProcesses": ["juego en curso", "epicgameslauncher.exe"],
+        "preCommands": [],
+        "requiresAdmin": false
+      },
+      "rutasAfectadas": ["%LOCALAPPDATA%\\EpicGamesLauncher\\Saved"],
+      "comoRegenerar": "El launcher recrea su caché web al abrirse y puede pedir iniciar sesión de nuevo.",
+      "enabled": false,
+      "todo": "TODO: verificar en un equipo con el launcher de Epic Games instalado.",
+      "fuentes": [
+        {
+          "tipo": "oficial",
+          "titulo": "Epic Games Support: vaciar la webcache del launcher",
+          "url": "https://www.epicgames.com/help/c-202300000001636/a202300000013316",
+          "soloIndice": true,
+          "nota": "Vista solo a través del índice de búsqueda; la página rechaza la lectura automática (403)."
+        }
+      ],
+      "verificado": {
+        "fecha": "2026-11-30",
+        "builds": []
+      }
+    }
   ]
 }

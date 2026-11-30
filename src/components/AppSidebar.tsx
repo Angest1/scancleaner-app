@@ -2,6 +2,7 @@ import {
   AppWindow,
   Code2,
   FolderTree,
+  Gamepad2,
   History,
   Home,
   PackageMinus,
@@ -34,6 +35,7 @@ const NAV_GROUPS: {
     items: [
       { id: "cleaner", label: "Limpieza segura", icon: Sparkles },
       { id: "dev_cleaner", label: "Limpieza Dev", icon: Code2 },
+      { id: "gaming", label: "Gaming", icon: Gamepad2 },
       { id: "apps", label: "Aplicaciones", icon: AppWindow },
       { id: "preinstalled", label: "Apps preinstaladas", icon: PackageMinus },
     ],

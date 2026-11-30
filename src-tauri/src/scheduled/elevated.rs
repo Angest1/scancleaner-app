@@ -164,7 +164,13 @@ pub fn task_arguments(
     let plan = ElevatedPlan {
         nombre: profile.nombre.clone(),
         reglas: admin_rules(profile, catalog),
-        condiciones: profile.condiciones.clone(),
+        // The elevated task is never tried again by itself: changing the retries of the profile
+        // must not force the user to create it again.
+        condiciones: Conditions {
+            reintento_min: Conditions::default().reintento_min,
+            reintentos_max: Conditions::default().reintentos_max,
+            ..profile.condiciones.clone()
+        },
         unidades: profile.unidades.clone(),
     };
     if plan.reglas.is_empty() {
@@ -506,6 +512,8 @@ fn run_with(
             recycle: &ShellRecycleBin,
             expand: &expand,
             drives: fixed_drives(),
+            // Every gaming rule works without administrator.
+            steam_root: None,
             now_ts: chrono::Utc::now().timestamp(),
         },
         executor: &executor,
@@ -567,6 +575,10 @@ mod tests {
         let back = profile_from_plan(&p.id, hex).unwrap();
         let ids: Vec<&str> = back.reglas.iter().map(|r| r.rule_id.as_str()).collect();
         assert_eq!(ids, ["sys-win-temp"]);
+        // Retries are not part of the elevated task: changing them must not ask for UAC again.
+        p.condiciones.reintento_min = 60;
+        p.condiciones.reintentos_max = 0;
+        assert_eq!(task_arguments(&p, &catalog).unwrap(), args);
         assert!(profile_from_plan("x", "zz").is_err());
         assert!(profile_from_plan("x", "7b7d").is_err());
     }

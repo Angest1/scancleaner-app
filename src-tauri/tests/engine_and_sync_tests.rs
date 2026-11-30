@@ -989,6 +989,39 @@ fn reconciliation_queue_coalesces_debounces_ignores_index_dir_and_prioritizes() 
 }
 
 #[test]
+fn during_a_game_only_what_the_user_caused_is_reconciled() {
+    let mut q = ReconciliationQueue::new(Duration::ZERO, PathBuf::from(r"Z:\indice"));
+    let t0 = Instant::now();
+    let request = |volume: &str, path: String, priority| ReconcileRequest {
+        volume: volume.to_string(),
+        paths: vec![PathBuf::from(path)],
+        origin: ReconcileOrigin::DirWatcher,
+        priority,
+    };
+    let (high, medium, low) = (
+        ReconcilePriority::High,
+        ReconcilePriority::Medium,
+        ReconcilePriority::Low,
+    );
+    q.enqueue(request(r"C:\", r"C:\a".to_string(), low), t0);
+    q.enqueue(request(r"D:\", r"D:\a".to_string(), medium), t0);
+    q.enqueue(request(r"E:\", r"E:\a".to_string(), high), t0);
+    assert_eq!(q.pop_urgent(t0).unwrap().priority, high);
+    assert!(q.pop_urgent(t0).is_none());
+    // Nothing is lost: it is all there when the game ends.
+    assert_eq!(q.pending_count(), 2);
+
+    // A volume that gathers too much does not grow without end.
+    for i in 0..256 {
+        q.enqueue(request(r"C:\", format!(r"C:\dir{i}"), low), t0);
+    }
+    assert_eq!(q.pop_urgent(t0).unwrap().paths.len(), 257);
+    assert!(q.pop_urgent(t0).is_none());
+    assert_eq!(q.pop_ready(t0).unwrap().priority, medium);
+    assert!(q.pop_ready(t0).is_none());
+}
+
+#[test]
 fn triggers_uninstall_drift_freed_space_and_device_unitmask() {
     // 1. Simulated uninstaller that relaunches from %TEMP%: stays registered for 3 polls, then vanishes
     let sandbox = TempDir::new().unwrap();

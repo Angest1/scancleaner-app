@@ -16,6 +16,7 @@ pub enum RuleCategory {
     IDE,
     Sistema,
     Testing,
+    Gaming,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,6 +109,50 @@ pub struct DevRule {
     #[serde(default)]
     pub rutas_afectadas: Vec<String>,
     pub como_regenerar: String,
+    /// A rule waiting for verification stays in the catalog but is never offered.
+    #[serde(default = "enabled_by_default")]
+    pub enabled: bool,
+    /// What is still to be verified when `enabled` is false.
+    #[serde(default)]
+    pub todo: Option<String>,
+    #[serde(default)]
+    pub fuentes: Vec<Source>,
+    #[serde(default)]
+    pub verificado: Option<Verification>,
+}
+
+fn enabled_by_default() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SourceKind {
+    Oficial,
+    Contraste,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Source {
+    pub tipo: SourceKind,
+    pub titulo: String,
+    pub url: String,
+    /// Seen only through a search index: not enough on its own.
+    #[serde(default)]
+    pub solo_indice: bool,
+    #[serde(default)]
+    pub nota: Option<String>,
+}
+
+/// When and on which Windows builds the routes, links and state readings were tried.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Verification {
+    pub fecha: String,
+    /// `19045.6466` style. Empty: sources read, nothing tried on a real system.
+    #[serde(default)]
+    pub builds: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -129,6 +174,9 @@ pub struct DevRulesCatalog {
     /// Pruning rules that only the scheduled cleanup offers (`scheduled::rules`).
     #[serde(default)]
     pub scheduled_rules: Vec<DevRule>,
+    /// Rules of the Gaming section (`gaming::cleaning`).
+    #[serde(default)]
+    pub gaming_rules: Vec<DevRule>,
 }
 
 impl DevRulesCatalog {

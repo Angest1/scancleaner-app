@@ -1,6 +1,7 @@
 //! Task Scheduler tasks derived from the configuration: what each one must look like, and how
 //! the registered ones are kept in line. The COM calls live in `tasks_com`.
 
+use chrono::NaiveDateTime;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -9,6 +10,15 @@ use super::rules::ScheduledCatalog;
 
 const USER_PREFIX: &str = "clean.";
 const ELEVATED_PREFIX: &str = "admin.";
+const RETRY_PREFIX: &str = "retry.";
+
+/// Replaces the schedule: the task starts once and the Task Scheduler deletes it afterwards.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunOnce {
+    pub at: NaiveDateTime,
+    /// Local time after which it no longer starts and is deleted.
+    pub expires: NaiveDateTime,
+}
 
 /// Everything the app sets on a task. `tasks_com` applies it literally.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +29,7 @@ pub struct TaskSpec {
     pub arguments: String,
     pub enabled: bool,
     pub schedule: Schedule,
+    pub run_once: Option<RunOnce>,
     pub user_sid: String,
     /// "Run with highest privileges".
     pub highest_privileges: bool,
@@ -45,6 +56,10 @@ pub fn elevated_task_name(profile_id: &str) -> String {
     format!("{ELEVATED_PREFIX}{profile_id}")
 }
 
+pub fn retry_task_name(profile_id: &str) -> String {
+    format!("{RETRY_PREFIX}{profile_id}")
+}
+
 pub fn user_task_arguments(profile_id: &str) -> String {
     format!("--scheduled-clean --profile {profile_id}")
 }
@@ -58,6 +73,7 @@ pub fn user_task(profile: &CleanProfile, exe: &Path, user_sid: &str) -> TaskSpec
         arguments: user_task_arguments(&profile.id),
         enabled: !profile.pausado,
         schedule: profile.programacion.clone(),
+        run_once: None,
         user_sid: user_sid.to_string(),
         highest_privileges: false,
         start_when_available: true,
@@ -71,6 +87,27 @@ pub fn user_task(profile: &CleanProfile, exe: &Path, user_sid: &str) -> TaskSpec
         multiple_instances_ignore_new: true,
         priority: 7,
         sddl: None,
+    }
+}
+
+/// Same conditions as the user task, once, at `at`.
+pub fn retry_task(
+    profile: &CleanProfile,
+    exe: &Path,
+    user_sid: &str,
+    attempt: u8,
+    at: NaiveDateTime,
+    expires: NaiveDateTime,
+) -> TaskSpec {
+    TaskSpec {
+        name: retry_task_name(&profile.id),
+        description: format!(
+            "ScanCleaner: reintento de la limpieza programada «{}», pospuesta por un juego.",
+            profile.nombre
+        ),
+        arguments: format!("{} --retry {attempt}", user_task_arguments(&profile.id)),
+        run_once: Some(RunOnce { at, expires }),
+        ..user_task(profile, exe, user_sid)
     }
 }
 
@@ -158,6 +195,11 @@ pub fn sync_tasks(
         let keep = wanted.iter().any(|p| {
             task.name == user_task_name(&p.id)
                 || (p.tarea_elevada && task.name == elevated_task_name(&p.id))
+                // A pending retry survives a restart of the app, unless it has no reason left.
+                || (task.name == retry_task_name(&p.id)
+                    && !p.pausado
+                    && p.condiciones.reintentos_max > 0
+                    && same_path(&task.exe, exe))
         });
         if keep {
             continue;

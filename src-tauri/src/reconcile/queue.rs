@@ -116,6 +116,9 @@ pub fn coalesce_paths(paths: &[PathBuf], ignored_index_dir: &Path) -> Vec<PathBu
     kept_paths
 }
 
+/// Paths a paused volume may gather; each new one is compared with all of them.
+const PAUSED_PATHS_MAX: usize = 256;
+
 struct PendingVolumeSlot {
     paths: Vec<PathBuf>,
     priority: ReconcilePriority,
@@ -171,8 +174,24 @@ impl ReconciliationQueue {
 
     /// Pops the highest-priority volume batch whose debounce window (and any retry backoff) has elapsed.
     pub fn pop_ready(&mut self, now: Instant) -> Option<CoalescedBatch> {
+        self.pop(now, |_| true)
+    }
+
+    /// Same, while low-priority work is paused: only what the user caused, and volumes that
+    /// gathered too much to keep waiting.
+    pub fn pop_urgent(&mut self, now: Instant) -> Option<CoalescedBatch> {
+        self.pop(now, |slot| {
+            slot.priority == ReconcilePriority::High || slot.paths.len() > PAUSED_PATHS_MAX
+        })
+    }
+
+    fn pop(
+        &mut self,
+        now: Instant,
+        wanted: impl Fn(&PendingVolumeSlot) -> bool,
+    ) -> Option<CoalescedBatch> {
         let mut ready_candidates: BTreeMap<(ReconcilePriority, String), ()> = BTreeMap::new();
-        for (vol, slot) in &self.slots {
+        for (vol, slot) in self.slots.iter().filter(|(_, s)| wanted(s)) {
             if let Some(&(retry_ts, _)) = self.retry_after.get(vol) {
                 if now < retry_ts {
                     continue;
