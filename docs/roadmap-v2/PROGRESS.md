@@ -4,7 +4,7 @@ Rama de integración: `roadmap/v2`
 
 | Orden | Fase | Rama | Agente | Estado | Commit de merge | Notas / TODO: verificar |
 |---|---|---|---|---|---|---|
-| 1 | P1-02 Búsqueda y filtros | `phase/p1-02-busqueda` | phase-implementer | en revisión (ronda 2) | | Usuario: oculto/sistema en el índice, `regex` directa y PROTOCOL_VERSION 4. Pendiente: `cmd_save_app_settings` puede pisar `saved_searches`; orden por ruta agrupa por carpeta |
+| 1 | P1-02 Búsqueda y filtros | `phase/p1-02-busqueda` | phase-implementer | completada | `87cf763` | 12 TODO: verificar (ver Registro) |
 | 2 | P1-01 Duplicados | `phase/p1-01-duplicados` | phase-implementer-opus | pendiente | | |
 | 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | pendiente | | |
 | 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | pendiente | | |
@@ -30,3 +30,14 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 - Autorizado por el usuario: alias de tipo para clippy (`23b4796`) y test de clientes mudos robusto ante carga (`11acfc3`; causa probable: arranque lento de hilos con la CPU saturada, deducida por reproducción).
 - Las 11 comprobaciones pasan: Vitest 79/79; `cargo test` 263 correctos, 0 fallos, 4 ignorados.
 - Decisión del usuario: `soon()` se queda en 4 s en `service_pipe_tests.rs`. Ampliarlo a 10 s dejaba de detectar fallos inyectados. Inestable conocido solo con CPU saturada (1 de 9 con 8 procesos de carga): `authorized_client_is_served_repeatedly` y `oversized_truncated_and_unknown_frames_are_rejected`; si falla, repetir y anotar.
+
+### 2026-12-01 — P1-02 Búsqueda y filtros: completada (merge `87cf763`)
+- CI en la rama: las 11 comprobaciones pasan (Vitest 137; `cargo test` 333 correctos, 0 fallos, 4 ignorados). Tras el merge: build, Vitest y `cargo test` en verde.
+- Decisiones del usuario: atributos oculto/sistema en el índice (`SNAPSHOT_VERSION` 2), `regex` directa, `PROTOCOL_VERSION` 4 con aviso de servicio antiguo, matcher de protección de la búsqueda aislado en `protection/ui.rs`.
+- Revisión: 6 bloqueantes en la primera, 2 en la segunda, 0 en la última.
+- Métricas (índice sintético de 1,05 M nodos, i3-10100F, 8 hilos): `docs/PERFORMANCE.md`. La revisión midió 89–107 ms para «e» ordenado por ruta antes de la última optimización; con 1 hilo varias consultas superan 100 ms.
+- TODO: verificar (12): Ctrl+F empaquetado; UI en claro/oscuro; CSP empaquetada; exportar con diálogo nativo; eliminar de extremo a extremo con ruta protegida; Windows 11; reescaneo real desde snapshot v1; reinstalación real sobre el servicio antiguo; atributos en MFT real; rendimiento con 1 M real; coste real en el escaneo; tiempo real de la protección por página (10 000 filas solo < 5 s por test).
+- No bloqueantes pendientes: `cmd_save_app_settings` puede pisar `saved_searches`; el orden por ruta agrupa por carpeta y luego nombre; aviso de servicio antiguo oculto en el banner general si hay otra observación; pipes v1/v2 no avisan; comentarios mal situados en `service/pipe.rs` y `ipc.ts:243`; `positions_of_paths` reconstruye rutas con locks de lectura; identidad de abuelo reciclado sin test; acciones deshabilitadas si expira sin refresco (falla seguro); test de cancelación dependiente de tiempos; sin USN no se ven cambios posteriores de atributos.
+
+### 2026-12-01 — Cambio de ritmo pedido por el usuario
+- Tope de 1 hora por fase; si no cabe, parar y preguntar. Revisión corta (solo bloqueantes, por lectura) en todas las fases, confirmado por el usuario. Sin optimizaciones, benchmarks ni inyección de fallos que la fase no exija.
