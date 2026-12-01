@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "discord",
+  "nombre": "Discord",
+  "mantenedores": ["Angest1"],
+  "deteccion": {
+    "carpetas": ["%LOCALAPPDATA%\\Discord", "%APPDATA%\\discord"],
+    "ejecutables": [],
+    "desinstalar": ["Discord"]
+  },
+  "carpetasApp": ["%APPDATA%\\discord"],
+  "limpiadores": [
+    {
+      "id": "discord-cache",
+      "nombre": "[[community.discord-cache.name]]",
+      "rutas": [
+        "%APPDATA%\\discord\\Cache",
+        "%APPDATA%\\discord\\Code Cache",
+        "%APPDATA%\\discord\\GPUCache",
+        "%APPDATA%\\discord\\DawnGraphiteCache",
+        "%APPDATA%\\discord\\DawnWebGPUCache",
+        "%APPDATA%\\discord\\GrShaderCache",
+        "%APPDATA%\\discord\\ShaderCache"
+      ],
+      "nivel": "revisar",
+      "procesos": ["Discord.exe"],
+      "queSePierde": "[[community.discord-cache.loses]]",
+      "evidencia": {
+        "texto": "[[community.discord-cache.evidence]]",
+        "fecha": "2026-12-01",
+        "builds": ["19045.6466"]
+      }
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 pub mod background;
+pub mod community;
 pub mod duplicates;
 pub mod export;
 pub mod gaming;

@@ -7,6 +7,7 @@ pub mod cleaner;
 pub mod cli;
 #[cfg(feature = "gui")]
 pub mod commands;
+pub mod community;
 pub mod deletion;
 #[cfg(feature = "gui")]
 mod desktop;
@@ -15,7 +16,6 @@ pub mod diagnostics;
 pub mod duplicates;
 pub mod elevation;
 pub mod export;
-#[cfg(feature = "gui")]
 pub mod gaming;
 pub mod history;
 pub mod i18n;

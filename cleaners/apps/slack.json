@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "slack",
+  "nombre": "Slack",
+  "mantenedores": ["Angest1"],
+  "deteccion": {
+    "carpetas": ["%APPDATA%\\Slack", "%LOCALAPPDATA%\\slack"],
+    "ejecutables": [],
+    "desinstalar": ["Slack"]
+  },
+  "carpetasApp": ["%APPDATA%\\Slack"],
+  "limpiadores": [
+    {
+      "id": "slack-cache",
+      "nombre": "[[community.slack-cache.name]]",
+      "rutas": [
+        "%APPDATA%\\Slack\\Cache",
+        "%APPDATA%\\Slack\\Code Cache",
+        "%APPDATA%\\Slack\\GPUCache"
+      ],
+      "nivel": "revisar",
+      "procesos": ["slack.exe"],
+      "queSePierde": "[[community.slack-cache.loses]]",
+      "evidencia": {
+        "texto": "[[community.slack-cache.evidence]]",
+        "fecha": "2026-12-01",
+        "builds": []
+      },
+      "enabled": false,
+      "todo": "TODO: verificar en un equipo con Slack instalado (carpetas esperadas por analogía con otras apps Chromium; no vistas)."
+    }
+  ]
+}
