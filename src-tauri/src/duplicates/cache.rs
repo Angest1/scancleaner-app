@@ -49,15 +49,16 @@ impl HashCache {
             return None;
         }
         let records = body.strip_prefix(MAGIC)?;
-        if records.len() % RECORD != 0 {
+        let (records, rest) = records.as_chunks::<RECORD>();
+        if !rest.is_empty() {
             return None;
         }
         let u64_at =
             |r: &[u8], i: usize| Some(u64::from_le_bytes(r.get(i..i + 8)?.try_into().ok()?));
         let u128_at =
             |r: &[u8], i: usize| Some(u128::from_le_bytes(r.get(i..i + 16)?.try_into().ok()?));
-        let mut entries = HashMap::with_capacity(records.len() / RECORD);
-        for r in records.chunks_exact(RECORD) {
+        let mut entries = HashMap::with_capacity(records.len());
+        for r in records {
             let key = FileKey {
                 volume: u64_at(r, 0)?,
                 id: u128_at(r, 8)?,
