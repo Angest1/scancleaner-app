@@ -12,7 +12,7 @@ Rama de integración: `roadmap/v2`
 | 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | completada | `cfff816` | 7 TODO: verificar (ver Registro) |
 | 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | completada | `252ce22` | 3 TODO: verificar (ver Registro) |
 | 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | completada | `4581aed` | 4 TODO: verificar (ver Registro) |
-| 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | pendiente | | |
+| 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | en revisión (ronda 1) | | Usuario: symlinks y junctions rotos solo se listan |
 | 10 | P2-02 Descargas viejas | `phase/p2-02-descargas` | phase-implementer | pendiente | | |
 | 11 | P2-04 Vista previa | `phase/p2-04-vista-previa` | phase-implementer | pendiente | | |
 

@@ -28,6 +28,8 @@ src-tauri/src/cleaner/executor.rs         plan, Papelera (IFileOperation), ejecu
 src-tauri/src/cleaner/detectors.rs        candidatos y navegadores en ejecución
 src-tauri/src/search/                     la búsqueda solo lee el índice; no borra (ver regla)
 src-tauri/src/duplicates/                 duplicados: escaneo, regla de la última copia y hardlinks
+src-tauri/src/empties/                    vacíos y enlaces rotos: escaneo del índice, política de exclusión y revalidación en disco
+src-tauri/src/commands/empties.rs         planes de elementos vacíos y paso al pipeline
 src-tauri/src/commands/duplicates.rs      planes de duplicados y paso al pipeline
 src-tauri/src/dev_cleaner/executor.rs     plan y ejecución de Limpieza Dev
 src-tauri/src/dev_cleaner/blacklist.rs    lista "nunca" y validación de reglas y comandos
@@ -64,6 +66,7 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 - `validate_target_path` comprueba la forma léxica y la canónica, y termina en `is_protected_default`. Es la única puerta: ningún camino nuevo puede saltársela, tampoco los de segundo plano.
 - La búsqueda global (`src-tauri/src/search/`) nunca borra ni protege por su cuenta: muestra también las rutas protegidas (`isProtected`) y entrega lo seleccionado a la vista previa de limpieza normal (`cmd_preview_cleanup`), donde `validate_target_path` las bloquea. Las marcas del árbol y el candado de cada fila (que sale del motor de protección en cada página) son solo para mostrar; la puerta sigue siendo `validate_target_path`.
 - Duplicados: de cada grupo siempre queda una copia. `select::choose` lo exige al planear y `select::verify` lo repite al ejecutar, byte a byte, con la copia conservada abierta sin permitir escribirla ni borrarla hasta que acaba el pipeline. Un hash (o su caché) nunca autoriza un borrado. El plan vive en `DuplicatesState`; solo lo aprobado pasa por `pending_plans` a `cmd_execute_cleanup`.
+- Vacíos y enlaces (`empties`): solo se listan carpetas más externas, archivos de 0 bytes y enlaces rotos; `disk::recheck` repite la comprobación en disco al planear y justo antes de borrar (carpeta sin ningún archivo, sin reparse ni placeholder; archivo de 0 bytes sin ADS ni hardlink). Destino no disponible (unidad ausente, extraíble, de red, `subst` o error distinto de «no existe») nunca es roto. Los symlinks y junctions solo se listan: el pipeline no los borra (`exists()` los sigue) y no se ha cambiado.
 - Hardlink: `hardlink::replace` revalida todo y hace enlace temporal + renombrado; nunca borra antes. Solo NTFS, mismo volumen, fuera de sistema y programas, sin enlaces en la ruta ni flujos adicionales.
 - Solo `duplicates::files::open` abre archivos del buscador: mira los atributos antes y nunca lee placeholders ni reparse points.
 - La lista crítica está compilada. El archivo de usuario solo añade entradas; nunca anula una crítica.

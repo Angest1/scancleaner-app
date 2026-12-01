@@ -4,6 +4,7 @@ import {
   Code2,
   CopyCheck,
   FolderTree,
+  FolderX,
   Gamepad2,
   Globe,
   History,
@@ -34,6 +35,7 @@ export type NavPage =
   | "cleaner"
   | "dev_cleaner"
   | "duplicates"
+  | "empties"
   | "gaming"
   | "community"
   | "browsers"
@@ -51,6 +53,7 @@ const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
   { id: "cleaner", label: "nav.cleanerShort", icon: Sparkles },
   { id: "dev_cleaner", label: "nav.devShort", icon: Code2 },
   { id: "duplicates", label: "nav.duplicates", icon: CopyCheck },
+  { id: "empties", label: "nav.empties", icon: FolderX },
   { id: "gaming", label: "nav.gaming", icon: Gamepad2 },
   { id: "community", label: "nav.communityShort", icon: Boxes },
   { id: "browsers", label: "nav.browsersShort", icon: Globe },

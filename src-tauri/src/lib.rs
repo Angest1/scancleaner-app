@@ -18,6 +18,7 @@ pub mod dev_cleaner;
 pub mod diagnostics;
 pub mod duplicates;
 pub mod elevation;
+pub mod empties;
 pub mod export;
 #[cfg(feature = "gui")]
 pub mod gaming;

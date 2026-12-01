@@ -597,6 +597,42 @@
       "refused_other": "{count} copias quedaron como estaban"
     }
   },
+  "empties": {
+    "title": "Elementos vacíos",
+    "subtitle": "Busca carpetas vacías, archivos vacíos y enlaces o accesos directos rotos en tus carpetas y en las raíces de proyectos. No se elige nada por ti y todo se vuelve a comprobar antes de ir a la Papelera.",
+    "markers": "Archivos vacíos que se conservan (nombres separados por comas)",
+    "markersDefault": ".gitkeep, .keep, __init__.py, .nomedia",
+    "scan": "Buscar elementos vacíos",
+    "scanning": "Buscando...",
+    "none": "Nada vacío ni roto",
+    "noneHint": "No hay carpetas vacías, archivos vacíos ni enlaces rotos en tus carpetas.",
+    "summary": "Vacíos: {empty} · Rotos: {broken} · Destino no disponible: {unavailable}.",
+    "truncated": "Se muestran los primeros {shown}.",
+    "skipped_one": "{count} carpeta no está en el índice y se omitió.",
+    "skipped_other": "{count} carpetas no están en el índice y se omitieron.",
+    "selected_one": "{count} seleccionado",
+    "selected_other": "{count} seleccionados",
+    "delete": "Enviar a la Papelera",
+    "select": "Seleccionar {path}",
+    "pointsTo": "Apunta a {target}",
+    "linksNote": "Los enlaces simbólicos y las uniones rotos solo se listan: no se pueden borrar desde aquí.",
+    "changed": "Cambió desde la búsqueda: ya no está vacío ni roto.",
+    "notDeletable": "Este elemento solo se puede listar, no borrar.",
+    "kind": {
+      "folder": "Carpeta",
+      "file": "Archivo",
+      "link": "Enlace",
+      "shortcut": "Acceso directo"
+    },
+    "state": {
+      "broken": "Roto",
+      "unavailable": "Destino no disponible"
+    },
+    "hint": {
+      "link": "Por ahora los enlaces simbólicos y las uniones solo se listan.",
+      "unavailable": "Su destino está en una unidad no disponible, así que no se sabe si está roto."
+    }
+  },
   "elevation": {
     "adminUser": "Administrador ({username})",
     "elevated": "Ejecutando con privilegios elevados",
@@ -685,6 +721,11 @@
       "special": "Es un archivo de sistema, de solo lectura o cifrado, o tiene flujos de datos adicionales.",
       "systemPlace": "Pertenece a Windows o a un programa.",
       "throughLink": "Su ruta atraviesa un enlace."
+    },
+    "empties": {
+      "notIndexed": "Ninguna de las carpetas está en el índice. Espera a que termine de indexar.",
+      "expired": "Los resultados están desactualizados. Vuelve a buscar.",
+      "nothing": "No hay nada que borrar."
     },
     "elevated": {
       "createTask": "No se pudo crear la tarea elevada.",
@@ -1677,6 +1718,7 @@
     "devShort": "Dev",
     "drive": "Unidad: {activeDriveRoot}",
     "duplicates": "Duplicados",
+    "empties": "Elementos vacíos",
     "expandSidebar": "Expandir barra lateral",
     "explorer": "Explorador",
     "gaming": "Gaming",
