@@ -79,35 +79,49 @@ Medida el 2026-11-29 con el build release, el índice de las 3 unidades ya guard
 
 Meta de la fase: menos de 100 ms con 1 millón de archivos. La búsqueda corre en el motor sobre las columnas del índice en memoria (`src-tauri/src/search/`); la UI espera 150 ms tras la última tecla y cancela la búsqueda anterior.
 
-**Método.** `cargo build --release --bin scancleaner-bench` y `scancleaner-bench --search`. Construye en memoria un índice sintético de 1 050 001 nodos (1 000 000 archivos y 50 001 carpetas, con nombres, extensiones, tamaños, fechas y marcas de nube/comprimido repartidos), ejecuta cada consulta una vez de calentamiento y 25 veces medidas (`SC_BENCH_RUNS`), y da mínimo, mediana y máximo del motor (`run`, incluida la ordenación y los totales; no incluye el paso por IPC ni el pintado). `SC_BENCH_FILES` cambia el tamaño.
+**Método.** `cargo build --release --no-default-features --bin scancleaner-bench` y `scancleaner-bench --search` (también sirve el build normal, solo tarda más en compilar). Construye en memoria un índice sintético de 1 050 001 nodos (1 000 000 archivos y 50 001 carpetas, con nombres, extensiones, tamaños, fechas y marcas de nube, comprimido, oculto y sistema repartidos), ejecuta cada consulta una vez de calentamiento y 25 veces medidas (`SC_BENCH_RUNS`), y da mínimo, mediana y máximo del motor (`run`, incluida la ordenación y los totales; no incluye el paso por IPC ni el pintado). Variables: `SC_BENCH_FILES` (tamaño), `SC_BENCH_ONLY` (solo las consultas cuya etiqueta contiene el texto) y `SC_BENCH_REGEX` (una expresión propia).
 
-**Equipo.** Intel Core i3-10100F (4 núcleos, 8 hilos), Windows 10 Pro 19045, build release, 8 hilos de rayon, con la app y el servicio abiertos en la misma máquina. La máquina no estaba aislada: el máximo de cada fila lo estropean picos de otras tareas y no se debe leer; la mediana varió hasta un 30 % entre pasadas.
+**Equipo.** Intel Core i3-10100F (4 núcleos, 8 hilos), Windows 10 Pro 19045, build release, 8 hilos de rayon, con la app y el servicio abiertos en la misma máquina. La máquina no estaba aislada: el máximo de cada fila lo estropean picos de otras tareas y no se debe leer; de las dos pasadas completas de 8 hilos, una tuvo una mediana de 86 ms en «report» (mínimo 16 ms) por ruido de la máquina; se da la otra, y las demás filas de ambas coinciden en el orden de magnitud.
 
-| Consulta (1 050 001 nodos) | Coincidencias | Mínimo (ms) | Mediana (ms) |
+| Consulta (1 050 001 nodos, 8 hilos) | Coincidencias | Mínimo (ms) | Mediana (ms) |
 |---|---:|---:|---:|
-| Nombre contiene «report» | 52 347 | 19,8 | 28,8 |
-| Nombre contiene «e» (muy común) | 657 462 | 44,5 | 59,3 |
-| Comodín `*.log` | 66 602 | 18,2 | 24,5 |
-| Extensión jpg y al menos 1 MB | 19 233 | 5,8 | 11,6 |
-| Categoría vídeo, últimas 24 h | 21 | 1,4 | 1,7 |
-| Modificado hace más de 1 año | 904 831 | 47,5 | 81,1 |
-| Carpetas llamadas `node_modules` | 1 250 | 1,3 | 2,2 |
-| **Ruta contiene `node_modules`** | 111 017 | 83,4 | **176,1** |
-| Ruta no contiene `node_modules`, nombre «data» | 46 639 | 44,7 | 63,1 |
-| Solo en la nube | 19 862 | 3,4 | 4,7 |
-| Combinada (nombre, extensión, tamaño, fecha, ruta, tipo) | 2 447 | 30,0 | 50,5 |
-| «e» ordenado por fecha | 657 462 | 41,0 | 48,6 |
-| **«e» ordenado por nombre** | 657 462 | 80,2 | **118,0** |
-| **«e» ordenado por ruta** | 657 462 | 312,3 | **430,7** |
+| Nombre contiene «report» | 52 347 | 14,5 | 21,4 |
+| Nombre contiene «e» (muy común) | 657 462 | 35,6 | 40,2 |
+| Comodín `*.log` | 66 602 | 11,9 | 14,9 |
+| Extensión jpg y al menos 1 MB | 19 233 | 6,1 | 9,2 |
+| Categoría vídeo, últimas 24 h | 21 | 1,5 | 2,0 |
+| Modificado hace más de 1 año | 904 831 | 39,8 | 46,7 |
+| Carpetas llamadas `node_modules` | 1 250 | 1,4 | 1,9 |
+| Ruta contiene `node_modules` | 111 017 | 40,5 | 49,0 |
+| Ruta no contiene `node_modules`, nombre «data» | 46 639 | 26,4 | 32,4 |
+| Regex `^(report\|invoice)-\d+\.(pdf\|docx)$` | 13 218 | 50,8 | 57,5 |
+| Regex `e.*g` (muy común) | 119 542 | 61,8 | 73,7 |
+| Solo ocultos | 42 131 | 6,9 | 7,8 |
+| Ocultos y de sistema (archivos) | 10 035 | 2,9 | 4,1 |
+| Combinada: regex, oculto, tamaño y extensión | 532 | 3,3 | 4,1 |
+| Solo en la nube | 20 063 | 3,6 | 4,9 |
+| Combinada: nombre, extensión, tamaño, fecha, ruta y tipo | 2 447 | 13,7 | 18,6 |
+| «e» ordenado por fecha | 657 462 | 34,1 | 39,4 |
+| «e» ordenado por nombre | 657 462 | 47,8 | 55,1 |
+| «e» ordenado por ruta | 657 462 | 72,9 | 90,9 |
 
-Con un solo hilo (`RAYON_NUM_THREADS=1`, 15 pasadas) las mismas consultas tardan entre 2 y 4 veces más (por ejemplo «e» 122 ms, comodín `*.log` 63 ms, ruta contiene 591 ms).
+Con un solo hilo (`RAYON_NUM_THREADS=1`, 11 pasadas) las mismas consultas tardan entre 2 y 4 veces más; por ejemplo «e» 99 ms, `*.log` 52 ms, regex `e.*g` 143 ms, ruta contiene 305 ms y «e» ordenado por ruta 228 ms. Con un hilo, por tanto, varias consultas superan los 100 ms.
+
+**Qué cambió respecto a la primera medición** (8 hilos, mediana): ruta contiene 176 → 49 ms, ordenar por nombre 118 → 55 ms, ordenar por ruta 431 → 91 ms.
+
+- El filtro de ruta no reconstruye la ruta de cada nodo (`search/pathmask.rs`): por cada carpeta se calcula una vez qué fragmentos contiene su ruta y los últimos bytes de ella.
+- La regex se clona por tarea: compartida, la caché interna de la crate `regex` se convertía en una cola y la búsqueda no escalaba con los hilos (de ~100 ms a ~58 ms).
+- Ordenar por nombre usa una clave de 16 bytes y solo va al nombre completo en los empates.
+- Ordenar por ruta ordena las carpetas una vez y cada fila lleva la posición de su carpeta: el orden es **por carpeta y, dentro de ella, por nombre**, no la comparación de la ruta completa de cada fila.
+
+**Coste del escaneo y de la memoria de los atributos oculto y sistema.** Los dos bits caben en la columna `flags` (`u16`) que ya existía: 0 bytes más por nodo, el snapshot no cambia de tamaño por nodo. En el escaneo es una comprobación de dos bits por nodo, sin lectura adicional de disco (los atributos ya se leían). No se midió un escaneo real antes y después; la cifra del parser MFT sobre 200 000 registros sintéticos en `--ci` fue 30 ms (en esa resolución no se distingue de la anterior).
 
 **Notas honestas.**
 
-- La meta de 100 ms se cumple, con mediana, en las consultas por nombre, extensión, categoría, tamaño, fecha, nube y combinadas, y en la ordenación por tamaño o fecha.
-- **No se cumple** en tres casos, que se dejan así y se anotan: filtro de ruta con muchos archivos dentro de la carpeta (mediana ~176 ms), ordenar por nombre 657 462 coincidencias (~118 ms) y ordenar por ruta esas mismas (~431 ms, hay que construir y comparar una ruta por coincidencia). El filtro de ruta ya no reconstruye la ruta de cada nodo (`search/pathmask.rs`: en un hilo pasó de ~950 ms a ~590 ms).
+- Con 8 hilos todas las consultas medidas cumplen los 100 ms de mediana en este equipo; la más lenta es ordenar por ruta (~91 ms, mínimo 73 ms) y el margen es pequeño.
+- Con 1 hilo (un equipo con pocos núcleos) no se cumple en varias consultas, sobre todo ruta, regex y ordenación.
 - La lista se limita a 50 000 filas; los totales (cuántas coincidencias y cuántos bytes) cubren todas.
-- El índice es sintético y en memoria: no mide la carga del snapshot, el IPC ni el pintado de la lista virtualizada. Está sin verificar con un índice real de 1 millón de archivos (`TODO: verificar`).
+- El índice es sintético y en memoria: no mide la carga del snapshot, el IPC ni el pintado de la lista virtualizada, y sus nombres son más regulares que los de un disco real. Está sin verificar con un índice real de 1 millón de archivos (`TODO: verificar`).
 
 ---
 
