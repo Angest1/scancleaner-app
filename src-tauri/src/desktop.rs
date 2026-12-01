@@ -644,6 +644,7 @@ pub fn run() {
         .manage(background_state)
         .manage(commands::search::SearchState::default())
         .manage(commands::duplicates::DuplicatesState::default())
+        .manage(commands::empties::EmptiesState::default())
         .manage(commands::native_tools::NativeToolsState::default())
         .setup(move |app| {
             background::start(app.handle(), start_in_tray);
@@ -711,6 +712,9 @@ pub fn run() {
             commands::duplicates::cmd_duplicates_execute,
             commands::duplicates::cmd_duplicates_hardlink_preview,
             commands::duplicates::cmd_duplicates_hardlink_execute,
+            commands::empties::cmd_empties_scan,
+            commands::empties::cmd_empties_preview,
+            commands::empties::cmd_empties_execute,
             commands::history::cmd_history_overview,
             commands::history::cmd_history_changes,
             commands::history::cmd_history_growth_map,

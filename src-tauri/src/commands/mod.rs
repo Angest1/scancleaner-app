@@ -2,6 +2,7 @@ pub mod background;
 pub mod browsers;
 pub mod community;
 pub mod duplicates;
+pub mod empties;
 pub mod export;
 pub mod gaming;
 pub mod history;
