@@ -2,6 +2,9 @@ import { useCallback, useState } from "react";
 import type { CleanupMode, CleanupPlan, CleanupResult } from "../lib/ipc";
 import { type EmptiesResult, emptiesApi } from "../lib/ipcEmpties";
 
+/** Statuses of an item the pipeline removed. */
+export const REMOVED = ["deleted", "deleted_permanent", "recycled"];
+
 /** The scan, the plan and the execution of the empty items. Nothing is chosen by default. */
 export function useEmpties() {
   const [result, setResult] = useState<EmptiesResult | null>(null);
@@ -56,9 +59,7 @@ export function useEmpties() {
       .then((done) => {
         setOutcome(done);
         const gone = new Set(
-          done.outcomes
-            .filter((o) => o.status === "deleted" || o.status === "recycled")
-            .map((o) => o.path),
+          done.outcomes.filter((o) => REMOVED.includes(o.status)).map((o) => o.path),
         );
         setResult((prev) =>
           prev ? { ...prev, items: prev.items.filter((i) => !gone.has(i.path)) } : prev,

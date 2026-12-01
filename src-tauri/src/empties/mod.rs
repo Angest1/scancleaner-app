@@ -61,3 +61,84 @@ impl Finding {
         }
     }
 }
+
+/// A name Windows reads as another one when it is not written with the `\?\` prefix: it ends in
+/// a dot or a space, is a reserved device name (with or without extension) or has a character a
+/// name cannot have. Anything with such a component is neither offered nor planned.
+pub fn odd_name(name: &str) -> bool {
+    if name.is_empty()
+        || name.ends_with(['.', ' '])
+        || name.contains(['/', '\\', ':', '<', '>', '"', '|', '?', '*'])
+    {
+        return true;
+    }
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_ascii_uppercase();
+    let numbered = |p: &str| {
+        stem.strip_prefix(p).is_some_and(|n| {
+            matches!(
+                n,
+                "1" | "2"
+                    | "3"
+                    | "4"
+                    | "5"
+                    | "6"
+                    | "7"
+                    | "8"
+                    | "9"
+                    | "\u{b9}"
+                    | "\u{b2}"
+                    | "\u{b3}"
+            )
+        })
+    };
+    matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || numbered("COM")
+        || numbered("LPT")
+}
+
+/// Every component of the path is an ordinary name.
+pub fn plain_path(path: &std::path::Path) -> bool {
+    path.components().all(|c| match c {
+        std::path::Component::Normal(n) => !odd_name(&n.to_string_lossy()),
+        std::path::Component::ParentDir | std::path::Component::CurDir => false,
+        _ => true,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_windows_would_read_as_another_are_odd() {
+        for n in [
+            "a.", "a ", "CON", "nul.txt", "Com1", "lpt9.log", "a/b", "x:y", "q*",
+        ] {
+            assert!(odd_name(n), "{n}");
+        }
+        for n in [
+            "a", "a.b", "console", "com10", "COM0", ".gitkeep", "my file",
+        ] {
+            assert!(!odd_name(n), "{n}");
+        }
+    }
+
+    #[test]
+    fn a_path_is_plain_only_if_every_component_is() {
+        assert!(plain_path(std::path::Path::new(
+            r"C:\Users\me\Docs\a b.txt"
+        )));
+        assert!(!plain_path(std::path::Path::new(
+            r"C:\Users\me\Docs.\a.txt"
+        )));
+        assert!(!plain_path(std::path::Path::new(r"C:\Users\me\aux\a.txt")));
+        assert!(!plain_path(std::path::Path::new(r"C:\Users\me\..\a.txt")));
+    }
+}

@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use super::policy::Policy;
-use super::Kind;
+use super::{odd_name, Kind};
 use crate::cleaner::guardrails::normalize_lexical_lower;
 use crate::scanner::model::{NodeFlags, NodeId, NodeKind, ScanTree};
 
@@ -57,6 +57,9 @@ pub fn scan_folder(
         for child in tree.children_iter(dir) {
             let flags = tree.flags_of(child);
             if flags.contains(NodeFlags::TOMBSTONE) {
+                continue;
+            }
+            if odd_name(tree.node_name(child)) {
                 continue;
             }
             let child_path = path.join(tree.node_name(child));
@@ -142,6 +145,7 @@ fn empty_folders(
                 continue;
             }
             only_folders &= tree.kind_of(child) == NodeKind::Dir
+                && !odd_name(tree.node_name(child))
                 && !flags.intersects(SKIP)
                 && empty.get(&child) == Some(&true);
         }
@@ -226,6 +230,19 @@ mod tests {
                 (r"C:\Users\me\kept\inner".to_string(), Kind::Folder)
             ]
         );
+    }
+
+    #[test]
+    fn names_windows_reads_as_another_are_not_offered_nor_make_a_folder_empty() {
+        let mut f = Fixture::new();
+        let me = docs(&mut f);
+        let a = f.add(me, "a", NodeKind::Dir, 0);
+        f.add(a, "trailing.", NodeKind::Dir, 0);
+        f.add(me, "NUL", NodeKind::Dir, 0);
+        f.add(me, "zero ", NodeKind::File, 0);
+        f.add(me, "ok", NodeKind::Dir, 0);
+        let got = run(&f, me, r"C:\Users\me", &[]);
+        assert_eq!(got, vec![(r"C:\Users\me\ok".to_string(), Kind::Folder)]);
     }
 
     #[test]

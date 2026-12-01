@@ -13,7 +13,8 @@ const MARKERS_KEY = "scancleaner.empties.markers";
 
 function savedMarkers(): string | null {
   try {
-    return window.localStorage.getItem(MARKERS_KEY);
+    const saved = window.localStorage.getItem(MARKERS_KEY);
+    return saved?.trim() ? saved : null;
   } catch {
     return null;
   }
@@ -47,7 +48,7 @@ export function EmptiesView() {
   }, [items]);
 
   const scan = () => {
-    saveMarkers(shownMarkers);
+    if (markers !== null) saveMarkers(markers);
     empties.scan(markers === null ? null : toList(markers));
   };
 
@@ -101,6 +102,9 @@ export function EmptiesView() {
             {t("empties.summary", counts)}{" "}
             {items.length < result.total && t("empties.truncated", { shown: items.length })}
           </div>
+          {items.some((i) => i.kind === "link") && (
+            <p className="m-0 text-[12.5px] text-fg-secondary">{t("empties.linksNote")}</p>
+          )}
           <EmptiesList items={items} chosen={chosen} onToggle={empties.toggle} />
           <div className="flex items-center justify-between flex-wrap gap-3">
             <span className="text-[12.5px] text-fg-secondary" aria-live="polite">

@@ -4,7 +4,7 @@
 //! cloud placeholder.
 
 use std::os::windows::fs::MetadataExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use windows::core::{Interface, PCWSTR};
 use windows::Win32::Storage::FileSystem::{
@@ -14,13 +14,17 @@ use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile, CLSCTX_INPROC_SERVER,
     COINIT_APARTMENTTHREADED, STGM_READ,
 };
-use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+use windows::Win32::UI::Shell::{IShellLinkDataList, IShellLinkW, ShellLink};
 
 use super::State;
 use crate::duplicates::files::is_readable;
 
 const DRIVE_FIXED: u32 = 3;
 const NOT_FOUND: [i32; 2] = [2, 3];
+const MAX_PATH: usize = 260;
+const REPARSE: u32 = 0x400;
+/// `SLDF_HAS_DARWINID`: a Windows Installer shortcut, whose target the installer decides.
+const SLDF_HAS_DARWINID: u32 = 0x1000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verdict {
@@ -91,11 +95,37 @@ fn target_state(target: &str) -> State {
     if !drive_available(letter) {
         return State::Unavailable;
     }
+    // A path this long cannot be told with certainty.
+    if target.chars().count() >= MAX_PATH {
+        return State::Unavailable;
+    }
     match std::fs::metadata(target) {
         Ok(_) => State::Empty,
-        Err(e) if e.raw_os_error().is_some_and(|c| NOT_FOUND.contains(&c)) => State::Broken,
+        Err(e) if e.raw_os_error().is_some_and(|c| NOT_FOUND.contains(&c)) => {
+            if only_missing_below(target) {
+                State::Broken
+            } else {
+                State::Unavailable
+            }
+        }
         Err(_) => State::Unavailable,
     }
+}
+
+/// "Not found" also comes from a link on the way to a drive that is gone. It means broken only if
+/// every folder up to the first one that does not exist is a plain folder the system can query.
+fn only_missing_below(target: &str) -> bool {
+    let mut so_far = PathBuf::new();
+    for part in Path::new(target).components() {
+        so_far.push(part);
+        match std::fs::symlink_metadata(&so_far) {
+            Ok(m) if m.file_attributes() & REPARSE != 0 => return false,
+            Ok(_) => {}
+            Err(e) if e.raw_os_error().is_some_and(|c| NOT_FOUND.contains(&c)) => return true,
+            Err(_) => return false,
+        }
+    }
+    true
 }
 
 fn absolute(link: &Path, target: &str) -> String {
@@ -112,20 +142,37 @@ fn absolute(link: &Path, target: &str) -> String {
     }
 }
 
+/// The absolute target a link stores. A volume by GUID or a device is not a path to judge.
+fn resolve(link: &Path, raw: &str) -> Result<String, State> {
+    let plain = strip_prefix(raw);
+    let device = raw.starts_with(r"\??\") || raw.starts_with(r"\\?\");
+    let by_guid = plain.to_ascii_lowercase().starts_with("volume{");
+    if by_guid || (device && drive_letter(&plain).is_none() && !plain.starts_with(r"\\")) {
+        return Err(State::Unavailable);
+    }
+    Ok(absolute(link, &plain))
+}
+
 /// A symbolic link or junction. A path that is not one (any more) is not broken.
 pub fn link(path: &Path) -> Verdict {
-    let Ok(target) = std::fs::read_link(path) else {
+    let Ok(raw) = std::fs::read_link(path) else {
         return Verdict::fine(None);
     };
-    let target = absolute(path, &strip_prefix(&target.to_string_lossy()));
-    Verdict {
-        state: target_state(&target),
-        target: Some(target),
+    let raw = raw.to_string_lossy();
+    match resolve(path, &raw) {
+        Ok(target) => Verdict {
+            state: target_state(&target),
+            target: Some(target),
+        },
+        Err(state) => Verdict {
+            state,
+            target: Some(raw.into_owned()),
+        },
     }
 }
 
 /// The target a `.lnk` stores, as it is stored: no `Resolve`, so nothing is searched or asked.
-fn shortcut_target(path: &Path) -> Option<String> {
+fn shortcut_target(path: &Path) -> Option<(String, bool)> {
     let path_w = wide(&path.to_string_lossy());
     // SAFETY: COM is initialised for the call and everything created here is dropped before it ends.
     unsafe {
@@ -138,12 +185,16 @@ fn shortcut_target(path: &Path) -> Option<String> {
             let mut buf = [0u16; 1024];
             link.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
             let end = buf.iter().position(|&c| c == 0).unwrap_or(0);
-            Some(String::from_utf16_lossy(&buf[..end]))
+            let installer = link
+                .cast::<IShellLinkDataList>()
+                .and_then(|d| d.GetFlags())
+                .map_or(true, |f| f & SLDF_HAS_DARWINID != 0);
+            Some((String::from_utf16_lossy(&buf[..end]), installer))
         })();
         if init.is_ok() {
             CoUninitialize();
         }
-        target.filter(|t| !t.is_empty())
+        target.filter(|(t, _)| !t.is_empty())
     }
 }
 
@@ -155,22 +206,27 @@ pub fn shortcut(path: &Path) -> Verdict {
     if !plain {
         return Verdict::fine(None);
     }
-    let Some(target) = shortcut_target(path).map(|t| strip_prefix(&t)) else {
+    let Some((target, installer)) = shortcut_target(path).map(|(t, i)| (strip_prefix(&t), i))
+    else {
         return Verdict::fine(None);
     };
-    if target.contains('%') {
-        return Verdict::fine(Some(target));
+    Verdict {
+        state: shortcut_state(&target, installer),
+        target: Some(target),
     }
-    let state = if target.starts_with(r"\\") {
+}
+
+/// What a stored target says. A Windows Installer shortcut, a target with variables or one that is
+/// not a path of a drive is not broken.
+fn shortcut_state(target: &str, installer: bool) -> State {
+    if installer || target.contains('%') {
+        State::Empty
+    } else if target.starts_with(r"\\") {
         State::Unavailable
-    } else if drive_letter(&target).is_some() {
-        target_state(&target)
+    } else if drive_letter(target).is_some() {
+        target_state(target)
     } else {
         State::Empty
-    };
-    Verdict {
-        state,
-        target: Some(target),
     }
 }
 
@@ -237,6 +293,47 @@ mod tests {
         );
         assert_eq!(target_state(r"\\server\share\file.txt"), State::Unavailable);
         assert_eq!(target_state(r"relative\file.txt"), State::Unavailable);
+    }
+
+    #[test]
+    fn a_link_on_the_way_to_a_missing_target_makes_it_unavailable_not_broken() {
+        let dir = TempDir::new().unwrap();
+        let real = dir.path().join("real");
+        std::fs::create_dir_all(&real).unwrap();
+        let hop = dir.path().join("hop");
+        junction(&hop, &real);
+        let behind = hop.join("missing").join("f.txt");
+        assert_eq!(target_state(&behind.to_string_lossy()), State::Unavailable);
+        let plain = real.join("missing").join("f.txt");
+        assert_eq!(target_state(&plain.to_string_lossy()), State::Broken);
+    }
+
+    #[test]
+    fn volumes_by_guid_and_devices_are_never_relative_nor_broken() {
+        let l = Path::new(r"C:\a\l");
+        for raw in [
+            r"\??\Volume{1234}\x",
+            r"\\?\Volume{1234}\x",
+            r"\??\GLOBALROOT\x",
+        ] {
+            assert_eq!(resolve(l, raw), Err(State::Unavailable), "{raw}");
+        }
+        assert_eq!(resolve(l, r"\??\D:\x"), Ok(r"D:\x".to_string()));
+        assert_eq!(resolve(l, r"rel\x"), Ok(r"C:\a\rel\x".to_string()));
+    }
+
+    #[test]
+    fn long_targets_and_installer_shortcuts_are_not_broken() {
+        let long = format!(r"C:\{}\f.txt", "a".repeat(300));
+        assert_eq!(target_state(&long), State::Unavailable);
+        assert_eq!(
+            shortcut_state(r"C:\definitely\missing\x.exe", true),
+            State::Empty
+        );
+        assert_eq!(
+            shortcut_state(r"C:\definitely-missing-dir-xyz\x.exe", false),
+            State::Broken
+        );
     }
 
     #[test]

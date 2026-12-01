@@ -28,6 +28,11 @@ const NOT_PLAIN: u32 = FILE_ATTRIBUTE_REPARSE_POINT.0
 
 /// Whether `finding` is still what the scan said. `Err` carries the message to show.
 pub fn recheck(finding: &Finding) -> Result<(), String> {
+    // The check below uses the long-path prefix and the Recycle Bin does not: a name
+    // the two read differently could send another item away.
+    if !super::plain_path(&finding.path) {
+        return Err(CHANGED.to_string());
+    }
     let still = match (finding.kind, finding.state) {
         (Kind::Folder, State::Empty) => folder_has_no_files(&finding.path),
         (Kind::File, State::Empty) => file_is_empty(&finding.path),
@@ -190,6 +195,9 @@ mod tests {
         std::fs::write(folder.join("new.txt"), b"x").unwrap();
         std::fs::write(&file, b"x").unwrap();
         assert!(recheck(&a).is_err() && recheck(&b).is_err());
+        // Whatever the disk says, a name that ends in a dot is never planned.
+        let odd = dir.path().join("odd.");
+        assert!(recheck(&finding(&odd, Kind::Folder)).is_err());
         // A path that is not a broken link (any more) is not deleted as one.
         let link = Finding {
             state: State::Broken,

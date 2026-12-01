@@ -615,6 +615,7 @@
     "delete": "Enviar a la Papelera",
     "select": "Seleccionar {path}",
     "pointsTo": "Apunta a {target}",
+    "linksNote": "Los enlaces simbólicos y las uniones rotos solo se listan: no se pueden borrar desde aquí.",
     "changed": "Cambió desde la búsqueda: ya no está vacío ni roto.",
     "notDeletable": "Este elemento solo se puede listar, no borrar.",
     "kind": {

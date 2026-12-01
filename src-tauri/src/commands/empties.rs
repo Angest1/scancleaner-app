@@ -17,6 +17,7 @@ use crate::cleaner::executor::{
     CleanupTargetInput, PreviewCleanupRequest,
 };
 use crate::dev_cleaner::schema::DevCleanerConfig;
+use crate::duplicates::scan::outermost;
 use crate::duplicates::select::restrict;
 use crate::empties::scan::{scan_folder, Found};
 use crate::empties::{disk, links, policy, Finding, Kind, State as Verdict, DEFAULT_MARKERS};
@@ -109,6 +110,31 @@ fn default_roots() -> Vec<PathBuf> {
     roots
 }
 
+/// The names of the empty files to keep. No list, or one with nothing usable, is the default one.
+fn effective_markers(asked: Option<Vec<String>>) -> Vec<String> {
+    let clean: Vec<String> = asked
+        .unwrap_or_default()
+        .into_iter()
+        .map(|m| m.trim().to_string())
+        .filter(|m| !m.is_empty() && !m.contains(['\\', '/']))
+        .collect();
+    if clean.is_empty() {
+        DEFAULT_MARKERS.iter().map(ToString::to_string).collect()
+    } else {
+        clean
+    }
+}
+
+/// The roots to read: one inside another is read as part of the outer one. Each root, though,
+/// stays a root for the policy, so it is never offered.
+fn outermost_roots(roots: &[PathBuf]) -> Vec<PathBuf> {
+    let text: Vec<String> = roots
+        .iter()
+        .map(|r| r.to_string_lossy().into_owned())
+        .collect();
+    outermost(&text)
+}
+
 /// Looks in `root` through the index in memory. `false` if no available volume has it.
 fn scan_root(
     state: &AppState,
@@ -170,10 +196,56 @@ fn classify(found: Vec<Found>) -> Vec<Finding> {
             .to_lowercase()
             .cmp(&b.path.to_string_lossy().to_lowercase())
     });
+    // Two roots that overlap find the same thing twice.
+    out.dedup_by(|a, b| {
+        a.path.to_string_lossy().to_lowercase() == b.path.to_string_lossy().to_lowercase()
+    });
     for (n, f) in out.iter_mut().enumerate() {
         f.id = n as u32;
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_list_or_an_empty_one_is_the_default_list() {
+        let default: Vec<String> = DEFAULT_MARKERS.iter().map(ToString::to_string).collect();
+        assert_eq!(effective_markers(None), default);
+        assert_eq!(effective_markers(Some(vec![])), default);
+        assert_eq!(
+            effective_markers(Some(vec![" ".into(), "a/b".into()])),
+            default
+        );
+        assert_eq!(
+            effective_markers(Some(vec![" x.txt ".into()])),
+            vec!["x.txt"]
+        );
+    }
+
+    #[test]
+    fn nested_roots_are_read_once_and_the_same_finding_is_not_listed_twice() {
+        let roots = vec![
+            PathBuf::from(r"C:\Users\me\Documents"),
+            PathBuf::from(r"c:\users\me\documents\proj"),
+            PathBuf::from(r"C:\Users\me\Desktop"),
+        ];
+        assert_eq!(outermost_roots(&roots).len(), 2);
+        let found = |p: &str| Found {
+            path: PathBuf::from(p),
+            kind: Kind::Folder,
+            modified_ts: 0,
+        };
+        let out = classify(vec![
+            found(r"C:\Users\me\Documents\proj\a"),
+            found(r"c:\users\me\documents\PROJ\a"),
+            found(r"C:\Users\me\Documents\b"),
+        ]);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out.iter().map(|f| f.id).collect::<Vec<_>>(), vec![0, 1]);
+    }
 }
 
 #[tauri::command]
@@ -183,25 +255,20 @@ pub async fn cmd_empties_scan(
     empties: State<'_, EmptiesState>,
 ) -> Result<EmptiesResultDto, String> {
     let id = empties.latest.fetch_add(1, Ordering::SeqCst) + 1;
-    let markers: Vec<String> = request
-        .markers
-        .unwrap_or_else(|| DEFAULT_MARKERS.iter().map(ToString::to_string).collect())
-        .into_iter()
-        .map(|m| m.trim().to_string())
-        .filter(|m| !m.is_empty() && !m.contains(['\\', '/']))
-        .collect();
+    let markers = effective_markers(request.markers);
     let scan_markers = markers.clone();
     let (findings, skipped_roots) = tauri::async_runtime::spawn_blocking(move || {
         let roots = default_roots();
         let policy = policy::Policy::system(&roots);
+        let looked_in = outermost_roots(&roots);
         let state = app.state::<AppState>();
         let (mut found, mut skipped) = (Vec::new(), Vec::new());
-        for root in &roots {
+        for root in &looked_in {
             if !scan_root(&state, root, &policy, &scan_markers, &mut found) {
                 skipped.push(root.to_string_lossy().into_owned());
             }
         }
-        if skipped.len() == roots.len() {
+        if skipped.len() == looked_in.len() {
             return Err("[[errors.empties.notIndexed]]".to_string());
         }
         Ok((classify(found), skipped))

@@ -615,6 +615,7 @@
     "delete": "Send to Recycle Bin",
     "select": "Select {path}",
     "pointsTo": "Points to {target}",
+    "linksNote": "Broken symbolic links and junctions are only listed: they cannot be deleted from here.",
     "changed": "It changed since the search: it is no longer empty or broken.",
     "notDeletable": "This item can only be listed, not deleted.",
     "kind": {
