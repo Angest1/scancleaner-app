@@ -36,6 +36,23 @@ describe("useSearchLayer", () => {
     expect(result.current.open).toBe(false);
   });
 
+  it("does not open on top of another dialog, but still works from inside the search", () => {
+    const { result } = renderHook(() => useSearchLayer(true));
+    const other = document.body.appendChild(document.createElement("dialog"));
+    other.setAttribute("aria-modal", "true");
+    const e = press({ key: "f", ctrlKey: true });
+    expect(e.defaultPrevented).toBe(false);
+    expect(result.current.open).toBe(false);
+    other.remove();
+
+    const own = document.body.appendChild(document.createElement("dialog"));
+    own.setAttribute("aria-modal", "true");
+    own.innerHTML = '<input role="searchbox" />';
+    expect(press({ key: "f", ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(result.current.open).toBe(true);
+    own.remove();
+  });
+
   it("does nothing while the app is not ready", () => {
     const { result } = renderHook(() => useSearchLayer(false));
     const e = press({ key: "f", ctrlKey: true });

@@ -43,6 +43,7 @@ import type {
   AppSettings,
   DeletionJobStatus,
   DriveProgressItem,
+  ElevationStatus,
   FocusSyncResult,
   IndexingServiceStatus,
   SearchHitDto,
@@ -93,6 +94,7 @@ export type {
   CleanupProgressEvent,
   DeletionJobStatus,
   DriveProgressItem,
+  ElevationStatus,
   FocusSyncResult,
   FreedSpaceMeasurement,
   IndexingServiceStatus,
@@ -145,11 +147,6 @@ export type {
   TreemapNodeDto,
   TreemapViewDto,
 } from "./ipcScanTypes";
-
-export interface ElevationStatus {
-  isElevated: boolean;
-  username: string;
-}
 
 export interface StartupContext {
   elevation: ElevationStatus;

@@ -1,10 +1,25 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SearchRow } from "../lib/ipc";
 import { rowKey } from "../lib/searchModel";
 
-/** The rows ticked in the results, by identity, with what the actions need to know about them. */
-export function useSearchSelection() {
+interface Options {
+  /** The search on screen. It changes with every refresh of the same query too. */
+  searchId: number | null;
+  /** Goes up when the results are those of another query: the selection does not carry over. */
+  generation: number;
+  /** Every row of the search on screen, or `null` if it was replaced while reading them. */
+  fetchAll: () => Promise<SearchRow[] | null>;
+}
+
+/**
+ * The rows ticked in the results, with what the actions need to know about them. A new query
+ * clears them; a refresh of the same query keeps the ones that are still results, found again by
+ * path because the numbers of a refreshed search are not the ones the rows had.
+ */
+export function useSearchSelection({ searchId, generation, fetchAll }: Options) {
   const [selected, setSelected] = useState<Map<string, SearchRow>>(() => new Map());
+  // The search the selected rows were last checked against.
+  const [settledId, setSettledId] = useState(searchId);
 
   const toggle = useCallback((row: SearchRow) => {
     setSelected((prev) => {
@@ -22,6 +37,52 @@ export function useSearchSelection() {
 
   const clear = useCallback(() => setSelected(new Map()), []);
 
+  const current = useRef(selected);
+  useEffect(() => {
+    current.current = selected;
+  }, [selected]);
+
+  // Another query: nothing selected before is on the list.
+  useEffect(() => {
+    void generation;
+    clear();
+  }, [generation, clear]);
+
+  // The same query, refreshed: what was ticked and is still a result stays ticked, with the row
+  // as it is now (its size or protection may have changed); what vanished is dropped.
+  const lastGeneration = useRef(generation);
+  useEffect(() => {
+    void searchId;
+    if (lastGeneration.current !== generation || current.current.size === 0) {
+      lastGeneration.current = generation;
+      setSettledId(searchId);
+      return;
+    }
+    let alive = true;
+    fetchAll()
+      .then((rows) => {
+        if (!alive || !rows) return;
+        const byPath = new Map(rows.filter((r) => !r.gone).map((r) => [r.fullPath, r]));
+        const next = new Map<string, SearchRow>();
+        // What is ticked now, which may have changed while the rows were being read.
+        for (const old of current.current.values()) {
+          const now = byPath.get(old.fullPath);
+          if (now) next.set(rowKey(now), now);
+        }
+        setSelected(next);
+        setSettledId(searchId);
+      })
+      // The rows cannot be checked: better no selection than one that may name other items.
+      .catch(() => {
+        if (!alive) return;
+        setSelected(new Map());
+        setSettledId(searchId);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [searchId, generation, fetchAll]);
+
   const rows = useMemo(() => [...selected.values()], [selected]);
   const summary = useMemo(
     () => ({
@@ -32,5 +93,9 @@ export function useSearchSelection() {
     [rows],
   );
 
-  return { selected, rows, summary, toggle, replace, clear };
+  // Between the refreshed results and the check of what was selected, the numbers of the rows
+  // may name other items: nothing is done with the selection in that moment.
+  const settling = selected.size > 0 && settledId !== searchId;
+
+  return { selected, rows, summary, settling, toggle, replace, clear };
 }

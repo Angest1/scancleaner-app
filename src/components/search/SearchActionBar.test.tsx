@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSearchSelection } from "../../hooks/useSearchSelection";
 import type { SearchRow } from "../../lib/ipc";
@@ -27,6 +35,8 @@ const row = (nodeId: number, over: Partial<SearchRow> = {}): SearchRow => ({
   gone: false,
   ...over,
 });
+
+const IDLE = { searchId: 1, generation: 0, fetchAll: async () => [] as SearchRow[] | null };
 
 function bar(count: number, protectedCount: number) {
   const handlers = {
@@ -82,7 +92,7 @@ describe("SearchActionBar", () => {
 
 describe("useSearchSelection", () => {
   it("adds up the size and counts the protected rows", () => {
-    const { result } = renderHook(() => useSearchSelection());
+    const { result } = renderHook(() => useSearchSelection(IDLE));
     act(() => {
       result.current.toggle(row(1));
       result.current.toggle(row(2, { isProtected: true }));
@@ -93,10 +103,60 @@ describe("useSearchSelection", () => {
   });
 
   it("selecting everything leaves out the rows that are gone from the index", () => {
-    const { result } = renderHook(() => useSearchSelection());
+    const { result } = renderHook(() => useSearchSelection(IDLE));
     act(() => result.current.replace([row(1), row(2, { gone: true })]));
     expect(result.current.rows.map((r) => r.nodeId)).toEqual([1]);
     act(() => result.current.clear());
     expect(result.current.summary.count).toBe(0);
+  });
+
+  it("keeps what is still a result when the same query is refreshed, found again by path", async () => {
+    // After a refresh the numbers are other ones: the row is told apart by its path.
+    const fresh = [row(41, { fullPath: "C:\\f1.txt", allocatedBytes: 500 }), row(42)];
+    const props = { searchId: 1, generation: 0, fetchAll: async () => fresh as SearchRow[] | null };
+    const { result, rerender } = renderHook((p) => useSearchSelection(p), { initialProps: props });
+    act(() => {
+      result.current.toggle(row(1)); // still there, now with another number and size
+      result.current.toggle(row(3)); // vanished
+    });
+    expect(result.current.summary.count).toBe(2);
+
+    rerender({ ...props, searchId: 2 });
+    await waitFor(() => expect(result.current.summary.count).toBe(1));
+    expect(result.current.rows[0]).toMatchObject({ nodeId: 41, allocatedBytes: 500 });
+  });
+
+  it("is settling until the rows are checked against the refreshed results", async () => {
+    let finish: (rows: SearchRow[]) => void = () => {};
+    const fetchAll = () => new Promise<SearchRow[] | null>((resolve) => (finish = resolve));
+    const props = { searchId: 1, generation: 0, fetchAll };
+    const { result, rerender } = renderHook((p) => useSearchSelection(p), { initialProps: props });
+    act(() => result.current.toggle(row(1)));
+    expect(result.current.settling).toBe(false);
+
+    rerender({ ...props, searchId: 2 });
+    // The numbers of the rows may name other items now: the actions wait.
+    expect(result.current.settling).toBe(true);
+    await act(async () => finish([row(1)]));
+    expect(result.current.settling).toBe(false);
+    expect(result.current.summary.count).toBe(1);
+  });
+
+  it("selects by path, so a row that comes back with another number is still selected", () => {
+    const { result } = renderHook(() => useSearchSelection(IDLE));
+    act(() => result.current.toggle(row(1)));
+    // The same file after a refresh, with another number: toggling it takes it off.
+    act(() => result.current.toggle(row(77, { fullPath: row(1).fullPath })));
+    expect(result.current.summary.count).toBe(0);
+  });
+
+  it("drops the selection when the results are those of another query", async () => {
+    const fetchAll = vi.fn(async () => [row(1)] as SearchRow[] | null);
+    const props = { searchId: 1, generation: 0, fetchAll };
+    const { result, rerender } = renderHook((p) => useSearchSelection(p), { initialProps: props });
+    act(() => result.current.toggle(row(1)));
+    rerender({ ...props, searchId: 2, generation: 1 });
+    await waitFor(() => expect(result.current.summary.count).toBe(0));
+    expect(fetchAll).not.toHaveBeenCalled();
   });
 });

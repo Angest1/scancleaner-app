@@ -25,6 +25,11 @@ export interface AppSettings {
   savedSearches: SavedSearch[];
 }
 
+export interface ElevationStatus {
+  isElevated: boolean;
+  username: string;
+}
+
 export interface IndexingServiceStatus {
   installed: boolean;
   running: boolean;

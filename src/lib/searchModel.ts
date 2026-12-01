@@ -2,6 +2,11 @@ import type { RelativeUnit, SearchQuery, SearchRow, TypeCategoryKey } from "./ip
 
 /** Wait after the last key before the search runs. */
 export const SEARCH_DEBOUNCE_MS = 150;
+/**
+ * The index changes up to four times a second while something writes to the disk. The results
+ * are asked for again at most this often, so the list does not flicker or burn the CPU.
+ */
+export const SEARCH_REFRESH_MS = 2_000;
 
 export const TYPE_CATEGORIES: TypeCategoryKey[] = [
   "video",
@@ -129,14 +134,34 @@ export function isFolderRow(row: SearchRow): boolean {
 export function dropNested(paths: string[]): string[] {
   const norm = (p: string) => p.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
   const items = paths.map((p) => ({ p, n: norm(p) })).sort((a, b) => a.n.length - b.n.length);
-  const kept: { p: string; n: string }[] = [];
-  for (const item of items) {
-    if (!kept.some((k) => item.n === k.n || item.n.startsWith(`${k.n}\\`))) kept.push(item);
+  // Shortest first, so every folder is decided before what is inside it. One look in the set per
+  // folder level of each path, not one per item kept: 50 000 paths take milliseconds.
+  const kept = new Set<string>();
+  const keep = new Set<string>();
+  for (const { p, n } of items) {
+    let nested = kept.has(n);
+    for (let i = n.indexOf("\\"); !nested && i !== -1; i = n.indexOf("\\", i + 1)) {
+      nested = kept.has(n.slice(0, i));
+    }
+    if (!nested) {
+      kept.add(n);
+      keep.add(p);
+    }
   }
-  const keep = new Set(kept.map((k) => k.p));
   return paths.filter((p) => keep.has(p));
 }
 
-export function rowKey(row: { driveRoot: string; nodeId: number }): string {
-  return `${row.driveRoot}|${row.nodeId}`;
+/**
+ * What tells a row apart: its path, not its number, which another search (or the same one asked
+ * again) may give to another item. A row that is gone has no path and falls back to its number.
+ */
+export function rowKey(row: {
+  driveRoot: string;
+  nodeId: number;
+  fullPath: string;
+  gone: boolean;
+}): string {
+  return row.gone
+    ? `${row.driveRoot}|#${row.nodeId}`
+    : `${row.driveRoot}|${row.fullPath.toLowerCase()}`;
 }

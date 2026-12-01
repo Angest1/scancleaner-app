@@ -30,6 +30,9 @@ import { SearchBar } from "./SearchBar";
 import { SearchFilters } from "./SearchFilters";
 import { SearchResults } from "./SearchResults";
 
+/** Protection entries one action may add. */
+export const MAX_PROTECT_AT_ONCE = 200;
+
 interface SearchHostProps {
   open: boolean;
   /** Goes up each time `Ctrl+F` is pressed with the search already open. */
@@ -66,7 +69,11 @@ export function SearchHost({
 }: SearchHostProps) {
   const { t } = useTranslation();
   const search = useSearch({ enabled: open, syncRevision });
-  const selection = useSearchSelection();
+  const selection = useSearchSelection({
+    searchId: search.searchId,
+    generation: search.generation,
+    fetchAll: search.fetchAll,
+  });
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Goes up when a saved query is loaded, so the boxes of the filters read it again.
   const [loadedKey, setLoadedKey] = useState(0);
@@ -74,13 +81,6 @@ export function SearchHost({
   const inputRef = useRef<HTMLInputElement>(null);
   const filtersId = useId();
   const { query, setQuery, summary, searchId } = search;
-  const { clear: clearSelection } = selection;
-
-  // Rows of another search are not the rows on screen any more.
-  useEffect(() => {
-    void searchId;
-    clearSelection();
-  }, [searchId, clearSelection]);
 
   const visible = open && !coveredByCleanup;
   useEffect(() => {
@@ -120,7 +120,9 @@ export function SearchHost({
     if (selection.selected.size >= total) return selection.clear();
     setBusy(true);
     try {
-      selection.replace(await search.fetchAll());
+      // `null`: another search took the place of this one while its rows were being read.
+      const rows = await search.fetchAll();
+      if (rows) selection.replace(rows);
     } catch (err) {
       fail(err);
     } finally {
@@ -139,10 +141,17 @@ export function SearchHost({
 
   const protectSelection = async () => {
     const rows = selection.rows.filter((r) => !r.isProtected && !r.gone);
+    // A protected folder protects what is inside it: only the outermost items need an entry.
+    const outer = new Set(dropNested(rows.map((r) => r.fullPath)));
+    const todo = rows.filter((r) => outer.has(r.fullPath));
+    // Each entry is a write of the protection file: a limit, not thousands of calls in a row.
+    if (todo.length > MAX_PROTECT_AT_ONCE) {
+      return onToast(t("search.toast.protectLimit", { max: MAX_PROTECT_AT_ONCE }));
+    }
     setBusy(true);
     let done = 0;
-    for (const r of rows) {
-      try {
+    try {
+      for (const r of todo) {
         await api.protectionAdd(
           r.fullPath,
           isFolderRow(r) ? "carpeta-recursiva" : "archivo",
@@ -150,11 +159,12 @@ export function SearchHost({
           false,
         );
         done += 1;
-      } catch (err) {
-        fail(err);
       }
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
     if (done > 0) {
       onToast(t("search.toast.protected", { count: done }));
       selection.clear();
@@ -286,7 +296,7 @@ export function SearchHost({
           count={selection.summary.count}
           bytes={selection.summary.bytes}
           protectedCount={selection.summary.protectedCount}
-          busy={busy}
+          busy={busy || selection.settling}
           onOpenLocation={() => {
             const row = selection.rows[0];
             if (row) api.openInExplorer(row.fullPath).catch(fail);

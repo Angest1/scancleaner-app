@@ -9,6 +9,9 @@ interface Limit {
   unit: SizeUnit;
 }
 
+/** Something is typed and it is not a size: the filter would be ignored without a word. */
+const isInvalid = (l: Limit) => l.text.trim() !== "" && parseSizeBytes(l.text, l.unit) === null;
+
 function SizeBox({
   label,
   value,
@@ -25,6 +28,7 @@ function SizeBox({
         type="text"
         inputMode="decimal"
         aria-label={label}
+        aria-invalid={isInvalid(value)}
         placeholder={label}
         value={value.text}
         onChange={(e) => onChange({ ...value, text: e.target.value })}
@@ -68,12 +72,19 @@ export function SearchSizeFilter({
   };
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <SizeBox label={t("search.filter.minSize")} value={min} onChange={(v) => update(v, max)} />
-      <span aria-hidden="true" className="text-fg-muted">
-        –
-      </span>
-      <SizeBox label={t("search.filter.maxSize")} value={max} onChange={(v) => update(min, v)} />
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2 flex-wrap">
+        <SizeBox label={t("search.filter.minSize")} value={min} onChange={(v) => update(v, max)} />
+        <span aria-hidden="true" className="text-fg-muted">
+          –
+        </span>
+        <SizeBox label={t("search.filter.maxSize")} value={max} onChange={(v) => update(min, v)} />
+      </div>
+      {(isInvalid(min) || isInvalid(max)) && (
+        <p role="alert" className="m-0 text-[12px] text-warning">
+          {t("search.filter.sizeInvalid")}
+        </p>
+      )}
     </div>
   );
 }

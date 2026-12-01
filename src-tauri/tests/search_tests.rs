@@ -947,7 +947,7 @@ fn an_invalid_regex_gives_a_clear_translatable_error() {
     assert!(matches!(err, SearchError::BadRegex(_)), "{err:?}");
     let message = err.message();
     assert!(
-        message.starts_with("[[errors.search.badRegex|"),
+        message.starts_with("[[errors.search."),
         "the window translates it: {message}"
     );
     // The reason is a single line, not the drawing the library makes of the pattern.
@@ -959,6 +959,33 @@ fn an_invalid_regex_gives_a_clear_translatable_error() {
     ));
     // The command turns the error into the same message for the window.
     assert_eq!(String::from(err.clone()), message);
+}
+
+/// The reason is in the language of the window, not the English of the library, for the mistakes
+/// people make most; anything else keeps the library's words as a technical detail.
+#[test]
+fn the_usual_regex_mistakes_have_a_message_of_their_own() {
+    let key = |pattern: &str| {
+        let message = name_query(pattern, NameMode::Regex)
+            .compile(NOW)
+            .unwrap_err()
+            .message();
+        message
+            .strip_prefix("[[errors.search.")
+            .and_then(|m| m.strip_suffix("]]"))
+            .unwrap_or(&message)
+            .to_string()
+    };
+    assert_eq!(key("(ab"), "regexUnclosedGroup");
+    assert_eq!(key("ab)"), "regexUnopenedGroup");
+    assert_eq!(key("[ab"), "regexUnclosedClass");
+    assert_eq!(key("*ab"), "regexRepeat");
+    assert_eq!(key(r"\q"), "regexEscape");
+    assert_eq!(key("(?=a)b"), "regexUnsupported");
+    assert_eq!(key(r"(a)\1"), "regexUnsupported");
+    // Not one of those: the library's reason travels as a detail.
+    let other = key("a{2,1}");
+    assert!(other.starts_with("badRegex|reason="), "{other}");
 }
 
 #[test]

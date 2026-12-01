@@ -121,5 +121,18 @@ describe("searchModel", () => {
     it("keeps one copy of the same path", () => {
       expect(dropNested(["C:\\a\\", "C:\\a"]).length).toBe(1);
     });
+
+    it("handles a drive root and the slash of the other direction", () => {
+      expect(dropNested(["C:\\x\\y", "C:\\", "D:/k/z", "D:\\k"])).toEqual(["C:\\", "D:\\k"]);
+    });
+
+    it("takes milliseconds, not seconds, for the 50 000 rows a search can select", () => {
+      // The check against every folder kept took 4.8 s for 10 000 of these.
+      const paths = Array.from({ length: 50_000 }, (_, i) => `C:\\d${i % 500}\\s${i % 40}\\f${i}`);
+      const started = performance.now();
+      const kept = dropNested(paths);
+      expect(performance.now() - started).toBeLessThan(1_500);
+      expect(kept.length).toBe(50_000);
+    });
   });
 });

@@ -628,12 +628,18 @@
     },
     "search": {
       "badExtension": "\"{ext}\" is not a valid extension. Write it without dots, slashes or wildcards, for example log.",
-      "badRegex": "The regular expression is not valid: {reason}",
+      "badRegex": "The regular expression is not valid. Technical detail: {reason}",
       "dateRange": "The dates do not leave any possible moment: check that the start is before the end.",
       "expired": "The results are out of date. Search again.",
       "exportFailed": "The results could not be exported: {e}",
       "nameTooLong": "The name can have at most {max} characters.",
+      "regexEscape": "The regular expression is not valid: a sequence that starts with a backslash is not recognized.",
+      "regexRepeat": "The regular expression is not valid: a repetition (* + ? or {}) has nothing before it to repeat.",
       "regexTooBig": "The regular expression is too complex. Make it shorter or simpler.",
+      "regexUnclosedClass": "The regular expression is not valid: a character class opened with [ is not closed.",
+      "regexUnclosedGroup": "The regular expression is not valid: a parenthesis is opened and never closed.",
+      "regexUnopenedGroup": "The regular expression is not valid: a closing parenthesis has no opening one.",
+      "regexUnsupported": "The regular expression uses something that is not supported: lookahead, lookbehind and backreferences are left out so that no search can hang.",
       "relativeAmount": "The amount of time has to be a whole number of at least 1.",
       "savedEmpty": "Set at least one filter before saving the search.",
       "savedName": "Give the search a name of up to {max} characters.",
@@ -2084,6 +2090,7 @@
       "pathHint": "node_modules or Downloads",
       "pathInclude": "Path contains (one per line)",
       "size": "Size on disk",
+      "sizeInvalid": "That is not a size: write a number such as 10 or 2.5. The filter is not applied until then.",
       "sizeUnit": "Unit of the size: {limit}",
       "system": "System",
       "type": "Type"
@@ -2127,6 +2134,7 @@
     "title": "Search",
     "toast": {
       "exported": "Results exported to {path}",
+      "protectLimit": "Select at most {max} items to protect at once. A protected folder already covers what is inside it.",
       "protected_one": "{count} path protected.",
       "protected_other": "{count} paths protected."
     },

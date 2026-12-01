@@ -628,12 +628,18 @@
     },
     "search": {
       "badExtension": "\"{ext}\" no es una extensión válida. Escríbela sin puntos, barras ni comodines, por ejemplo log.",
-      "badRegex": "La expresión regular no es válida: {reason}",
+      "badRegex": "La expresión regular no es válida. Detalle técnico (en inglés): {reason}",
       "dateRange": "Las fechas no dejan ningún momento posible: revisa que el inicio sea anterior al final.",
       "expired": "Los resultados están desactualizados. Vuelve a buscar.",
       "exportFailed": "No se pudieron exportar los resultados: {e}",
       "nameTooLong": "El nombre puede tener como máximo {max} caracteres.",
+      "regexEscape": "La expresión regular no es válida: hay una secuencia con barra invertida que no se reconoce.",
+      "regexRepeat": "La expresión regular no es válida: una repetición (* + ? o {}) no tiene nada delante que repetir.",
       "regexTooBig": "La expresión regular es demasiado compleja. Hazla más corta o más simple.",
+      "regexUnclosedClass": "La expresión regular no es válida: falta cerrar un conjunto de caracteres abierto con [.",
+      "regexUnclosedGroup": "La expresión regular no es válida: hay un paréntesis abierto que no se cierra.",
+      "regexUnopenedGroup": "La expresión regular no es válida: hay un paréntesis de cierre sin su apertura.",
+      "regexUnsupported": "La expresión regular usa algo que no se admite: se dejan fuera las anticipaciones, los retrocesos y las referencias a grupos para que ninguna búsqueda se pueda colgar.",
       "relativeAmount": "La cantidad de tiempo debe ser un número entero de al menos 1.",
       "savedEmpty": "Define al menos un filtro antes de guardar la búsqueda.",
       "savedName": "Ponle a la búsqueda un nombre de hasta {max} caracteres.",
@@ -2084,6 +2090,7 @@
       "pathHint": "node_modules o Descargas",
       "pathInclude": "La ruta contiene (una por línea)",
       "size": "Tamaño en disco",
+      "sizeInvalid": "Eso no es un tamaño: escribe un número como 10 o 2,5. El filtro no se aplica hasta entonces.",
       "sizeUnit": "Unidad del tamaño: {limit}",
       "system": "De sistema",
       "type": "Tipo"
@@ -2127,6 +2134,7 @@
     "title": "Búsqueda",
     "toast": {
       "exported": "Resultados exportados a {path}",
+      "protectLimit": "Selecciona como máximo {max} elementos para proteger de una vez. Una carpeta protegida ya cubre lo que hay dentro.",
       "protected_one": "{count} ruta protegida.",
       "protected_other": "{count} rutas protegidas."
     },

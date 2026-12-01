@@ -158,6 +158,24 @@ pub enum SearchError {
     RegexTooBig,
 }
 
+/// The common reasons the regex library gives, as the key of a message the window can say in its
+/// language. Anything else is shown as a technical detail.
+fn regex_reason_key(why: &str) -> Option<&'static str> {
+    const KNOWN: [(&str, &str); 6] = [
+        ("unclosed group", "regexUnclosedGroup"),
+        ("unopened group", "regexUnopenedGroup"),
+        ("unclosed character class", "regexUnclosedClass"),
+        ("repetition operator missing", "regexRepeat"),
+        ("escape sequence", "regexEscape"),
+        ("not supported", "regexUnsupported"),
+    ];
+    let why = why.to_ascii_lowercase();
+    KNOWN
+        .iter()
+        .find(|(needle, _)| why.contains(needle))
+        .map(|(_, key)| *key)
+}
+
 impl SearchError {
     pub fn message(&self) -> String {
         match self {
@@ -169,7 +187,10 @@ impl SearchError {
             Self::SizeRange => "[[errors.search.sizeRange]]".to_string(),
             Self::DateRange => "[[errors.search.dateRange]]".to_string(),
             Self::RelativeAmount => "[[errors.search.relativeAmount]]".to_string(),
-            Self::BadRegex(why) => crate::msg!("errors.search.badRegex", reason = why),
+            Self::BadRegex(why) => match regex_reason_key(why) {
+                Some(key) => format!("[[errors.search.{key}]]"),
+                None => crate::msg!("errors.search.badRegex", reason = why),
+            },
             Self::RegexTooBig => "[[errors.search.regexTooBig]]".to_string(),
         }
     }

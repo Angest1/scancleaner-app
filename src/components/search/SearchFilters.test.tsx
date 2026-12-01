@@ -33,6 +33,24 @@ describe("search filters", () => {
   });
 });
 
+describe("size filter", () => {
+  it("says so when the text is not a size instead of ignoring it", () => {
+    const onChange = vi.fn();
+    render(<SearchFilters query={emptyQuery()} drives={[]} onChange={onChange} />);
+    const min = screen.getByLabelText("Mínimo");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.change(min, { target: { value: "abc" } });
+    expect(screen.getByRole("alert").textContent).toContain("no es un tamaño");
+    expect(min.getAttribute("aria-invalid")).toBe("true");
+    expect(onChange).toHaveBeenLastCalledWith({ minBytes: null, maxBytes: null });
+
+    fireEvent.change(min, { target: { value: "2,5" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(onChange).toHaveBeenLastCalledWith({ minBytes: 2.5 * 1024 ** 2, maxBytes: null });
+  });
+});
+
 describe("regex mode", () => {
   it("is one of the ways to compare the name", () => {
     const onNameChange = vi.fn();
@@ -57,7 +75,7 @@ describe("regex mode", () => {
     render(
       <SearchResults
         summary={null}
-        error="La expresión regular no es válida: unclosed group"
+        error="La expresión regular no es válida: hay un paréntesis abierto que no se cierra."
         idle={false}
         version={0}
         sort={{ key: "size", descending: true }}
@@ -70,6 +88,10 @@ describe("regex mode", () => {
         onOpenLocation={() => {}}
       />,
     );
-    expect(screen.getByText(/La expresión regular no es válida: unclosed group/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /La expresión regular no es válida: hay un paréntesis abierto que no se cierra./,
+      ),
+    ).toBeTruthy();
   });
 });
