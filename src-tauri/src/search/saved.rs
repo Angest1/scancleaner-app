@@ -17,6 +17,31 @@ pub struct SavedSearch {
     pub query: SearchQuery,
 }
 
+/// Reads the saved searches one by one: one that cannot be read (a file edited by hand, a filter
+/// of a later version) is dropped and the rest of the settings load as they are, instead of the
+/// whole file being taken for unreadable.
+pub fn lenient_list<'de, D>(deserializer: D) -> Result<Vec<SavedSearch>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    let serde_json::Value::Array(items) = value else {
+        return Ok(Vec::new());
+    };
+    let total = items.len();
+    let kept: Vec<SavedSearch> = items
+        .into_iter()
+        .filter_map(|item| serde_json::from_value(item).ok())
+        .collect();
+    if kept.len() != total {
+        crate::diagnostics::log_warn(&format!(
+            "Settings: {} of {total} saved searches could not be read and were dropped.",
+            total - kept.len()
+        ));
+    }
+    Ok(kept)
+}
+
 /// Saves `query` under `name`, replacing the search that already has that name (ignoring case).
 /// Only a query that can be run is kept. `now` is Unix seconds.
 pub fn upsert(
@@ -146,6 +171,24 @@ mod tests {
         assert!(std::fs::read_to_string(&path)
             .unwrap()
             .contains("\"savedSearches\""));
+
+        // One saved search that cannot be read does not take the rest of the settings with it.
+        std::fs::write(
+            &path,
+            r#"{"includeAds": true, "minimizeToTray": true, "savedSearches": [
+                {"id": "a", "name": "good", "query": {"name": {"text": "log", "mode": "contains"}}},
+                {"id": "b", "name": "bad", "query": {"sort": {"key": "from-the-future"}}},
+                "junk",
+                {"id": 7}
+            ]}"#,
+        )
+        .unwrap();
+        let partly = AppSettings::load_from(&path);
+        assert!(partly.include_ads && partly.minimize_to_tray);
+        assert_eq!(partly.saved_searches.len(), 1);
+        assert_eq!(partly.saved_searches[0].name, "good");
+        std::fs::write(&path, r#"{"includeAds": true, "savedSearches": 5}"#).unwrap();
+        assert!(AppSettings::load_from(&path).include_ads);
 
         // A settings file written before this existed has no such field.
         std::fs::write(&path, r#"{"includeAds": true}"#).unwrap();

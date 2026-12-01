@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::i18n;
-use crate::search::saved::SavedSearch;
+use crate::search::saved::{self, SavedSearch};
 use crate::startup::normalize_drive_arg;
 use crate::storage::app_data_dir;
 
@@ -109,7 +109,7 @@ pub struct AppSettings {
     #[serde(default = "default_language")]
     pub language: String,
     /// Searches the user keeps. Only the search commands change them.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "saved::lenient_list")]
     pub saved_searches: Vec<SavedSearch>,
 }
 
