@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
+use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -886,6 +887,13 @@ pub fn reconcile_subtree_fallback(
     reconcile_path_incremental(tree, target_path, true, ctx)
 }
 
+/// Windows attributes of a folder, 0 if it cannot be read.
+fn dir_attributes(path: &Path) -> u32 {
+    std::fs::symlink_metadata(path)
+        .map(|m| m.file_attributes())
+        .unwrap_or(0)
+}
+
 fn reconcile_path_incremental(
     tree: &mut ScanTree,
     target_path: &Path,
@@ -915,7 +923,7 @@ fn reconcile_path_incremental(
         let Some(entry) = query_single_entry_fast(target_path, use_nt) else {
             return false;
         };
-        let Some(parent_nid) = tree.ensure_dir_path(parent_path) else {
+        let Some(parent_nid) = tree.ensure_dir_path_with(parent_path, &dir_attributes) else {
             return false;
         };
         let (flags, kind) = entry_node_flags_and_kind(&entry);
@@ -996,15 +1004,21 @@ fn reconcile_path_incremental(
 
     // 3. Directory in-place diff (only touches added/removed/resized entries!)
     let existed_before = tree.find_node_by_path(target_path).is_some();
-    let Some(dir_nid) = tree.ensure_dir_path(target_path) else {
+    let Some(dir_nid) = tree.ensure_dir_path_with(target_path, &dir_attributes) else {
         return false;
+    };
+    // The folder itself may have been hidden or shown since the last look.
+    let attributes_changed = dir_nid != 0 && {
+        let before = tree.flags_of(dir_nid);
+        tree.set_attribute_flags(dir_nid, meta.file_attributes());
+        tree.flags_of(dir_nid) != before
     };
 
     // `(dir_nid, dir_path, is_newly_created_dir)`
     let mut stack: Vec<(u32, PathBuf, bool)> =
         vec![(dir_nid, target_path.to_path_buf(), !existed_before)];
     let mut seen_new_ids: HashSet<u64> = HashSet::new();
-    let mut mutated = !existed_before;
+    let mut mutated = !existed_before || attributes_changed;
     let mut added_subdirs_or_deep = !existed_before;
 
     while let Some((pid, cur_path, is_new_dir)) = stack.pop() {

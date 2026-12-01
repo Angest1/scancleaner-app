@@ -1376,6 +1376,16 @@ impl ScanTree {
 
     /// Ensures intermediate directory nodes exist for `rel_components` under root, returning parent id.
     pub fn ensure_dir_path(&mut self, target_dir: &Path) -> Option<NodeId> {
+        self.ensure_dir_path_with(target_dir, &|_| 0)
+    }
+
+    /// Like `ensure_dir_path`; `attributes_of` gives the Windows attributes of each folder it has
+    /// to create, so a hidden or system folder is not added as an ordinary one.
+    pub fn ensure_dir_path_with(
+        &mut self,
+        target_dir: &Path,
+        attributes_of: &dyn Fn(&Path) -> u32,
+    ) -> Option<NodeId> {
         let root_str = self.root_path.to_string_lossy().to_ascii_lowercase();
         let target_str = target_dir.to_string_lossy().to_ascii_lowercase();
         let root_trimmed = root_str.trim_end_matches('\\');
@@ -1394,7 +1404,10 @@ impl ScanTree {
             .unwrap_or("")
             .trim_start_matches('\\');
         let mut current = 0u32;
+        let root_part = orig_trimmed.get(..root_trimmed.len()).unwrap_or("");
+        let mut path = PathBuf::from(format!("{root_part}\\"));
         for seg in rel.split('\\').filter(|s| !s.is_empty()) {
+            path.push(seg);
             let mut found = None;
             for child in self.children_iter(current) {
                 if self.node_name(child).eq_ignore_ascii_case(seg) {
@@ -1405,7 +1418,8 @@ impl ScanTree {
             if let Some(id) = found {
                 current = id;
             } else {
-                current = self.add_child(current, seg, NodeKind::Dir, 0, 0, 0, NodeFlags::empty());
+                let flags = NodeFlags::from_win_attributes(attributes_of(&path));
+                current = self.add_child(current, seg, NodeKind::Dir, 0, 0, 0, flags);
                 self.stats.total_dirs += 1;
             }
         }

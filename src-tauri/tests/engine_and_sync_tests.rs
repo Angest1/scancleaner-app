@@ -1337,6 +1337,101 @@ fn usn_events_keep_the_attributes_of_new_and_changed_items() {
 }
 
 #[test]
+fn an_attribute_change_counts_as_applied_even_when_it_comes_with_a_rename() {
+    let ctx = default_ctx();
+    let mut tree = attribute_tree(&[
+        (100, 5, "Folder", ATTR_DIR),
+        (120, 100, "keep.txt", ATTR_FILE),
+        (121, 100, "other.txt", ATTR_FILE),
+    ]);
+    let lookup = MockMetaLookup(HashMap::new());
+
+    // Only the attribute changed: the index changed, so it counts (and nothing else moved).
+    let hide = usn_event(
+        120,
+        100,
+        USN_REASON_BASIC_INFO_CHANGE,
+        ATTR_FILE | ATTR_HIDDEN,
+        "keep.txt",
+    );
+    let (applied, _) = apply_usn_events_to_tree(&mut tree, &[hide.clone()], &lookup, &ctx);
+    assert_eq!(applied, 1);
+    // The same record again changes nothing.
+    let (applied, _) = apply_usn_events_to_tree(&mut tree, &[hide], &lookup, &ctx);
+    assert_eq!(applied, 0);
+
+    // A rename that also hides the file: the name and the attribute both arrive.
+    let both = usn_event(
+        121,
+        100,
+        USN_REASON_RENAME_NEW_NAME | USN_REASON_BASIC_INFO_CHANGE,
+        ATTR_FILE | ATTR_HIDDEN | ATTR_SYSTEM,
+        "renamed.txt",
+    );
+    apply_usn_events_to_tree(&mut tree, &[both], &lookup, &ctx);
+    assert_eq!(
+        flags_of_name(&tree, "renamed.txt"),
+        NodeFlags::HIDDEN | NodeFlags::SYSTEM
+    );
+}
+
+/// Marks a real file or folder of the sandbox, as the user does from the Explorer.
+fn set_attributes(path: &std::path::Path, flags: &str) {
+    let status = std::process::Command::new("attrib")
+        .args(flags.split(' '))
+        .arg(path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
+#[test]
+fn refreshing_a_path_keeps_the_hidden_and_system_marks_of_its_folders() {
+    let ctx = default_ctx();
+    let dir = TempDir::new().unwrap();
+    let root = dir.path().to_path_buf();
+    fs::create_dir_all(root.join("shown")).unwrap();
+    fs::write(root.join("shown").join("a.txt"), b"a").unwrap();
+    let mut tree = walk_tree_work_stealing(
+        root.clone(),
+        0x4242,
+        FileSystemType::Ntfs,
+        None,
+        Arc::new(AtomicBool::new(false)),
+        &ctx,
+        |_| {},
+    );
+
+    // A hidden folder the index does not know yet, with a file in it: the file's refresh has to
+    // create the folder, and it is hidden.
+    let secret = root.join("secret");
+    fs::create_dir_all(&secret).unwrap();
+    fs::write(secret.join("b.txt"), b"b").unwrap();
+    set_attributes(&secret, "+h");
+    assert!(reconcile_watcher_path(
+        &mut tree,
+        &secret.join("b.txt"),
+        &ctx
+    ));
+    assert_eq!(
+        flags_of_name(&tree, "secret"),
+        NodeFlags::HIDDEN,
+        "a folder created on the way is not an ordinary one"
+    );
+
+    // A folder the index knows is hidden later: its refresh says so and counts as a change.
+    let shown = root.join("shown");
+    assert!(flags_of_name(&tree, "shown").is_empty());
+    set_attributes(&shown, "+s");
+    assert!(reconcile_subtree_fallback(&mut tree, &shown, &ctx));
+    assert_eq!(flags_of_name(&tree, "shown"), NodeFlags::SYSTEM);
+    // And shown again.
+    set_attributes(&shown, "-s");
+    assert!(reconcile_subtree_fallback(&mut tree, &shown, &ctx));
+    assert!(flags_of_name(&tree, "shown").is_empty());
+}
+
+#[test]
 fn snapshots_carry_the_attributes_and_an_older_format_is_discarded_cleanly() {
     let tree = attribute_tree(&[
         (40, 5, "HiddenDir", ATTR_DIR | ATTR_HIDDEN),
