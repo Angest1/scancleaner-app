@@ -14,7 +14,7 @@ Rama de integración: `roadmap/v2`
 | 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | completada | `4581aed` | 4 TODO: verificar (ver Registro) |
 | 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | completada | `fbe3870` | 5 TODO: verificar (ver Registro); enlaces rotos solo listados por decisión del usuario |
 | 10 | P2-02 Descargas viejas | `phase/p2-02-descargas` | phase-implementer | completada | `42f281d` | 6 TODO: verificar (ver Registro) |
-| 11 | P2-04 Vista previa | `phase/p2-04-vista-previa` | phase-implementer | en revisión | | |
+| 11 | P2-04 Vista previa | `phase/p2-04-vista-previa` | phase-implementer | en curso (corrección, ronda 1) | | |
 
 Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al usuario)` · `completada`
 
