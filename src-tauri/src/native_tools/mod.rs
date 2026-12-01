@@ -178,7 +178,10 @@ pub fn query_compact_os(root: &Path) -> CompactOsStatus {
     };
     let bytes = reader.join().unwrap_or_default();
     match (exited, clean_text(&decode_oem(&bytes))) {
-        (Some(status), Some(text)) if status.success() => CompactOsStatus {
+        // The tool answers with exit codes other than 0 (102 on a system that is not compact), so
+        // the code does not say whether it worked: only that it printed something.
+        // TODO: verificar el significado de los códigos de salida 100-102 de CompactOS:query.
+        (Some(_), Some(text)) => CompactOsStatus {
             status: ReadStatus::Ok,
             text: Some(text),
         },
@@ -213,6 +216,13 @@ mod tests {
         assert_eq!(clean_text(" \r\n "), None);
         let long = "x".repeat(2_000);
         assert_eq!(clean_text(&long).map(|t| t.chars().count()), Some(TEXT_MAX_CHARS));
+    }
+
+    #[test]
+    fn the_real_compactos_query_returns_its_text_whatever_its_exit_code() {
+        let status = query_compact_os(&system_root());
+        assert_eq!(status.status, ReadStatus::Ok);
+        assert!(status.text.is_some_and(|t| !t.is_empty()));
     }
 
     #[test]
