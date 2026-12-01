@@ -1,6 +1,7 @@
 import {
   AppWindow,
   Code2,
+  CopyCheck,
   FolderTree,
   Gamepad2,
   History,
@@ -39,6 +40,7 @@ const NAV_GROUPS: {
     items: [
       { id: "cleaner", label: "nav.cleaner", icon: Sparkles },
       { id: "dev_cleaner", label: "nav.dev", icon: Code2 },
+      { id: "duplicates", label: "nav.duplicates", icon: CopyCheck },
       { id: "gaming", label: "nav.gaming", icon: Gamepad2 },
       { id: "apps", label: "nav.apps", icon: AppWindow },
       { id: "preinstalled", label: "nav.preinstalled", icon: PackageMinus },

@@ -95,7 +95,7 @@ fn same_size_with_other_content_is_not_grouped() {
     let a = write(dir.path(), "a.bin", &content(1));
     let b = write(dir.path(), "b.bin", &other);
     let c = write(dir.path(), "c.bin", &content(2));
-    let d = write(dir.path(), r"xd.bin", &content(1));
+    let d = write(dir.path(), r"x\d.bin", &content(1));
     let groups = scan(&[&a, &b, &c, &d]);
     assert_eq!(groups.len(), 1);
     assert_eq!(paths_of(&groups[0]), vec![a, d]);
@@ -200,7 +200,7 @@ fn the_index_stage_leaves_out_cloud_protected_small_and_linked_items() {
 #[test]
 fn protected_and_system_paths_are_never_opened() {
     let dir = TempDir::new().unwrap();
-    let a = write(dir.path(), r"keep.bin", &content(1));
+    let a = write(dir.path(), r"keep\a.bin", &content(1));
     let b = write(dir.path(), "b.bin", &content(1));
     let mut engine = engine();
     engine.user_entries = vec![ProtectedEntry {
@@ -359,9 +359,9 @@ fn the_copy_that_stays_is_held_until_the_deletion_ends() {
 #[test]
 fn the_usual_pipeline_deletes_only_what_was_approved() {
     let dir = TempDir::new().unwrap();
-    let a = write(dir.path(), r"d\1.bin", &content(1));
-    let b = write(dir.path(), r"d\1.bin", &content(1));
-    let c = write(dir.path(), r"d\1.bin", &content(1));
+    let a = write(dir.path(), r"d\a.bin", &content(1));
+    let b = write(dir.path(), r"d\b.bin", &content(1));
+    let c = write(dir.path(), r"d\c.bin", &content(1));
     let groups = scan(&[&a, &b, &c]);
     let chosen = choose(&groups, &[pick(&groups[0], &[&b, &c])]).unwrap();
     let full = plan(&chosen, CleanupMode::Permanent).unwrap();

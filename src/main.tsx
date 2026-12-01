@@ -8,6 +8,7 @@ import "@fontsource/jetbrains-mono/600.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { DuplicatesProvider } from "./hooks/useDuplicates";
 import { BASE_LANGUAGE, setLanguage } from "./lib/i18n";
 import { api } from "./lib/ipc";
 import "./styles.css";
@@ -22,7 +23,9 @@ if (rootEl) {
     .finally(() => {
       createRoot(rootEl).render(
         <StrictMode>
-          <App />
+          <DuplicatesProvider>
+            <App />
+          </DuplicatesProvider>
         </StrictMode>,
       );
     });

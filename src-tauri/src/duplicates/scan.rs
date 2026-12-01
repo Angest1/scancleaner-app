@@ -227,10 +227,6 @@ pub fn find(
             total,
             current: c.path.to_string_lossy().into_owned(),
         });
-        // Links are resolved here: nothing protected is opened by another of its paths.
-        if engine.is_protected(&c.path).protected {
-            continue;
-        }
         let Ok((mut file, facts)) = open(&c.path, Share::All) else {
             found.unreadable += 1;
             continue;
@@ -265,6 +261,8 @@ pub fn find(
     let mut matching: Vec<(Member, u128)> = repeated(partials, |(m, h)| (m.facts.size, *h))
         .into_values()
         .flatten()
+        // The check of the deletion layers, with the links of the path resolved.
+        .filter(|(m, _)| !engine.is_protected(&m.path).protected)
         .collect();
     matching.sort_by(|a, b| a.0.path.cmp(&b.0.path));
     let total: u64 = matching.iter().map(|(m, _)| m.facts.size).sum();

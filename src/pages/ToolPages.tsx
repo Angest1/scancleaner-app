@@ -1,0 +1,17 @@
+import type { NavPage } from "../components/AppHeader";
+import type { DriveInfo } from "../lib/ipc";
+import { DuplicatesView } from "./DuplicatesView";
+import { GamingView } from "./GamingView";
+
+interface ToolPagesProps {
+  page: NavPage;
+  drives: DriveInfo[];
+  onToast: (message: string) => void;
+}
+
+/** Views that only need the drives and a place for their notices. */
+export function ToolPages({ page, drives, onToast }: ToolPagesProps) {
+  if (page === "gaming") return <GamingView onToast={onToast} />;
+  if (page === "duplicates") return <DuplicatesView drives={drives} onToast={onToast} />;
+  return null;
+}
