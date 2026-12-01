@@ -9,7 +9,7 @@ Rama de integración: `roadmap/v2`
 | 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | completada | `edf2381` | 4 TODO: verificar (ver Registro) |
 | 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | completada | `8e6655e` | 4 TODO: verificar (ver Registro) |
 | 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | completada | `0228b9c` | 6 TODO: verificar (ver Registro) |
-| 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | en revisión (ronda 1) | | |
+| 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | completada | `cfff816` | 7 TODO: verificar (ver Registro) |
 | 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | pendiente | | |
 | 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | pendiente | | |
 | 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | pendiente | | |
@@ -72,3 +72,11 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 - Decisión del usuario: «antes/después» de comprimir se mide con `GetCompressedFileSizeW`; el escáner no cambia, así que el resto de la app puede mostrar menos tamaño del real (0 en la prueba) en carpetas comprimidas con LZX.
 - TODO: verificar (6): WMI de shadow storage con admin; códigos de `CompactOS:query` o API WOF; `ms-settings:storagesense` en 10/11; `SystemPropertiesProtection.exe` con `open`; rutas especiales y largas con `compact /S:`; tamaño asignado del índice con WOF.
 - No bloqueantes pendientes: resultado invisible si el trabajo termina dentro de 155 ms tras Escape; archivos omitidos por `/I` no se detectan; hardlinks contados por nombre; cancelar no actúa durante validación/medición; si falla la asignación al Job Object no hay kill-on-close; sin filtro «poco usadas» (el índice no guarda último acceso); cambios tras validar no se vigilan.
+
+### 2026-12-01 — P1-06 Catálogo comunitario: completada (merge `cfff816`)
+- CI en la rama: las 11 comprobaciones y `validate-cleaners` pasan (Vitest 148). Tras el merge: build, Vitest y `cargo test` en verde (462 correctos, 0 fallos, 5 ignorados).
+- Activo: `discord-cache`. Deshabilitados: Spotify, Slack, Zoom, Teams (apps no instaladas aquí; rutas de Slack y Zoom no vistas).
+- Revisión corta: 2 bloqueantes (alias 8.3/carpeta enlazada; winapp2 sin `RECURSE`), corregidos y confirmados. Además se restauró `cfg(gui)` de `gaming` en `lib.rs`, quitado por el implementador sin declararlo.
+- Incidencia: el implementador hizo `git commit --amend` de su propio commit local (`4ad2f2e` → `bef125f`) para retirar un script temporal. Sin push; no se deshace para no reescribir otra vez.
+- TODO: verificar (7): rutas de Spotify, Slack, Zoom y Teams (4); limpieza real de Discord; licencia de winapp2.ini; vista probada en la app.
+- No bloqueantes pendientes: `carpetasApp` sin vínculo con id o detección; ids `regla:índice` pueden desplazarse; ventana mínima entre `recheck_plan` y ejecución (preexistente); interruptor de Papelera visible sin efecto; `PROMOTABLE` duplicado en Rust y script, sin CODEOWNERS; el test de junction de carpeta de app pasa también sin el arreglo; `src/lib/ipc.ts` en 401 líneas (desde P1-02).
