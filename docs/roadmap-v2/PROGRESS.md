@@ -13,7 +13,7 @@ Rama de integración: `roadmap/v2`
 | 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | completada | `252ce22` | 3 TODO: verificar (ver Registro) |
 | 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | completada | `4581aed` | 4 TODO: verificar (ver Registro) |
 | 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | completada | `fbe3870` | 5 TODO: verificar (ver Registro); enlaces rotos solo listados por decisión del usuario |
-| 10 | P2-02 Descargas viejas | `phase/p2-02-descargas` | phase-implementer | en revisión (ronda 1) | | |
+| 10 | P2-02 Descargas viejas | `phase/p2-02-descargas` | phase-implementer | completada | `42f281d` | 6 TODO: verificar (ver Registro) |
 | 11 | P2-04 Vista previa | `phase/p2-04-vista-previa` | phase-implementer | pendiente | | |
 
 Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al usuario)` · `completada`
@@ -104,3 +104,10 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 - Revisión corta: 4 bloqueantes, corregidos en `d25e5b9` y confirmados por lectura.
 - TODO: verificar (5): vista en la app real; carpetas redirigidas a OneDrive; `.lnk` con UWP o PIDL; unidades `subst` y de red; Windows 11.
 - No bloqueantes pendientes: en modo permanente se revalida el lote antes de entregarlo al pipeline, así que algo creado entre revalidar y borrar se perdería (con la Papelera es recuperable; cerrarlo exige tocar el ejecutor); marcadores en localStorage y no en la configuración; destinos tras carpetas reparse quedan «no disponible»; no se comprobó que los tests fallen sin el arreglo.
+
+### 2026-12-01 — P2-02 Descargas: completada (merge `42f281d`)
+- CI en la rama: las 11 comprobaciones pasan (Vitest 158). Tras el merge: build y `cargo test` en verde (565 correctos, 0 fallos, 5 ignorados). Vitest falló 1 vez en `GamingView.test.tsx` («saves the chosen days once, when the field is left»), ajeno a todas las fases, y pasó 4 de 4 al repetir; causa no confirmada. Decisión del usuario: mantener el merge y anotarlo como test inestable anterior.
+- Revisión corta: 1 bloqueante (navegadores no listados), corregido en `29d9604` y confirmado. El orquestador cambió un NUL literal por `\0` en un test (`8be6e84`).
+- Incidencia: el implementador usó `git stash` una vez; no quedó nada pendiente.
+- TODO: verificar (6): vista con Descargas reales en 10/11; Descargas en otra unidad física; incompletas reales con navegadores abiertos y cerrados; información de versión de instaladores variados; «ya instalado» en `.msi/.msix/.appx`; Descargas en OneDrive.
+- No bloqueantes pendientes: `free_to_open` en el escaneo sin `OPEN_NO_RECALL` con índice atrasado; navegador no listado con descarga interrumpida; «ya instalado» exige la misma versión principal (7-Zip 24 frente a 23 no se marca); antigüedad en localStorage.
