@@ -6,7 +6,7 @@ Rama de integración: `roadmap/v2`
 |---|---|---|---|---|---|---|
 | 1 | P1-02 Búsqueda y filtros | `phase/p1-02-busqueda` | phase-implementer | completada | `87cf763` | 12 TODO: verificar (ver Registro) |
 | 2 | P1-01 Duplicados | `phase/p1-01-duplicados` | phase-implementer-opus | completada | `c5d331b` | 5 TODO: verificar (ver Registro) |
-| 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | en revisión (ronda 1) | | |
+| 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | completada | `edf2381` | 4 TODO: verificar (ver Registro) |
 | 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | pendiente | | |
 | 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | pendiente | | |
 | 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | pendiente | | |
@@ -49,3 +49,12 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 - Métrica: 2 000 archivos de 4 MB (200 parejas), 21,6 s sin caché y 3,2 s con caché, con prioridad normal.
 - TODO: verificar (5): app real (UI, Papelera, progreso); OneDrive real; dos volúmenes reales; ReFS/exFAT; prioridad baja en disco real.
 - No bloqueantes pendientes: antes del hash parcial solo hay chequeo léxico de protección; ventana entre verificar y el pipeline; la copia enlazada adopta ACL, propietario y Zone.Identifier de la conservada; un cierre abrupto puede dejar `.scancleaner-link-*.tmp`; caché sin purga a 1 M de entradas; test entre volúmenes simulado y solo sobre `plan`; microventanas residuales en el rename y al retirar el temporal.
+
+### 2026-12-01 — P1-03 Historial: completada (merge `edf2381`)
+- CI en la rama: las 11 comprobaciones pasan (Vitest 141; `cargo test` 392 correctos, 0 fallos, 5 ignorados). Tras el merge: build, Vitest y `cargo test` en verde.
+- Revisión corta: 2 bloqueantes (diario sobre índice viejo; pérdida del historial ante fallo de lectura), corregidos en `dfec3fc` y confirmados.
+- Decisión del usuario: `load_index` devuelve también si cada árbol está al día (`48bc906`).
+- Espacio de 30 días (sintético, 30 diarios + 5 pre-limpieza): 216 KB con 300 carpetas, 676 KB con 1 000, 1,9 MB con 3 000.
+- TODO: verificar (4): toma real (apertura, bandeja, programada, pre-limpieza); vista Cambios, color por crecimiento y navegación; Windows 11; escritura simultánea app/headless.
+- No bloqueantes pendientes: la programada elevada no toma pre-limpieza; con índice descargado en bandeja puede faltar el diario; `used()` mezcla real e indexado si solo un snapshot tiene totales; carpeta eliminada abre el ancestro sin avisar; cambiar umbral/profundidad da altas/bajas falsas; copia `.damaged` repetida cada 10 min; pre-limpieza sobre índice viejo se fecha hoy; unidad reconectada sin USN queda sin diario; sin tests de frontend.
+- Resultado parcial de los tests nuevos: no se comprobó que fallen sin el arreglo.
