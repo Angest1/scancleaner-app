@@ -12,7 +12,7 @@ Rama de integración: `roadmap/v2`
 | 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | completada | `cfff816` | 7 TODO: verificar (ver Registro) |
 | 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | completada | `252ce22` | 3 TODO: verificar (ver Registro) |
 | 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | completada | `4581aed` | 4 TODO: verificar (ver Registro) |
-| 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | en revisión (ronda 1) | | Usuario: symlinks y junctions rotos solo se listan |
+| 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | completada | `fbe3870` | 5 TODO: verificar (ver Registro); enlaces rotos solo listados por decisión del usuario |
 | 10 | P2-02 Descargas viejas | `phase/p2-02-descargas` | phase-implementer | pendiente | | |
 | 11 | P2-04 Vista previa | `phase/p2-04-vista-previa` | phase-implementer | pendiente | | |
 
@@ -97,3 +97,10 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 - Revisión corta: 0 bloqueantes.
 - TODO: verificar (4): menús en Windows 10/11; instalador y desinstalador reales; `%V` largo; `Drive` en el menú moderno.
 - No bloqueantes pendientes: petición a una unidad sin índice puede repetir el escaneo o resolverse sobre un árbol parcial; segundo clic durante el arranque pierde la carpeta; unidad de red mapeada pasa la validación; con la app elevada solo se enfoca; `install_verb` con `settings.json` ilegible escribe valores por defecto; arrancar otra copia se apropia de las entradas; `std::env::args()` entra en pánico con UTF-16 inválido (previo).
+
+### 2026-12-01 — P2-01 Vacíos y enlaces rotos: completada (merge `fbe3870`)
+- CI en la rama: las 11 comprobaciones pasan (Vitest 154). Tras el merge: build, Vitest y `cargo test` en verde (523 correctos, 0 fallos, 5 ignorados).
+- Decisión del usuario: symlinks y junctions rotos solo se listan; el pipeline actual no puede borrarlos (desviación aceptada frente a «se elimina por el pipeline existente»).
+- Revisión corta: 4 bloqueantes, corregidos en `d25e5b9` y confirmados por lectura.
+- TODO: verificar (5): vista en la app real; carpetas redirigidas a OneDrive; `.lnk` con UWP o PIDL; unidades `subst` y de red; Windows 11.
+- No bloqueantes pendientes: en modo permanente se revalida el lote antes de entregarlo al pipeline, así que algo creado entre revalidar y borrar se perdería (con la Papelera es recuperable; cerrarlo exige tocar el ejecutor); marcadores en localStorage y no en la configuración; destinos tras carpetas reparse quedan «no disponible»; no se comprobó que los tests fallen sin el arreglo.
