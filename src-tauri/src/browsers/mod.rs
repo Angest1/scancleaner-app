@@ -166,8 +166,7 @@ fn chromium_profiles(text: &str) -> Result<Vec<Profile>, ()> {
 fn firefox_profiles(text: &str) -> Vec<Profile> {
     let mut out = Vec::new();
     let mut section: Option<(String, Option<String>, Option<String>)> = None;
-    let close = |s: Option<(String, Option<String>, Option<String>)>,
-                     out: &mut Vec<Profile>| {
+    let close = |s: Option<(String, Option<String>, Option<String>)>, out: &mut Vec<Profile>| {
         let Some((relative, path, name)) = s else {
             return;
         };

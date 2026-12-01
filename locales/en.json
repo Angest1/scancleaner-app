@@ -880,6 +880,9 @@
         "exitCode": "The tool ended with code {code}."
       }
     },
+    "browsers": {
+      "open": "Every selected browser is open. Close it and try again."
+    },
     "community": {
       "notAFile": "That is not a regular file.",
       "tooBig": "That file is too big to be a winapp2.ini.",
@@ -1685,7 +1688,9 @@
     "system": "System",
     "windowsTools": "Windows tools",
     "community": "App cleaners",
-    "communityShort": "App cleaners"
+    "communityShort": "App cleaners",
+    "browsers": "Browsers",
+    "browsersShort": "Browsers"
   },
   "preinstalled": {
     "all": "All",
@@ -2720,6 +2725,25 @@
     "clean": "Clean selected",
     "loses": "What you lose",
     "running": "Close {{processes}} first.",
+    "done": "{{count}} folders cleaned."
+  },
+  "browsers": {
+    "rule": {
+      "name": "{browser} - {profile}"
+    },
+    "loses": "{browser} downloads again the pages, images and scripts it needs, so the first pages may load a little slower. Cookies, history, passwords, sessions, extensions and site data are not touched.",
+    "warning": {
+      "profiles": "The profiles of {browser} could not be read, so none is offered.",
+      "open": "{name} was left out because {processes} is open. Close it yourself and clean again; ScanCleaner never closes a browser."
+    },
+    "title": "Browser cache",
+    "subtitle": "Only the cache of each profile of Chrome, Edge and Brave: Cache, Code Cache and GPUCache. Cookies, history, passwords, sessions, extensions and site data are never touched. The browser must be closed.",
+    "note": "The Cleaner view may also list the cache of the default profile. Do not add both totals: the space is the same.",
+    "scan": "Scan",
+    "clean": "Clean selected",
+    "empty": "No browser cache to clean on this computer.",
+    "waiting": "{{count}} browsers wait for verification and are not offered.",
+    "open": "Close {{processes}} first: this profile is left out while it is open.",
     "done": "{{count}} folders cleaned."
   }
 }
