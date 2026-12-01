@@ -17,7 +17,7 @@ Cada archivo `.scidx` consiste en una **cabecera fija de 64 bytes** sin comprimi
 | Offset | Tamaño | Tipo (LE) | Campo | Descripción |
 |---:|---:|---|---|---|
 | `0` | 8 | `[u8; 8]` | `magic` | Constante ASCII `"SCIDX001"` |
-| `8` | 4 | `u32` | `version` | Versión del formato (`1`). Versiones incompatibles disparan reescaneo limpio |
+| `8` | 4 | `u32` | `version` | Versión del formato (`2`; la `1` no tenía las marcas oculto y sistema). Una versión distinta se descarta y el volumen se vuelve a escanear |
 | `12` | 4 | `u32` | `volume_serial` | Número de serie del volumen Windows (`GetVolumeInformationW`) |
 | `16` | 8 | `u64` | `usn_journal_id` | `UsnJournalID` NTFS activo al momento del snapshot (`0` si no aplica) |
 | `24` | 8 | `i64` | `last_usn` | Último USN procesado sobre el volumen |
