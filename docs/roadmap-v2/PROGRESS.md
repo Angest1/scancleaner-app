@@ -7,7 +7,7 @@ Rama de integración: `roadmap/v2`
 | 1 | P1-02 Búsqueda y filtros | `phase/p1-02-busqueda` | phase-implementer | completada | `87cf763` | 12 TODO: verificar (ver Registro) |
 | 2 | P1-01 Duplicados | `phase/p1-01-duplicados` | phase-implementer-opus | completada | `c5d331b` | 5 TODO: verificar (ver Registro) |
 | 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | completada | `edf2381` | 4 TODO: verificar (ver Registro) |
-| 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | en revisión (ronda 1) | | |
+| 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | completada | `8e6655e` | 4 TODO: verificar (ver Registro) |
 | 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | pendiente | | |
 | 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | pendiente | | |
 | 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | pendiente | | |
@@ -58,3 +58,10 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 - TODO: verificar (4): toma real (apertura, bandeja, programada, pre-limpieza); vista Cambios, color por crecimiento y navegación; Windows 11; escritura simultánea app/headless.
 - No bloqueantes pendientes: la programada elevada no toma pre-limpieza; con índice descargado en bandeja puede faltar el diario; `used()` mezcla real e indexado si solo un snapshot tiene totales; carpeta eliminada abre el ancestro sin avisar; cambiar umbral/profundidad da altas/bajas falsas; copia `.damaged` repetida cada 10 min; pre-limpieza sobre índice viejo se fecha hoy; unidad reconectada sin USN queda sin diario; sin tests de frontend.
 - Resultado parcial de los tests nuevos: no se comprobó que fallen sin el arreglo.
+
+### 2026-12-01 — P1-04 Exportar y CLI: completada (merge `8e6655e`)
+- CI en la rama: las 11 comprobaciones pasan. Tras el merge: build, Vitest y `cargo test` en verde (418 correctos, 0 fallos, 5 ignorados).
+- Decisiones del usuario: `clean --yes` rechaza perfiles apagados, en pausa o con la limpieza programada desactivada; se añade exportar la selección de duplicados.
+- Revisión corta: 1 bloqueante (duplicados exportados sin grupo), corregido en `610e12c` y confirmado.
+- TODO: verificar (4): consola y redirección con el exe release; `clean --yes` con perfil real; exportación en la UI; Windows 10/11.
+- No bloqueantes pendientes: `accessDenied` con índice puede devolver 2 de forma engañosa y hacer fallar `exit_codes_0_1_and_3` si se ejecuta elevado o con servicio; salida 2 sin test de extremo a extremo; el test de `clean` sin `--yes` comprueba que no se invoca la ejecución, pero el perfil de prueba apunta a una unidad inexistente; tamaño asignado de duplicados sale del índice y puede estar desfasado; selección de duplicados sin test; la exportación de búsqueda pierde la columna `protected`.
