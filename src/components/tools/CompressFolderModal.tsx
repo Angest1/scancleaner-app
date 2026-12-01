@@ -1,14 +1,7 @@
-import { listen } from "@tauri-apps/api/event";
 import { Archive } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useCompressFolder } from "../../hooks/useCompressFolder";
 import { formatBytes, formatSeconds } from "../../lib/format";
-import {
-  type CompressPreview,
-  type CompressProgress,
-  type CompressResult,
-  nativeToolsApi,
-} from "../../lib/ipcNativeTools";
 import { tx } from "../../lib/messages";
 import { Button } from "../ui/Button";
 import { AlertBanner } from "../ui/Feedback";
@@ -16,78 +9,23 @@ import { CheckRow } from "../ui/FormFields";
 import { Modal } from "../ui/Modal";
 import { ScanProgressBar } from "../ui/ScanProgressBar";
 
-interface CompressFolderModalProps {
-  path: string;
-  onClose: () => void;
-}
-
-type Stage = "loading" | "preview" | "running" | "done" | "refused";
-
-/** Preview with the allocated size of the index, confirmation, and a cancelable run. */
-export function CompressFolderModal({ path, onClose }: CompressFolderModalProps) {
+/**
+ * Preview with the real size on the disk, confirmation, and a cancelable run. It lives outside
+ * the pages (see `CompressProvider`), so changing page does not lose Cancel or the result.
+ */
+export function CompressFolderModal() {
   const { t } = useTranslation();
-  const [stage, setStage] = useState<Stage>("loading");
-  const [preview, setPreview] = useState<CompressPreview | null>(null);
-  const [result, setResult] = useState<CompressResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<CompressProgress | null>(null);
-  const [understood, setUnderstood] = useState(false);
-  // Closing while it runs hides the window but not the job: it stays reachable, with Cancel.
-  const [minimized, setMinimized] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    nativeToolsApi
-      .compressPreview(path)
-      .then((p) => {
-        if (!live) return;
-        setPreview(p);
-        setStage("preview");
-      })
-      .catch((e) => {
-        if (!live) return;
-        setError(tx(e));
-        setStage("refused");
-      });
-    return () => {
-      live = false;
-    };
-  }, [path]);
-
-  useEffect(() => {
-    if (stage !== "running") return;
-    let off: (() => void) | undefined;
-    let live = true;
-    void listen<CompressProgress>("native-compress-progress", (ev) => {
-      if (live && ev.payload.path === path) setProgress(ev.payload);
-    }).then((fn) => {
-      if (live) off = fn;
-      else fn();
-    });
-    return () => {
-      live = false;
-      off?.();
-    };
-  }, [stage, path]);
-
-  const run = () => {
-    setStage("running");
-    setMinimized(false);
-    setProgress(null);
-    nativeToolsApi
-      .compressExecute(path)
-      .then((r) => {
-        setResult(r);
-        setStage("done");
-      })
-      .catch((e) => {
-        setError(tx(e));
-        setStage("refused");
-      });
-  };
+  const c = useCompressFolder();
+  const s = c.session;
+  if (!s) return null;
+  const { path, stage, preview, result, error, progress, understood } = s;
+  const onClose = c.close;
+  const run = c.run;
+  const setUnderstood = c.setUnderstood;
+  const setMinimized = (m: boolean) => (m ? c.minimize() : c.restore());
 
   const running = stage === "running";
-  if (running && minimized) {
+  if (running && s.minimized) {
     return (
       <output
         aria-live="polite"
@@ -102,7 +40,7 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
         <Button size="sm" onClick={() => setMinimized(false)}>
           {t("nativeTools.compress.restore")}
         </Button>
-        <Button size="sm" onClick={() => void nativeToolsApi.compressCancel()}>
+        <Button size="sm" onClick={c.cancel}>
           {t("common.cancel")}
         </Button>
       </output>
@@ -126,7 +64,7 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
             </Button>
           </>
         ) : running ? (
-          <Button onClick={() => void nativeToolsApi.compressCancel()}>{t("common.cancel")}</Button>
+          <Button onClick={c.cancel}>{t("common.cancel")}</Button>
         ) : (
           <Button variant="primary" onClick={onClose}>
             {t("common.close")}

@@ -8,6 +8,8 @@ import "@fontsource/jetbrains-mono/600.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { CompressFolderModal } from "./components/tools/CompressFolderModal";
+import { CompressProvider } from "./hooks/useCompressFolder";
 import { DuplicatesProvider } from "./hooks/useDuplicates";
 import { BASE_LANGUAGE, setLanguage } from "./lib/i18n";
 import { api } from "./lib/ipc";
@@ -24,7 +26,10 @@ if (rootEl) {
       createRoot(rootEl).render(
         <StrictMode>
           <DuplicatesProvider>
-            <App />
+            <CompressProvider>
+              <App />
+              <CompressFolderModal />
+            </CompressProvider>
           </DuplicatesProvider>
         </StrictMode>,
       );

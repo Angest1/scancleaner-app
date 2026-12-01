@@ -32,7 +32,7 @@ const TICK: Duration = Duration::from_millis(500);
 /// Folders of Windows and of the installed programs: never compressed, whatever the protection says.
 const SYSTEM_ROOT_NAMES: [&str; 3] = ["windows", "programdata", "$recycle.bin"];
 
-/// What the real folder holds. Its allocated size comes from the index, not from here.
+/// What the real folder holds, measured on the disk (also its allocated size, not the index).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
     pub dir: PathBuf,
