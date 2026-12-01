@@ -4,7 +4,7 @@ Rama de integración: `roadmap/v2`
 
 | Orden | Fase | Rama | Agente | Estado | Commit de merge | Notas / TODO: verificar |
 |---|---|---|---|---|---|---|
-| 1 | P1-02 Búsqueda y filtros | `phase/p1-02-busqueda` | phase-implementer | en curso (corrección, ronda 2) | | Usuario: oculto/sistema en el índice, `regex` directa y PROTOCOL_VERSION 4. Pendiente: `cmd_save_app_settings` puede pisar `saved_searches`; orden por ruta agrupa por carpeta |
+| 1 | P1-02 Búsqueda y filtros | `phase/p1-02-busqueda` | phase-implementer | en revisión (ronda 2) | | Usuario: oculto/sistema en el índice, `regex` directa y PROTOCOL_VERSION 4. Pendiente: `cmd_save_app_settings` puede pisar `saved_searches`; orden por ruta agrupa por carpeta |
 | 2 | P1-01 Duplicados | `phase/p1-01-duplicados` | phase-implementer-opus | pendiente | | |
 | 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | pendiente | | |
 | 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | pendiente | | |
