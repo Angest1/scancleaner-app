@@ -121,3 +121,8 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 
 - [x] `destructive-operations`: plan por identificador, Papelera sin degradación, staging en el mismo volumen y guardia de sandbox (promovido en 2.2.0)
 - [ ] `destructive-operations`: al reanudar un vaciado tras un fallo, comprobar que lo que hay en staging lo puso la propia app (evidencia: `src-tauri/src/deletion/fast_delete.rs`)
+
+## Herramientas nativas de Windows (`native_tools`)
+
+- Solo lee y abre herramientas (System32 por ruta absoluta); nunca borra shadow copies, puntos de restauración ni Windows.old.
+- `compress.rs::validate` revalida en disco (protección completa, NTFS, sin reparse/cloud/EFS, no Windows/Program Files/ProgramData/raíz) en la vista previa y otra vez antes de `compact.exe`; después encola `OfficialCommand` para la carpeta.
