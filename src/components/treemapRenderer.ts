@@ -1,4 +1,5 @@
-import { colorForCategory, formatBytes, formatPercent } from "../lib/format";
+import { colorForCategory, formatBytes, formatPercent, formatSignedBytes } from "../lib/format";
+import { type GrowthMap, growthColor, growthKey } from "../lib/growthColors";
 import { t } from "../lib/i18n";
 import type { TreemapNodeDto } from "../lib/ipc";
 import { tx } from "../lib/messages";
@@ -157,7 +158,8 @@ export function renderTreemapCanvas(
   rects: TreemapRect<PositionedTreemapNode>[],
   size: { width: number; height: number },
   hoveredId: string | null,
-  colorBy: "type" | "origin",
+  colorBy: "type" | "origin" | "growth",
+  growth?: GrowthMap | null,
 ) {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(size.width * dpr);
@@ -186,8 +188,13 @@ export function renderTreemapCanvas(
     if (rw <= 1 || rh <= 1) continue;
 
     const isHovered = hoveredId === r.item.id;
-    const catKey = colorBy === "type" ? r.item.typeCat : r.item.originCat;
-    const baseColor = r.item.isOtherBucket ? "#576175" : colorForCategory(catKey);
+    const catKey = colorBy === "origin" ? r.item.originCat : r.item.typeCat;
+    const change = colorBy === "growth" ? growth?.get(growthKey(r.item.fullPath)) : undefined;
+    const baseColor = r.item.isOtherBucket
+      ? "#576175"
+      : colorBy === "growth"
+        ? growthColor(change)
+        : colorForCategory(catKey);
     const corner = rw > 24 && rh > 24 ? 8 : 3;
 
     const canDrawBar = rw >= 18 && rh >= 12;
@@ -225,6 +232,25 @@ export function renderTreemapCanvas(
       ctx.fill();
     }
 
+    if (change && rw > 18 && rh > 18) {
+      // The arrow says what the colour says.
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      const ax = rx + 8;
+      const ay = ry + rh - 9;
+      if (change > 0) {
+        ctx.moveTo(ax, ay - 7);
+        ctx.lineTo(ax - 5, ay);
+        ctx.lineTo(ax + 5, ay);
+      } else {
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(ax - 5, ay - 7);
+        ctx.lineTo(ax + 5, ay - 7);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
     // Track exact height consumed by header text so the defrag cluster zone sits cleanly below it
     let headerBottom = ry + 8;
 
@@ -244,7 +270,10 @@ export function renderTreemapCanvas(
         ctx.fillStyle = "rgba(248, 250, 252, 0.94)";
         ctx.font = '600 11.5px "JetBrains Mono", Consolas, monospace';
         const sizeStr = formatBytes(r.item.allocatedBytes);
-        const pctStr = rw > 135 ? ` · ${formatPercent(r.item.percentage)}` : "";
+        const pctStr =
+          rw > 135
+            ? ` · ${change ? formatSignedBytes(change) : formatPercent(r.item.percentage)}`
+            : "";
         ctx.fillText(`${sizeStr}${pctStr}`, rx + 10, ry + 37);
         headerBottom = ry + 43;
       }

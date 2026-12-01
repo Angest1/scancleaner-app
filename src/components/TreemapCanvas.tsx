@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { formatBytes, formatPercent } from "../lib/format";
+import type { GrowthMap } from "../lib/growthColors";
 import type { TreemapLayoutRectDto, TreemapNodeDto } from "../lib/ipc";
 import { tx } from "../lib/messages";
 import { type TreemapRect, layoutSquarifiedTreemap } from "../lib/treemapLayout";
@@ -12,7 +13,9 @@ interface TreemapCanvasProps {
   nodes?: TreemapNodeDto[];
   nativeRects?: TreemapLayoutRectDto[];
   loading?: boolean;
-  colorBy: "type" | "origin";
+  colorBy: "type" | "origin" | "growth";
+  /** Change in bytes by folder path, for `colorBy="growth"`. */
+  growth?: GrowthMap | null;
   onViewportChange?: (width: number, height: number) => void;
   onDrillDown: (nodeId: number) => void;
   onOpenExplorer: (path: string) => void;
@@ -31,6 +34,7 @@ export function TreemapCanvas({
   nativeRects,
   loading = false,
   colorBy,
+  growth,
   onViewportChange,
   onDrillDown,
   onOpenExplorer,
@@ -127,8 +131,8 @@ export function TreemapCanvas({
     void i18n.language;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    renderTreemapCanvas(canvas, rects, size, hovered?.rect.item.id ?? null, colorBy);
-  }, [rects, size, hovered, colorBy, themeTick, i18n.language]);
+    renderTreemapCanvas(canvas, rects, size, hovered?.rect.item.id ?? null, colorBy, growth);
+  }, [rects, size, hovered, colorBy, growth, themeTick, i18n.language]);
 
   const hitTest = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;

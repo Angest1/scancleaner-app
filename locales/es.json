@@ -159,6 +159,50 @@
       "video": "Videos"
     }
   },
+  "changes": {
+    "approximate": "El historial no llega tan atrás: se compara con la instantánea más antigua ({date}).",
+    "categories": "Por categoría",
+    "chart": {
+      "cleanup": "Antes de una limpieza",
+      "daily": "Instantánea diaria",
+      "label": "Espacio usado de {drive} a lo largo del tiempo",
+      "point": "{date}: {size}",
+      "title": "Espacio usado en el tiempo"
+    },
+    "col": {
+      "before": "Antes",
+      "change": "Cambio",
+      "folder": "Carpeta",
+      "now": "Ahora"
+    },
+    "compareWith": "Comparar con",
+    "date": "Fecha",
+    "dateOption": "Una fecha",
+    "drive": "Unidad",
+    "empty": {
+      "description": "ScanCleaner guarda una instantánea ligera de cada unidad una vez al día mientras está abierto. Vuelve mañana para ver qué creció.",
+      "title": "Todavía no hay suficiente historial"
+    },
+    "gone": "Desaparecida",
+    "goneHint": "No está en la instantánea más reciente: se borró, se renombró o quedó por debajo del umbral de tamaño.",
+    "grew": "Lo que más creció",
+    "loadError": "No se pudo leer el historial.",
+    "new": "Nueva",
+    "newHint": "No estaba en la instantánea anterior: es nueva, se renombró o acaba de superar el umbral de tamaño.",
+    "noneGrew": "Ninguna carpeta creció.",
+    "noneShrank": "Ninguna carpeta se redujo.",
+    "open": "Mostrar {path} en el treemap",
+    "range": "Del {from} al {to}",
+    "shrank": "Lo que más se redujo",
+    "since": {
+      "days30": "Hace 30 días",
+      "days7": "Hace 7 días",
+      "yesterday": "Ayer"
+    },
+    "subtitle": "Qué creció desde la última vez que miraste.",
+    "title": "Cambios",
+    "usedDelta": "Espacio usado"
+  },
   "charts": {
     "empty": "Sin datos suficientes para graficar."
   },
@@ -759,6 +803,8 @@
     "analysisPanel": "Panel de análisis",
     "categories": "Categorías",
     "colorBy": "Color por",
+    "growth": "Crecimiento",
+    "growthNeedsHistory": "Los colores de crecimiento necesitan un historial guardado de esta unidad; todavía no hay ninguno.",
     "colorTreemapBy": "Colorear treemap por",
     "currentPath": "Ruta actual",
     "deniedPaths_one": "Rutas sin acceso durante el escaneo (mostrando hasta {count})",
@@ -1514,6 +1560,7 @@
   "nav": {
     "analysis": "Análisis",
     "apps": "Aplicaciones",
+    "changes": "Cambios",
     "appsShort": "Apps",
     "cleaner": "Limpieza segura",
     "cleanerShort": "Limpieza",
@@ -2254,6 +2301,16 @@
   },
   "settings": {
     "footer": "100% local · Cero telemetría · Logs locales en <code>{path}</code>",
+    "history": {
+      "daily": "Conservar todas las instantáneas",
+      "days": "días",
+      "depth": "Profundidad de carpetas",
+      "hint": "ScanCleaner guarda una instantánea ligera de cada unidad una vez al día (totales de la unidad, categorías y tamaño de carpetas, nunca archivos) para mostrar qué creció.",
+      "months": "meses",
+      "threshold": "Registrar carpetas de más de",
+      "title": "Historial de espacio",
+      "weekly": "luego una por semana durante"
+    },
     "language": {
       "hint": "Cambia la ventana, la bandeja y las notificaciones al momento.",
       "system": "Idioma del sistema",
@@ -2434,6 +2491,10 @@
     "fileHint": "Archivo · Clic derecho para acciones",
     "label": "Mapa de bloques de espacio en disco",
     "legend": {
+      "grew": "Creció (▲)",
+      "growthScale": "Un tono más fuerte indica un cambio mayor",
+      "shrank": "Se redujo (▼)",
+      "steady": "Sin cambios o sin datos",
       "cloud": "Solo en la nube",
       "corner": "Ruta protegida",
       "label": "Leyenda del mapa",

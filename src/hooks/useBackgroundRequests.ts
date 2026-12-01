@@ -1,11 +1,12 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
+import type { NavPage } from "../components/AppHeader";
 import { type AppSettings, api } from "../lib/ipc";
-import type { BackgroundPrompt, BackgroundRequest } from "../lib/ipcBackgroundTypes";
+import type { BackgroundPrompt } from "../lib/ipcBackgroundTypes";
 
 /** Pages and questions the tray or the window buttons ask to show. */
 export function useBackgroundRequests(
-  onPage: (page: NonNullable<BackgroundRequest["page"]>) => void,
+  onPage: (page: NavPage) => void,
   onSettings: (settings: AppSettings) => void,
 ) {
   const [prompt, setPrompt] = useState<BackgroundPrompt | null>(null);
@@ -33,7 +34,11 @@ export function useBackgroundRequests(
       }
     };
     void register();
+    // A view of the window asking for another page (see `requestExplorerFolder`).
+    const onWindowPage = (ev: Event) => onPage((ev as CustomEvent<NavPage>).detail);
+    window.addEventListener("scancleaner:page", onWindowPage);
     return () => {
+      window.removeEventListener("scancleaner:page", onWindowPage);
       gone = true;
       for (const off of unsubs) off();
     };
