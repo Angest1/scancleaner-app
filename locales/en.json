@@ -1837,7 +1837,7 @@
     "next": "Next file",
     "position": "{index} of {count}",
     "open": "Open with default app",
-    "openBlocked": "Programs and scripts are not opened from here.",
+    "openBlocked": "This type of file is not opened from here. Use Show in Explorer.",
     "openCloud": "A cloud file is not downloaded from here.",
     "reveal": "Show in Explorer",
     "cloudTitle": "Cloud file",

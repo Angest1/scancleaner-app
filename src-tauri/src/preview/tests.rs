@@ -272,7 +272,8 @@ fn a_new_session_wins_even_if_its_counter_starts_over() {
 #[test]
 fn only_the_closed_list_of_files_can_be_opened() {
     for ok in [
-        "a.txt", "b.pdf", "c.docx", "d.png", "e.mp3", "f.mp4", "g.xlsx",
+        "a.txt", "b.pdf", "c.docx", "d.png", "e.mp3", "f.mp4", "g.xlsx", "FOTO.JPG", "a.TXT",
+        "B.Pdf",
     ] {
         assert!(may_open(Path::new(ok)), "{ok}");
     }
@@ -282,8 +283,10 @@ fn only_the_closed_list_of_files_can_be_opened() {
         "a.txt ",
         "a.txt:stream",
         "a.{0002E510-0000-0000-C000-000000000046}",
-        "a.TXT",
         "a.docm",
+        "a.doc",
+        "a.XLS",
+        "a.ppt",
         "a.svg",
         "a.html",
         "a.xml",

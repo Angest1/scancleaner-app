@@ -288,10 +288,10 @@ pub fn is_runnable(path: &Path) -> bool {
 /// The only files that can be opened from here: documents without macros, pictures, sound, video
 /// and plain text. Everything else is only shown in Explorer.
 const OPENABLE: &[&str] = &[
-    "txt", "md", "log", "csv", "tsv", "json", "yml", "yaml", "pdf", "doc", "docx", "xls", "xlsx",
-    "ppt", "pptx", "odt", "ods", "odp", "rtf", "png", "jpg", "jpeg", "gif", "bmp", "webp", "ico",
-    "tif", "tiff", "heic", "mp3", "wav", "flac", "ogg", "oga", "opus", "m4a", "aac", "wma", "aiff",
-    "mp4", "m4v", "mkv", "avi", "mov", "wmv", "webm", "mpg", "mpeg",
+    "txt", "md", "log", "csv", "tsv", "json", "yml", "yaml", "pdf", "docx", "xlsx", "pptx", "odt",
+    "ods", "odp", "rtf", "png", "jpg", "jpeg", "gif", "bmp", "webp", "ico", "tif", "tiff", "heic",
+    "mp3", "wav", "flac", "ogg", "oga", "opus", "m4a", "aac", "wma", "aiff", "mp4", "m4v", "mkv",
+    "avi", "mov", "wmv", "webm", "mpg", "mpeg",
 ];
 
 /// Whether the file may be opened with its default app. The name is taken as it is: no extension,
@@ -303,10 +303,10 @@ pub fn may_open(path: &Path) -> bool {
     if name.ends_with(['.', ' ']) || name.contains([':', '{', '}']) {
         return false;
     }
-    let Some(ext) = name.rsplit_once('.').map(|(_, e)| e) else {
+    let Some(ext) = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()) else {
         return false;
     };
-    if !OPENABLE.contains(&ext) || is_runnable(path) {
+    if !OPENABLE.contains(&ext.as_str()) || is_runnable(path) {
         return false;
     }
     // Windows has the last word on an association it knows to be dangerous.

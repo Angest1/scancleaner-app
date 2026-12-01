@@ -1837,7 +1837,7 @@
     "next": "Archivo siguiente",
     "position": "{index} de {count}",
     "open": "Abrir con la app predeterminada",
-    "openBlocked": "Desde aquí no se abren programas ni scripts.",
+    "openBlocked": "Este tipo de archivo no se abre desde aquí. Usa Mostrar en el Explorador.",
     "openCloud": "Desde aquí no se descarga un archivo en la nube.",
     "reveal": "Mostrar en el Explorador",
     "cloudTitle": "Archivo en la nube",
