@@ -10,6 +10,7 @@ pub mod history;
 pub mod language;
 pub mod native_tools;
 pub mod preinstalled;
+pub mod preview;
 pub mod scheduled;
 pub mod search;
 

@@ -726,6 +726,8 @@ pub fn run() {
             commands::cmd_reload_rules,
             commands::cmd_get_access_denied,
             commands::cmd_open_in_explorer,
+            commands::preview::cmd_preview_file,
+            commands::preview::cmd_preview_open_default,
             commands::cmd_list_installed_apps,
             commands::cmd_uninstall_app,
             commands::cmd_get_uninstall_leftovers,

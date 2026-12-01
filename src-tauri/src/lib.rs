@@ -28,6 +28,7 @@ pub mod history;
 pub mod i18n;
 pub mod index;
 pub mod native_tools;
+pub mod preview;
 pub mod protection;
 pub mod reconcile;
 pub mod scanner;
