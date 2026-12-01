@@ -84,3 +84,15 @@ Al recibir deltas del USN o reconciliaciones de subárbol, `refresh_derived_for_
   - `cmd_get_top_entries`: devuelve los Top N hijos/archivos del ámbito actual.
   - `cmd_search_volume`: búsqueda incremental sobre el `name_pool`.
   - `cmd_discover_cleanup_candidates` y `cmd_dev_scan`: leen directamente de `DerivedIndexes` (con caché persistida de CLIs dev y `git check-ignore --stdin` por repo), logrando aperturas instantáneas.
+
+## 5. Búsqueda instantánea (`search/`, `commands/search.rs`)
+
+La búsqueda global (`Ctrl+F`) se ejecuta en el motor, sobre las columnas de cada `ScanTree` en memoria; por IPC solo viaja una página de filas.
+
+- **Consulta:** `SearchQuery` (nombre contiene o comodines `*`/`?`, extensiones o categorías, rango de tamaño en disco, fecha absoluta o relativa, rutas que deben o no contener un fragmento, nube, comprimido, archivo/carpeta, unidad y orden). Se compila una vez (`SearchQuery::compile`) y una consulta no válida devuelve un error traducible (`[[errors.search.*]]`).
+- **Pasada:** trozos de 16 384 nodos en paralelo (rayon), con la bandera de cancelación revisada por trozo. Orden de los filtros: tipo, tamaño, fecha, categoría, nube/comprimido, nombre, extensión y, al final, ruta. Los nodos con `TOMBSTONE`, `OPTIMISTIC_HIDDEN` o `PENDING_TRASH` no aparecen.
+- **Ruta sin reconstruirla (`pathmask.rs`):** la ruta de un nodo es la de su padre más un nombre. Por cada carpeta se calcula una vez qué fragmentos contiene su ruta y los últimos bytes de ella (un fragmento puede empezar en la ruta del padre y acabar en el nombre); cada archivo necesita una comparación corta. Solo con fragmentos ASCII; con otros, o si el árbol no es coherente, se reconstruye la ruta como antes.
+- **Totales:** número de coincidencias, archivos, carpetas y bytes sobre todas ellas, sin contar dos veces lo que está dentro de una carpeta que también coincide. Las filas se limitan a 50 000 (`MAX_ROWS`) con selección parcial (`select_nth_unstable_by`) antes de ordenar.
+- **Sesión (`SearchState`):** cada búsqueda lleva un identificador creciente; una nueva activa la bandera de cancelación de la anterior y solo la última guarda sus filas. `cmd_search_page` pide filas por rango y rechaza una búsqueda ya sustituida.
+- **Lo que no hace:** no borra ni protege. Las rutas protegidas salen en los resultados (con su motivo) y lo seleccionado pasa a la vista previa de limpieza normal, donde `validate_target_path` las bloquea.
+- **Datos que usa:** nombre, tamaño en disco (`allocated_size`), fecha de escritura (`last_write_ts`, 0 = desconocida), tipo, categoría, origen y las marcas de nube, comprimido y protegido. Los atributos oculto y sistema **no** están en el índice, por lo que no hay filtro para ellos.

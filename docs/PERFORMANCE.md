@@ -75,6 +75,42 @@ Medida el 2026-11-29 con el build release, el índice de las 3 unidades ya guard
 
 ---
 
+## Búsqueda instantánea (P1-02)
+
+Meta de la fase: menos de 100 ms con 1 millón de archivos. La búsqueda corre en el motor sobre las columnas del índice en memoria (`src-tauri/src/search/`); la UI espera 150 ms tras la última tecla y cancela la búsqueda anterior.
+
+**Método.** `cargo build --release --bin scancleaner-bench` y `scancleaner-bench --search`. Construye en memoria un índice sintético de 1 050 001 nodos (1 000 000 archivos y 50 001 carpetas, con nombres, extensiones, tamaños, fechas y marcas de nube/comprimido repartidos), ejecuta cada consulta una vez de calentamiento y 25 veces medidas (`SC_BENCH_RUNS`), y da mínimo, mediana y máximo del motor (`run`, incluida la ordenación y los totales; no incluye el paso por IPC ni el pintado). `SC_BENCH_FILES` cambia el tamaño.
+
+**Equipo.** Intel Core i3-10100F (4 núcleos, 8 hilos), Windows 10 Pro 19045, build release, 8 hilos de rayon, con la app y el servicio abiertos en la misma máquina. La máquina no estaba aislada: el máximo de cada fila lo estropean picos de otras tareas y no se debe leer; la mediana varió hasta un 30 % entre pasadas.
+
+| Consulta (1 050 001 nodos) | Coincidencias | Mínimo (ms) | Mediana (ms) |
+|---|---:|---:|---:|
+| Nombre contiene «report» | 52 347 | 19,8 | 28,8 |
+| Nombre contiene «e» (muy común) | 657 462 | 44,5 | 59,3 |
+| Comodín `*.log` | 66 602 | 18,2 | 24,5 |
+| Extensión jpg y al menos 1 MB | 19 233 | 5,8 | 11,6 |
+| Categoría vídeo, últimas 24 h | 21 | 1,4 | 1,7 |
+| Modificado hace más de 1 año | 904 831 | 47,5 | 81,1 |
+| Carpetas llamadas `node_modules` | 1 250 | 1,3 | 2,2 |
+| **Ruta contiene `node_modules`** | 111 017 | 83,4 | **176,1** |
+| Ruta no contiene `node_modules`, nombre «data» | 46 639 | 44,7 | 63,1 |
+| Solo en la nube | 19 862 | 3,4 | 4,7 |
+| Combinada (nombre, extensión, tamaño, fecha, ruta, tipo) | 2 447 | 30,0 | 50,5 |
+| «e» ordenado por fecha | 657 462 | 41,0 | 48,6 |
+| **«e» ordenado por nombre** | 657 462 | 80,2 | **118,0** |
+| **«e» ordenado por ruta** | 657 462 | 312,3 | **430,7** |
+
+Con un solo hilo (`RAYON_NUM_THREADS=1`, 15 pasadas) las mismas consultas tardan entre 2 y 4 veces más (por ejemplo «e» 122 ms, comodín `*.log` 63 ms, ruta contiene 591 ms).
+
+**Notas honestas.**
+
+- La meta de 100 ms se cumple, con mediana, en las consultas por nombre, extensión, categoría, tamaño, fecha, nube y combinadas, y en la ordenación por tamaño o fecha.
+- **No se cumple** en tres casos, que se dejan así y se anotan: filtro de ruta con muchos archivos dentro de la carpeta (mediana ~176 ms), ordenar por nombre 657 462 coincidencias (~118 ms) y ordenar por ruta esas mismas (~431 ms, hay que construir y comparar una ruta por coincidencia). El filtro de ruta ya no reconstruye la ruta de cada nodo (`search/pathmask.rs`: en un hilo pasó de ~950 ms a ~590 ms).
+- La lista se limita a 50 000 filas; los totales (cuántas coincidencias y cuántos bytes) cubren todas.
+- El índice es sintético y en memoria: no mide la carga del snapshot, el IPC ni el pintado de la lista virtualizada. Está sin verificar con un índice real de 1 millón de archivos (`TODO: verificar`).
+
+---
+
 ## Notas honestas sobre metas dependientes del entorno
 
 1. **Escaneo MFT en vivo (`\\.\C:`):** En este entorno sin elevación (`Elevated=False`) y sin servicio instalado, el escaneo real de `C:\`, `D:\` y `E:\` ejecutó la ruta de respaldo `FallbackWorkStealing`. Cuando la app corre elevada o con el servicio opcional de indexación instalado desde **Ajustes**, `scan_directory_with_options` selecciona `MftDirect` / `MftService` automáticamente (con el parser medido en **5.46 millones de registros/s** en 8 hilos).

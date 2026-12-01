@@ -26,6 +26,7 @@ Queda fuera, a propósito: borrar `WinSxS` a mano, volúmenes de Docker, el SDK 
 src-tauri/src/cleaner/guardrails.rs       validate_target_path, normalización, SandboxGuard
 src-tauri/src/cleaner/executor.rs         plan, Papelera (IFileOperation), ejecución, medición real
 src-tauri/src/cleaner/detectors.rs        candidatos y navegadores en ejecución
+src-tauri/src/search/                     la búsqueda solo lee el índice; no borra (ver regla)
 src-tauri/src/dev_cleaner/executor.rs     plan y ejecución de Limpieza Dev
 src-tauri/src/dev_cleaner/blacklist.rs    lista "nunca" y validación de reglas y comandos
 src-tauri/src/dev_cleaner/process.rs      ejecución de CLIs con timeout y salida acotada
@@ -56,6 +57,7 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 
 - La UI nunca manda rutas a ejecutar: manda el `plan_id`. El plan se retira del mapa al empezar, así que no se puede repetir.
 - `validate_target_path` comprueba la forma léxica y la canónica, y termina en `is_protected_default`. Es la única puerta: ningún camino nuevo puede saltársela, tampoco los de segundo plano.
+- La búsqueda global (`src-tauri/src/search/`) nunca borra ni protege por su cuenta: muestra también las rutas protegidas (`isProtected`) y entrega lo seleccionado a la vista previa de limpieza normal (`cmd_preview_cleanup`), donde `validate_target_path` las bloquea. Las marcas del árbol son solo para mostrar; la puerta sigue siendo `validate_target_path`.
 - La lista crítica está compilada. El archivo de usuario solo añade entradas; nunca anula una crítica.
 - Si la Papelera falla, el elemento queda en disco y se informa como fallo. Jamás se pasa a borrado permanente.
 - La Papelera se llena en 20 lotes como máximo, para que el avance sea real; cada lote conserva su respaldo elemento a elemento.

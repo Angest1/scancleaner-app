@@ -28,6 +28,9 @@ src/lib/messages.ts                  `tx()`: textos que envía el motor
 src/lib/labels.ts                    nombres de los códigos del motor y del log
 src/lib/format.ts                    tamaños, fechas y porcentajes en el idioma activo
 src/components/settings/             idioma (Ajustes)
+src/components/search/               búsqueda global (`Ctrl+F`): barra, filtros, lista virtualizada, acciones y guardadas
+src/hooks/useSearch.ts               debounce de 150 ms, descarta respuestas viejas y pide filas por página
+src/lib/searchModel.ts               consulta vacía, tamaños, fechas y `dropNested`
 src/test/setup.ts                    las pruebas corren en español
 src/components/ui/                   primitivos
 src/components/home/                 launcher y Bento
@@ -56,6 +59,7 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 
 ## Rules
 
+- `SearchHost` se queda montado aunque esté cerrado (así conserva la última consulta) y se aparta mientras la vista previa de limpieza está encima. Los filtros se reinician cambiando su `key`, sin efectos. La selección de la búsqueda nunca borra: entrega las rutas a `openCleanupPreview`.
 - Ningún archivo de `src/` supera 400 líneas; los primitivos van en `src/components/ui/`.
 - En tareas de UI no se tocan `src/lib/ipc.ts`, `src-tauri/` ni `src/lib/treemapLayout.ts`.
 - Ningún texto visible se escribe en el código: clave nueva en `locales/en.json` y `locales/es.json`, y `t("área.clave")`. Frases enteras con variables con nombre, plurales `_one`/`_other` y `<Trans>` si llevan un elemento dentro. Nada de fragmentos unidos.
