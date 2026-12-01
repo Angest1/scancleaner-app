@@ -5,7 +5,6 @@ import type {
   IndexState,
   QuitChoice,
 } from "./ipcBackgroundTypes";
-import type { CommunityImportSummary, CommunityReport } from "./ipcCommunityTypes";
 import type {
   DevCleanerConfig,
   DevCleanupPlan,
@@ -386,13 +385,6 @@ export const api = {
   autostartStatus: () => invoke<AutostartStatus>("cmd_autostart_status"),
   openStartupApps: () => invoke<void>("cmd_open_startup_apps"),
   openStore: (familyName: string) => invoke<void>("cmd_open_store", { familyName }),
-  communityScan: () => invoke<CommunityReport>("cmd_community_scan"),
-  communityImportWinapp2: () =>
-    invoke<CommunityImportSummary | null>("cmd_community_import_winapp2"),
-  communityClearImport: () => invoke<void>("cmd_community_clear_import"),
-  communityPreview: (ids: string[]) => invoke<DevCleanupPlan>("cmd_community_preview", { ids }),
-  communityExecute: (planId: string) =>
-    invoke<DevCleanupResult>("cmd_community_execute", { planId }),
   gamingCleaning: () => invoke<GamingCleaningReport>("cmd_gaming_cleaning"),
   gamingPreview: (ids: string[]) => invoke<DevCleanupPlan>("cmd_gaming_preview", { ids }),
   gamingExecute: (planId: string) => invoke<DevCleanupResult>("cmd_gaming_execute", { planId }),

@@ -27,6 +27,7 @@ fn running(names: &[&str]) -> Runner {
 struct Fake {
     dir: tempfile::TempDir,
     programs: Vec<String>,
+    profile: Option<PathBuf>,
 }
 
 impl Fake {
@@ -38,6 +39,7 @@ impl Fake {
         Self {
             dir,
             programs: Vec::new(),
+            profile: None,
         }
     }
     fn path(&self, rel: &str) -> PathBuf {
@@ -56,6 +58,13 @@ impl Env for Fake {
             "TEMP" => "Local/Temp",
             _ => "Local",
         }))
+    }
+    fn profile(&self) -> Option<PathBuf> {
+        Some(
+            self.profile
+                .clone()
+                .unwrap_or_else(|| self.dir.path().to_path_buf()),
+        )
     }
     fn uninstall_names(&self) -> Vec<String> {
         self.programs.clone()
@@ -162,10 +171,24 @@ fn routes_outside_the_allowed_roots_or_the_app_folder_are_rejected() {
         r"%APPDATA%\Demo\Cache",
         r"%LOCALAPPDATA%",
         r"HKEY_CURRENT_USER\Software\Demo",
+        // 8.3 aliases: `MICROS~1` is `Microsoft` and would empty `Microsoft\Windows`.
+        r"%LOCALAPPDATA%\MICROS~1\Windows",
+        r"%LOCALAPPDATA%\Demo\CACHE~1",
+        // Browsers have their own phase.
+        r"%LOCALAPPDATA%\Demo\Chromium\Cache",
+        r"%LOCALAPPDATA%\Google\Chrome\User Data",
+        r"%APPDATA%\Mozilla\Firefox\Profiles",
+        r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Cache",
+        r"%APPDATA%\Opera Software\Opera Stable\Cache",
     ] {
         let v = with(|v| v["limpiadores"][0]["rutas"] = json!([route]));
         assert!(check(&v).is_err(), "{route}");
     }
+    let alias = with(|v| {
+        v["carpetasApp"] = json!([r"%LOCALAPPDATA%\MICROS~1"]);
+        v["limpiadores"][0]["rutas"] = json!([r"%LOCALAPPDATA%\MICROS~1\Windows"]);
+    });
+    assert!(check(&alias).is_err());
 }
 
 #[test]
@@ -266,7 +289,13 @@ fn levels_ids_texts_and_evidence_are_enforced() {
         v["limpiadores"][0]["nivel"] = json!("seguro");
         v["limpiadores"][0]["promovidoPor"] = json!("octocat");
     });
-    assert!(check(&promoted).is_ok());
+    // Only ids in the closed list (empty today) can be `seguro`, whoever signs.
+    assert!(check(&promoted).is_err());
+    assert!(parse(&promoted)
+        .unwrap()
+        .validate_with(&spec(), &["demo-cache"])
+        .is_ok());
+    assert!(PROMOTABLE.is_empty());
     let waiting = with(|v| {
         v["limpiadores"][0]["enabled"] = json!(false);
         v["limpiadores"][0]["todo"] = json!("TODO: verificar en un equipo con Demo");
@@ -341,6 +370,50 @@ fn a_folder_reached_through_a_junction_is_not_offered() {
     let file = parse(&app()).unwrap();
     assert!(active_rules(&[file], &fake, &spec()).is_empty());
     assert!(fake.path("Elsewhere/precious.bin").exists());
+}
+
+fn junction(link: &Path, target: &Path) {
+    let out = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(link.to_string_lossy().replace('/', "\\"))
+        .arg(target.to_string_lossy().replace('/', "\\"))
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+}
+
+#[test]
+fn an_app_folder_that_is_a_junction_to_another_folder_is_not_offered() {
+    let fake = Fake::new();
+    fake.file("Local/Windowsish/Cache/precious.bin");
+    junction(&fake.path("Local/Demo"), &fake.path("Local/Windowsish"));
+    // Control: the same folder through its real name is offered.
+    let real = parse(&with(|v| {
+        v["carpetasApp"] = json!([r"%LOCALAPPDATA%\Windowsish"]);
+        v["limpiadores"][0]["rutas"] = json!([r"%LOCALAPPDATA%\Windowsish\Cache"]);
+    }))
+    .unwrap();
+    assert_eq!(active_rules(&[real], &fake, &spec()).len(), 1);
+    let linked = parse(&app()).unwrap();
+    assert!(linked.is_installed(&fake));
+    assert!(active_rules(&[linked], &fake, &spec()).is_empty());
+}
+
+#[test]
+fn a_root_outside_the_user_profile_is_never_used() {
+    let mut fake = Fake::new();
+    fake.file("Local/Demo/Cache/a.bin");
+    let file = parse(&app()).unwrap();
+    assert_eq!(
+        active_rules(std::slice::from_ref(&file), &fake, &spec()).len(),
+        1
+    );
+    let other = tempfile::tempdir().unwrap();
+    fake.profile = Some(other.path().to_path_buf());
+    assert!(active_rules(std::slice::from_ref(&file), &fake, &spec()).is_empty());
+    // A root that is the profile itself or a drive root is no root either.
+    fake.profile = Some(fake.path("Local"));
+    assert!(active_rules(&[file], &fake, &spec()).is_empty());
 }
 
 fn offer(fake: &Fake) -> DevRulesCatalog {
@@ -440,6 +513,19 @@ RegKey1=HKCU\\Software\\X\\Y
 FileKey1=%LocalAppData%\\Demo\\Cache|*.*|RECURSE
 ExcludeKey1=FILE|%LocalAppData%\\Demo\\Cache|keep.dat
 
+[Files Only *]
+FileKey1=%LocalAppData%\\Demo\\Cache|*.*
+
+[With Warning *]
+Warning=This also removes your saved sessions.
+FileKey1=%LocalAppData%\\Demo\\Cache|*.*|RECURSE
+
+[Short Name *]
+FileKey1=%LocalAppData%\\MICROS~1\\Windows|*.*|RECURSE
+
+[A Browser *]
+FileKey1=%LocalAppData%\\Google\\Chrome\\User Data|*.*|RECURSE
+
 [Logs Only *]
 FileKey1=%LocalAppData%\\Demo\\Cache|*.log
 
@@ -468,7 +554,7 @@ SpecialDetect=DET_CHROME
 fn winapp2_only_keeps_plain_folder_entries_and_never_touches_the_registry() {
     let imported = winapp2::parse(WINAPP2, &spec());
     assert_eq!(imported.entries.len(), 1, "{:?}", imported.entries);
-    assert_eq!(imported.discarded, 9);
+    assert_eq!(imported.discarded, 13);
     let e = &imported.entries[0];
     assert_eq!(e.name, "Demo Cache");
     assert!(e.id.starts_with(winapp2::ID_PREFIX));

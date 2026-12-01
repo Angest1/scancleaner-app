@@ -52,7 +52,8 @@ A cleaner says which cache folders of one installed app ScanCleaner may offer to
 1. Copy `cleaners/apps/discord.json`, rename it to `<app-id>.json` and change `id` to the same `<app-id>`. Each cleaner `id` starts with it (`<app-id>-cache`).
 2. Fill in `mantenedores` (your GitHub user), `deteccion` (a folder, an executable or the name in Windows' installed programs; if the app is not installed the cleaner does not appear), `carpetasApp` (the folder of the app itself) and `rutas`.
 3. Add its three texts to `locales/en.json` and `locales/es.json`: `community.<cleaner-id>.name`, `.loses` (what the user loses) and `.evidence` (where you saw the folders).
-4. Run `pnpm validate-cleaners` and `pnpm check-translations`.
+4. Add the file to the `EMBEDDED` list in `src-tauri/src/community/mod.rs` (a test fails if the folder and the list differ).
+5. Run `pnpm validate-cleaners` and `pnpm check-translations`.
 
 What the checks enforce (CI and the app, both):
 

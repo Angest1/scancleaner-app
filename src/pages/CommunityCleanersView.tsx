@@ -6,7 +6,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { AlertBanner } from "../components/ui/Feedback";
 import { formatBytes } from "../lib/format";
-import { api } from "../lib/ipc";
+import { communityApi } from "../lib/ipcCommunity";
 import type { CommunityReport } from "../lib/ipcCommunityTypes";
 import type { DevCleanupPlan, DevCleanupResult } from "../lib/ipcDevTypes";
 import { tx } from "../lib/messages";
@@ -23,8 +23,8 @@ export function CommunityCleanersView({ onToast }: { onToast: (message: string) 
 
   const load = useCallback(
     () =>
-      api
-        .communityScan()
+      communityApi
+        .scan()
         .then((r) => {
           setReport(r);
           setError(null);
@@ -45,8 +45,8 @@ export function CommunityCleanersView({ onToast }: { onToast: (message: string) 
     });
 
   const importFile = () =>
-    api
-      .communityImportWinapp2()
+    communityApi
+      .importWinapp2()
       .then((s) => {
         if (s) onToast(t("community.imported", { imported: s.imported, discarded: s.discarded }));
         return load();
@@ -54,22 +54,22 @@ export function CommunityCleanersView({ onToast }: { onToast: (message: string) 
       .catch((e) => setError(String(e)));
 
   const clearImport = () =>
-    api
-      .communityClearImport()
+    communityApi
+      .clearImport()
       .then(load)
       .catch((e) => setError(String(e)));
 
   const preview = () =>
-    api
-      .communityPreview([...selected])
+    communityApi
+      .preview([...selected])
       .then(setPlan)
       .catch((e) => setError(String(e)));
 
   const execute = () => {
     if (!plan) return;
     setExecuting(true);
-    api
-      .communityExecute(plan.planId)
+    communityApi
+      .execute(plan.planId)
       .then((r) => {
         setResult(r);
         onToast(t("community.done", { count: r.succeededCount }));

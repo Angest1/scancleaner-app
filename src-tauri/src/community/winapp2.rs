@@ -1,6 +1,6 @@
 //! Import of a `winapp2.ini` the user picks. Nothing is downloaded and the file is not part of
 //! the repository. Only plain folder entries survive: every `FileKey` must be a whole folder
-//! inside the allowed roots and the folder of an app. `RegKey` lines are ignored (never read, never
+//! (`*.*` with `RECURSE`) inside the allowed roots and the folder of an app. `RegKey` lines are ignored (never read, never
 //! deleted); `ExcludeKey`, wildcards other than `*.*`, `REMOVESELF`, `SpecialDetect` and anything
 //! this reader does not know drop the whole entry. Imported entries are always level `revisar`.
 //! Licence of winapp2.ini: TODO: verificar (see docs/COMMUNITY_CLEANERS.md).
@@ -99,8 +99,8 @@ fn entry(
                 }
             }
             // Registry: never read, never deleted.
-            "regkey" | "detect" | "detectfile" | "langsecref" | "default" | "warning"
-            | "section" => {}
+            "regkey" | "detect" | "detectfile" | "langsecref" | "default" | "section" => {}
+            // A `Warning` says something is lost that this reader cannot show: doubt.
             // Exclusions we do not apply, special detectors and anything unknown: doubt.
             _ => return None,
         }
@@ -120,7 +120,7 @@ fn entry(
     })
 }
 
-/// `path|*.*` or `path|*.*|RECURSE`, a folder strictly inside the folder of an app.
+/// `path|*.*|RECURSE`, a folder strictly inside the folder of an app.
 fn file_key(value: &str, spec: &BlacklistNeverSpec) -> Option<(Template, Template)> {
     let mut parts = value.split('|');
     let path = parts.next()?.trim();
@@ -128,7 +128,8 @@ fn file_key(value: &str, spec: &BlacklistNeverSpec) -> Option<(Template, Templat
     let flags = parts.next().map(str::trim).unwrap_or("");
     if parts.next().is_some()
         || !(pattern == "*.*" || pattern == "*")
-        || !(flags.is_empty() || flags.eq_ignore_ascii_case("RECURSE"))
+        // Without RECURSE winapp2 means only the files of that folder; the engine empties it all.
+        || !flags.eq_ignore_ascii_case("RECURSE")
     {
         return None;
     }

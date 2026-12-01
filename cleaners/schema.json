@@ -58,7 +58,7 @@
       "description": "%LOCALAPPDATA%, %APPDATA% or %TEMP% plus plain folder names: no other variable, no .., no wildcards.",
       "type": "string",
       "maxLength": 260,
-      "pattern": "^%(?i:LOCALAPPDATA|APPDATA|TEMP)%(\\\\[^\\\\/*?<>\"|:%]+)+$"
+      "pattern": "^%(?i:LOCALAPPDATA|APPDATA|TEMP)%(\\\\[^\\\\/*?<>\"|:%~]+)+$"
     },
     "cleaner": {
       "type": "object",

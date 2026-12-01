@@ -17,6 +17,33 @@ const rules = JSON.parse(
   fs.readFileSync(path.join(root, "src-tauri", "src", "dev_cleaner", "rules.json"), "utf8"),
 );
 const never = rules.blacklistNever;
+// Browsers have their own phase; same closed list as src-tauri/src/community/paths.rs.
+const BROWSERS = new Set([
+  "chrome",
+  "chromium",
+  "msedge",
+  "edge",
+  "mozilla",
+  "firefox",
+  "bravesoftware",
+  "brave-browser",
+  "opera software",
+  "opera",
+  "vivaldi",
+  "yandex",
+  "waterfox",
+  "librewolf",
+  "tor browser",
+  "slimjet",
+]);
+// Cleaner ids a maintainer promoted to «seguro». Closed list, empty today; same as PROMOTABLE in mod.rs.
+const PROMOTABLE = [];
+const badSegment = (s) =>
+  s === ".." ||
+  s.endsWith(".") ||
+  s.endsWith(" ") ||
+  s.includes("~") ||
+  BROWSERS.has(s.toLowerCase());
 const GENERIC = new Set([
   "microsoft",
   "packages",
@@ -104,6 +131,7 @@ function neverListHit(p) {
 
 function appFolderError(p) {
   const segs = segments(p);
+  if (segs.some(badSegment)) return `invalid folder name in ${p}`;
   const needs = segs[0]?.toLowerCase() === "packages" ? 2 : 1;
   if (segs.length < needs || (needs === 1 && GENERIC.has(segs[0].toLowerCase())))
     return `not the folder of an app: ${p}`;
@@ -138,8 +166,7 @@ function validate(file, name, taken, checkTexts = true) {
   )
     bad("no way to detect the app");
   for (const p of [...(file.deteccion.carpetas ?? []), ...(file.deteccion.ejecutables ?? [])])
-    if (segments(p).some((s) => s === ".." || s.endsWith(".") || s.endsWith(" ")))
-      bad(`invalid folder name in ${p}`);
+    if (segments(p).some(badSegment)) bad(`invalid folder name in ${p}`);
   for (const a of file.carpetasApp) appFolderError(a) && bad(appFolderError(a));
   for (const c of file.limpiadores) {
     const at = c.id;
@@ -160,12 +187,14 @@ function validate(file, name, taken, checkTexts = true) {
         for (const lang of ["en", "es"])
           if (!hasText[lang](`community.${c.id}.${kind}`))
             bad(`${at}: missing ${lang} text community.${c.id}.${kind}`);
-    const promoted = c.promovidoPor !== undefined && file.mantenedores.includes(c.promovidoPor);
+    const promoted =
+      c.promovidoPor !== undefined &&
+      file.mantenedores.includes(c.promovidoPor) &&
+      PROMOTABLE.includes(c.id);
     if ((c.nivel === "seguro") !== promoted)
       bad(`${at}: «seguro» needs promovidoPor (a maintainer), and promovidoPor needs «seguro»`);
     for (const r of c.rutas) {
-      if (segments(r).some((s) => s === ".." || s.endsWith(".") || s.endsWith(" ")))
-        bad(`${at}: invalid folder name in ${r}`);
+      if (segments(r).some(badSegment)) bad(`${at}: invalid folder name in ${r}`);
       if (!file.carpetasApp.some((a) => inside(r, a)))
         bad(`${at}: ${r} is not strictly inside the folder of the app`);
       const hit = neverListHit(r);
@@ -236,6 +265,17 @@ if (valid) {
       v.limpiadores[0].registro = ["HKCU\\Software\\Demo"];
     },
     "duplicate id": () => {},
+    "8.3 alias": route("%LOCALAPPDATA%\\MICROS~1\\Windows"),
+    "8.3 alias inside the app folder": route(`${valid.carpetasApp[0]}\\CACHE~1`),
+    "browser folder": route(`${valid.carpetasApp[0]}\\Chromium\\Cache`),
+    "browser as app folder": (v) => {
+      v.carpetasApp = ["%LOCALAPPDATA%\\BraveSoftware"];
+      v.limpiadores[0].rutas = ["%LOCALAPPDATA%\\BraveSoftware\\Cache"];
+    },
+    "promoted by a maintainer outside the closed list": (v) => {
+      v.limpiadores[0].nivel = "seguro";
+      v.limpiadores[0].promovidoPor = v.mantenedores[0];
+    },
     "level seguro without promotion": (v) => {
       v.limpiadores[0].nivel = "seguro";
     },

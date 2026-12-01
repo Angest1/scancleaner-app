@@ -20,6 +20,10 @@ use crate::dev_cleaner::schema::{
 };
 use paths::{resolve_checked, Env, Template};
 
+/// Cleaner ids a maintainer has promoted to `seguro`. Closed list, empty today; the same list is
+/// in `scripts/validate-cleaners.mjs`.
+pub const PROMOTABLE: [&str; 0] = [];
+
 /// Every file of `cleaners/apps/`; a test checks the folder has no file outside this list.
 const EMBEDDED: [(&str, &str); 5] = [
     (
@@ -141,6 +145,15 @@ fn key(cleaner: &str, name: &str) -> String {
 impl CleanerFile {
     /// Every rule of the format. `spec` is the never-list of the Dev cleaner.
     pub fn validate(&self, spec: &BlacklistNeverSpec) -> Result<(), String> {
+        self.validate_with(spec, &PROMOTABLE)
+    }
+
+    /// `promotable`: ids of cleaners a maintainer has promoted to `seguro`.
+    pub fn validate_with(
+        &self,
+        spec: &BlacklistNeverSpec,
+        promotable: &[&str],
+    ) -> Result<(), String> {
         let err = |m: &str| Err(format!("{}: {m}", self.id));
         if self.schema_version != 1 || !is_slug(&self.id) || self.nombre.trim().is_empty() {
             return err("schemaVersion must be 1, id a slug and nombre not empty.");
@@ -167,7 +180,7 @@ impl CleanerFile {
             return err("carpetasApp and limpiadores are required (at most 10 cleaners).");
         }
         for c in &self.limpiadores {
-            self.validate_cleaner(c, &apps, spec)?;
+            self.validate_cleaner(c, &apps, spec, promotable)?;
         }
         Ok(())
     }
@@ -177,6 +190,7 @@ impl CleanerFile {
         c: &Cleaner,
         apps: &[Template],
         spec: &BlacklistNeverSpec,
+        promotable: &[&str],
     ) -> Result<(), String> {
         let bad = |m: &str| Err(format!("{}: {m}", c.id));
         if !is_slug(&c.id) || !(c.id == self.id || c.id.starts_with(&format!("{}-", self.id))) {
@@ -194,7 +208,8 @@ impl CleanerFile {
         let promoted = c
             .promovido_por
             .as_ref()
-            .is_some_and(|p| self.mantenedores.contains(p));
+            .is_some_and(|p| self.mantenedores.contains(p))
+            && promotable.contains(&c.id.as_str());
         if (c.nivel == SafetyLevel::Seguro) != promoted {
             return bad(
                 "`seguro` needs promovidoPor (a maintainer) and promovidoPor needs `seguro`.",
