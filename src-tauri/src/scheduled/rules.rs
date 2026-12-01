@@ -10,6 +10,15 @@ use crate::gaming::hardware::{SystemProbe, WinProbe};
 
 use super::profile::ProfileRule;
 
+/// Browser cache rules of this computer, one per profile; never in a default profile.
+fn browser_rules(catalog: &DevRulesCatalog) -> Vec<DevRule> {
+    crate::browsers::active_rules(
+        &crate::community::paths::SystemEnv,
+        &catalog.blacklist_never,
+    )
+    .rules
+}
+
 const DAY_HOURS: u32 = 24;
 
 /// The embedded catalog plus the scheduled-only pruning rules and the enabled gaming rules.
@@ -35,6 +44,7 @@ impl ScheduledCatalog {
         catalog.rules.extend(extra);
         // Whatever the Windows version: a profile saved on another one must still load.
         catalog.rules.extend(enabled_rules()?);
+        catalog.rules.extend(browser_rules(&catalog));
         catalog.validate()?;
         Ok(Self {
             catalog,
