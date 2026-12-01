@@ -292,6 +292,69 @@
       "permanent": "Modo de borrado PERMANENTE seleccionado: los archivos no podrán recuperarse desde la Papelera."
     }
   },
+  "cli": {
+    "help": "ScanCleaner en la línea de comandos\n\nUso:\n  ScanCleaner.exe scan <unidad|carpeta> [--export <archivo.csv|archivo.json>] [--min-size <tamaño>] [--top <N>] [--depth <N>] [--json]\n  ScanCleaner.exe duplicates <carpeta> [--min-size <tamaño>] [--export <archivo.csv|archivo.json>] [--json]\n  ScanCleaner.exe clean --profile <id> [--dry-run] [--yes] [--json]\n  ScanCleaner.exe --version\n  ScanCleaner.exe --help\n\nOpciones:\n  --export <archivo>  Guarda el resultado como CSV (.csv, se abre en Excel) o JSON (.json). Nunca reemplaza un archivo.\n  --min-size <tamaño> Ignora lo más pequeño: 4096, 500KB, 1.5GB (unidades de 1024).\n  --top <N>           Muestra solo las N entradas más grandes (20 por defecto en pantalla, todas en un archivo).\n  --depth <N>         Niveles a listar bajo la carpeta, de 1 a 64 (1 por defecto).\n  --profile <id>      Perfil de la limpieza programada.\n  --dry-run           Solo lista lo que se borraría. Siempre gana a --yes.\n  --yes               Sin él, clean nunca borra nada.\n  --json              Imprime el resultado como JSON en la salida estándar.\n\nCódigos de salida: 0 hecho, 1 error, 2 parcial o sin completar, 3 argumentos inválidos.\nMás en docs/CLI.md.",
+    "version": "ScanCleaner {version}",
+    "exported": "Guardado: {path}",
+    "source": {
+      "index": "índice guardado",
+      "scan": "escaneo"
+    },
+    "scan": {
+      "summary_one": "{path}: {size} ({allocated} en disco), {count} archivo [{source}]",
+      "summary_other": "{path}: {size} ({allocated} en disco), {count} archivos [{source}]",
+      "denied_one": "Resultado parcial: no se pudo leer {count} carpeta.",
+      "denied_other": "Resultado parcial: no se pudieron leer {count} carpetas."
+    },
+    "duplicates": {
+      "summary_one": "{count} grupo de duplicados, {wasted} desperdiciados",
+      "summary_other": "{count} grupos de duplicados, {wasted} desperdiciados",
+      "group_one": "Grupo {id}: {size} cada uno, {count} copia",
+      "group_other": "Grupo {id}: {size} cada uno, {count} copias",
+      "unreadable_one": "Resultado parcial: no se pudo leer {count} archivo.",
+      "unreadable_other": "Resultado parcial: no se pudieron leer {count} archivos."
+    },
+    "clean": {
+      "noDrive": "El perfil no se ejecutaría ahora: ninguna unidad cumple sus condiciones.",
+      "nothingDeleted": "No se borró nada. Añade --yes para ejecutarlo.",
+      "result": "\"{profile}\": {outcome}",
+      "outcome": {
+        "exito": "hecho",
+        "parcial": "hecho en parte",
+        "error": "falló",
+        "omitida": "no se ejecutó (hay otra limpieza en curso o no se cumplían sus condiciones)",
+        "pospuesta": "pospuesta (hay un juego en ejecución)"
+      },
+      "dryRun_one": "Simulación de \"{profile}\": {size} en {count} elemento.",
+      "dryRun_other": "Simulación de \"{profile}\": {size} en {count} elementos.",
+      "freed_one": "Liberado {size}; {count} elemento borrado, {failed} fallidos.",
+      "freed_other": "Liberado {size}; {count} elementos borrados, {failed} fallidos."
+    },
+    "error": {
+      "seeHelp": "Ejecuta con --help para ver el uso.",
+      "repeated": "La opción {option} se indica más de una vez.",
+      "noValue": "La opción {option} no lleva valor.",
+      "missingValue": "La opción {option} necesita un valor.",
+      "unknownOption": "Opción desconocida: {option}",
+      "unknownCommand": "Comando desconocido: {command}",
+      "invalidValue": "Valor no válido para {option}: {value}",
+      "missingArgument": "Falta un argumento: {what}",
+      "unexpected": "Argumento inesperado: {word}",
+      "invalidPath": "Ruta no válida: {path}",
+      "notLocal": "Solo se aceptan unidades y carpetas locales, sin \"..\" ni sintaxis especial: {path}",
+      "noDrive": "La unidad {drive} no está disponible.",
+      "notFolder": "No es una carpeta: {path}",
+      "isLink": "No se acepta un enlace a otro lugar: {path}",
+      "exportExtension": "El archivo a exportar debe terminar en .csv o .json: {path}",
+      "exportFolder": "La carpeta del archivo a exportar no existe: {path}",
+      "exportExists": "El archivo ya existe y nunca se reemplaza: {path}",
+      "cancelled": "La búsqueda se canceló.",
+      "invalidProfile": "Id de perfil no válido: {profile}",
+      "unknownProfile": "No hay ningún perfil con el id {profile}.",
+      "badProfile": "El perfil {profile} no es válido: {reason}",
+      "profileInactive": "El perfil {profile} está apagado o en pausa, o la limpieza programada está desactivada. Actívalo en la app o usa --dry-run."
+    }
+  },
   "common": {
     "cancel": "Cancelar",
     "clearSearch": "Limpiar búsqueda",
@@ -887,6 +950,15 @@
     "type": "Tipo",
     "up": "Subir",
     "upOneLevel": "Subir un nivel"
+  },
+  "export": {
+    "csv": "Exportar CSV",
+    "json": "Exportar JSON",
+    "label": "Exportar",
+    "view": "Vista actual",
+    "selection": "Selección ({count})",
+    "done": "Exportado en {path}",
+    "none": "No hay nada que exportar."
   },
   "gaming": {
     "action": {

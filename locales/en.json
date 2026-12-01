@@ -292,6 +292,69 @@
       "permanent": "PERMANENT deletion selected: the files cannot be recovered from the Recycle Bin."
     }
   },
+  "cli": {
+    "help": "ScanCleaner on the command line\n\nUsage:\n  ScanCleaner.exe scan <drive|folder> [--export <file.csv|file.json>] [--min-size <size>] [--top <N>] [--depth <N>] [--json]\n  ScanCleaner.exe duplicates <folder> [--min-size <size>] [--export <file.csv|file.json>] [--json]\n  ScanCleaner.exe clean --profile <id> [--dry-run] [--yes] [--json]\n  ScanCleaner.exe --version\n  ScanCleaner.exe --help\n\nOptions:\n  --export <file>   Writes the result as CSV (.csv, opens in Excel) or JSON (.json). Never replaces a file.\n  --min-size <size> Ignores what is smaller: 4096, 500KB, 1.5GB (units of 1024).\n  --top <N>         Shows only the N biggest entries (20 by default on screen, all in a file).\n  --depth <N>       Levels to list under the folder, 1 to 64 (1 by default).\n  --profile <id>    Profile of the scheduled cleanup.\n  --dry-run         Only lists what would be deleted. Always wins over --yes.\n  --yes             Without it, clean never deletes anything.\n  --json            Prints the result as JSON on the standard output.\n\nExit codes: 0 done, 1 error, 2 partial or not completed, 3 invalid arguments.\nMore in docs/CLI.md.",
+    "version": "ScanCleaner {version}",
+    "exported": "Written: {path}",
+    "source": {
+      "index": "saved index",
+      "scan": "scan"
+    },
+    "scan": {
+      "summary_one": "{path}: {size} ({allocated} on disk), {count} file [{source}]",
+      "summary_other": "{path}: {size} ({allocated} on disk), {count} files [{source}]",
+      "denied_one": "Partial result: {count} folder could not be read.",
+      "denied_other": "Partial result: {count} folders could not be read."
+    },
+    "duplicates": {
+      "summary_one": "{count} group of duplicates, {wasted} wasted",
+      "summary_other": "{count} groups of duplicates, {wasted} wasted",
+      "group_one": "Group {id}: {size} each, {count} copy",
+      "group_other": "Group {id}: {size} each, {count} copies",
+      "unreadable_one": "Partial result: {count} file could not be read.",
+      "unreadable_other": "Partial result: {count} files could not be read."
+    },
+    "clean": {
+      "noDrive": "The profile would not run now: no drive meets its conditions.",
+      "nothingDeleted": "Nothing was deleted. Add --yes to run it.",
+      "result": "\"{profile}\": {outcome}",
+      "outcome": {
+        "exito": "done",
+        "parcial": "partially done",
+        "error": "failed",
+        "omitida": "not run (another run is in progress or its conditions were not met)",
+        "pospuesta": "postponed (a game is running)"
+      },
+      "dryRun_one": "Dry run of \"{profile}\": {size} in {count} item.",
+      "dryRun_other": "Dry run of \"{profile}\": {size} in {count} items.",
+      "freed_one": "Freed {size}; {count} item deleted, {failed} failed.",
+      "freed_other": "Freed {size}; {count} items deleted, {failed} failed."
+    },
+    "error": {
+      "seeHelp": "Run with --help to see the usage.",
+      "repeated": "The option {option} is given more than once.",
+      "noValue": "The option {option} takes no value.",
+      "missingValue": "The option {option} needs a value.",
+      "unknownOption": "Unknown option: {option}",
+      "unknownCommand": "Unknown command: {command}",
+      "invalidValue": "Invalid value for {option}: {value}",
+      "missingArgument": "Missing argument: {what}",
+      "unexpected": "Unexpected argument: {word}",
+      "invalidPath": "Invalid path: {path}",
+      "notLocal": "Only local drives and folders are accepted, without \"..\" or special syntax: {path}",
+      "noDrive": "The drive {drive} is not available.",
+      "notFolder": "It is not a folder: {path}",
+      "isLink": "A link to another place is not accepted: {path}",
+      "exportExtension": "The file to export must end in .csv or .json: {path}",
+      "exportFolder": "The folder of the file to export does not exist: {path}",
+      "exportExists": "The file already exists and is never replaced: {path}",
+      "cancelled": "The search was cancelled.",
+      "invalidProfile": "Invalid profile id: {profile}",
+      "unknownProfile": "There is no profile with the id {profile}.",
+      "badProfile": "The profile {profile} is not valid: {reason}",
+      "profileInactive": "The profile {profile} is off or paused, or the scheduled cleanup is disabled. Turn it on in the app, or use --dry-run."
+    }
+  },
   "common": {
     "cancel": "Cancel",
     "clearSearch": "Clear search",
@@ -887,6 +950,15 @@
     "type": "Type",
     "up": "Up",
     "upOneLevel": "Go up one level"
+  },
+  "export": {
+    "csv": "Export CSV",
+    "json": "Export JSON",
+    "label": "Export",
+    "view": "Current view",
+    "selection": "Selection ({count})",
+    "done": "Exported to {path}",
+    "none": "There is nothing to export."
   },
   "gaming": {
     "action": {
