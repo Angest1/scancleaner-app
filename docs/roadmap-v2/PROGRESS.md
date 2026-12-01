@@ -9,7 +9,7 @@ Rama de integración: `roadmap/v2`
 | 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | completada | `edf2381` | 4 TODO: verificar (ver Registro) |
 | 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | completada | `8e6655e` | 4 TODO: verificar (ver Registro) |
 | 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | completada | `0228b9c` | 6 TODO: verificar (ver Registro) |
-| 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | en curso | | |
+| 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | en revisión | | |
 | 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | pendiente | | |
 | 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | pendiente | | |
 | 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | pendiente | | |
