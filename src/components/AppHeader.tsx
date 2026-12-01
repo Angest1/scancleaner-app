@@ -7,6 +7,7 @@ import {
   Home,
   Menu,
   PackageMinus,
+  Search,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -60,6 +61,7 @@ interface AppHeaderProps {
   onManualSync: () => void;
   onRelaunchAdmin: () => void;
   onToggleTheme: () => void;
+  onOpenSearch: () => void;
 }
 
 export function AppHeader({
@@ -75,6 +77,7 @@ export function AppHeader({
   onManualSync,
   onRelaunchAdmin,
   onToggleTheme,
+  onOpenSearch,
 }: AppHeaderProps) {
   const { t } = useTranslation();
   const navRef = useRef<HTMLElement>(null);
@@ -156,6 +159,16 @@ export function AppHeader({
             onRelaunch={onRelaunchAdmin}
             layout="inline"
           />
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            title={t("search.open")}
+            aria-label={t("search.open")}
+            aria-keyshortcuts="Control+F"
+            className="w-8 h-8 rounded-[9px] bg-elevated/85 border border-border-default hover:border-border-strong grid place-items-center text-fg-primary cursor-pointer transition-[background-color,border-color,transform] duration-140 active:scale-[0.97]"
+          >
+            <Search size={15} aria-hidden="true" />
+          </button>
           <ThemeToggle resolved={theme} onToggle={onToggleTheme} />
           <button
             type="button"

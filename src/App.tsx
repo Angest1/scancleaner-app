@@ -5,12 +5,14 @@ import { AppSidebar } from "./components/AppSidebar";
 import { AppStatusBanners } from "./components/AppStatusBanners";
 import { CleanupModal } from "./components/CleanupModal";
 import { BackgroundPrompts } from "./components/background/BackgroundPrompts";
+import { SearchLayer } from "./components/search/SearchLayer";
 import { StartupSplash } from "./components/startup/StartupSplash";
 import { AmbientMesh } from "./components/ui/AmbientMesh";
 import { ToastOverlay } from "./components/ui/ToastOverlay";
 import { useAppLiveEvents } from "./hooks/useAppLiveEvents";
 import { useBackgroundRequests } from "./hooks/useBackgroundRequests";
 import { useGlobalCleanupModal } from "./hooks/useGlobalCleanupModal";
+import { useSearchLayer } from "./hooks/useSearchLayer";
 import { useStartupBootstrap } from "./hooks/useStartupBootstrap";
 import i18n from "./lib/i18n";
 import { type DeletionJobStatus, type ScanProgress, type SyncStatusDto, api } from "./lib/ipc";
@@ -31,6 +33,7 @@ export function App() {
   useTranslation();
   const { resolved: theme, toggleTheme } = useTheme();
   const boot = useStartupBootstrap();
+  const search = useSearchLayer(boot.homeMounted);
 
   const [page, setPage] = useState<NavPage>("home");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -242,6 +245,7 @@ export function App() {
             onManualSync={handleManualSync}
             onRelaunchAdmin={handleRelaunchAdmin}
             onToggleTheme={toggleTheme}
+            onOpenSearch={search.openSearch}
           />
 
           <div className="relative flex-1 min-w-0 flex flex-col h-full overflow-hidden">
@@ -258,6 +262,7 @@ export function App() {
               onManualSync={handleManualSync}
               onRelaunchAdmin={handleRelaunchAdmin}
               onToggleTheme={toggleTheme}
+              onOpenSearch={search.openSearch}
             />
 
             <main className="relative z-10 flex-1 overflow-auto [scrollbar-gutter:stable] px-4 py-5 sm:px-6 lg:px-8">
@@ -375,6 +380,14 @@ export function App() {
           </div>
 
           <ToastOverlay message={toastMsg} onDismiss={() => setToastMsg(null)} />
+
+          <SearchLayer
+            layer={search}
+            boot={boot}
+            cleanup={cleanup}
+            syncRevision={syncRevision}
+            onToast={showToast}
+          />
 
           {cleanup.activePlan && (
             <CleanupModal
