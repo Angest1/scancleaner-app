@@ -104,6 +104,12 @@ pub struct DriveProgressItem {
     pub engine_mode: ScanEngineMode,
 }
 
+/// A drive and, if a usable snapshot was on disk, its tree, creation time and size in bytes.
+type LoadedDriveSnapshot = (
+    DriveInfo,
+    Option<(crate::scanner::model::ScanTree, i64, u64)>,
+);
+
 /// Advance of all the drives, weighted by used space. `None` while nothing measurable has
 /// advanced: the interface then shows activity instead of a false 0 %.
 fn overall_ratio(items: &[DriveProgressItem]) -> Option<f64> {
@@ -412,10 +418,7 @@ pub async fn cmd_bootstrap_startup(
     let on_event_snap = on_event.clone();
     let snap_state_clone = snap_progress_state.clone();
     let total_drives_count = drives.len();
-    let loaded_snaps: Vec<(
-        DriveInfo,
-        Option<(crate::scanner::model::ScanTree, i64, u64)>,
-    )> = tauri::async_runtime::spawn_blocking(move || {
+    let loaded_snaps: Vec<LoadedDriveSnapshot> = tauri::async_runtime::spawn_blocking(move || {
         // Load sequentially (`into_iter`) so only ONE LZ4 decompression buffer exists at a time
         drives_for_load
             .into_iter()
