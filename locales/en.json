@@ -879,6 +879,11 @@
         "unreadable": "The folder could not be read: {e}",
         "exitCode": "The tool ended with code {code}."
       }
+    },
+    "community": {
+      "notAFile": "That is not a regular file.",
+      "tooBig": "That file is too big to be a winapp2.ini.",
+      "changed": "A folder changed since the preview. Scan again."
     }
   },
   "explorer": {
@@ -1678,7 +1683,9 @@
     "settings": "Settings",
     "sidebar": "Navigation sidebar",
     "system": "System",
-    "windowsTools": "Windows tools"
+    "windowsTools": "Windows tools",
+    "community": "App cleaners",
+    "communityShort": "App cleaners"
   },
   "preinstalled": {
     "all": "All",
@@ -2667,5 +2674,52 @@
       "sizeUnavailable": "not available",
       "indexNote": "The rest of the app may show less size than the real one for this folder."
     }
+  },
+  "community": {
+    "discord-cache": {
+      "name": "Discord cache",
+      "loses": "Discord rebuilds its cache the next time it opens; it may take a little longer to load at first. Your account, messages and settings are not touched.",
+      "evidence": "Folders seen on Windows 10 (19045.6466) inside the data folder of an installed Discord: Cache, Code Cache, GPUCache and shader caches, all Chromium caches. Cleaning has not been tried on a real use yet."
+    },
+    "spotify-cache": {
+      "name": "Spotify cache",
+      "loses": "Spotify downloads the songs it needs again.",
+      "evidence": "Not verified yet: see the TODO in cleaners/apps/spotify.json."
+    },
+    "slack-cache": {
+      "name": "Slack cache",
+      "loses": "Slack downloads images and files again when you open them.",
+      "evidence": "Not verified yet: see the TODO in cleaners/apps/slack.json."
+    },
+    "teams-cache": {
+      "name": "Microsoft Teams cache",
+      "loses": "Teams rebuilds its cache the next time it opens.",
+      "evidence": "Not verified yet: see the TODO in cleaners/apps/teams.json."
+    },
+    "zoom-cache": {
+      "name": "Zoom cache",
+      "loses": "Zoom rebuilds its cache the next time it opens.",
+      "evidence": "Not verified yet: see the TODO in cleaners/apps/zoom.json."
+    },
+    "origin": {
+      "catalog": "Community catalog",
+      "winapp2": "winapp2 (community)"
+    },
+    "winapp2": {
+      "loses": "winapp2 does not say what is lost. Leftover files are usually recreated by the app; review the folder before cleaning."
+    },
+    "title": "App cleaners",
+    "subtitle": "Cleaners for the apps you have installed, written by the community. They are always for review: nothing is preselected.",
+    "empty": "No community cleaner applies to this computer.",
+    "waiting": "{{count}} cleaners wait for verification and are not offered.",
+    "scan": "Scan",
+    "importWinapp2": "Import winapp2.ini",
+    "importHint": "Pick your own winapp2.ini. Only plain folder entries are kept and the registry is never touched.",
+    "imported": "{{imported}} entries imported, {{discarded}} discarded.",
+    "clearImport": "Remove import",
+    "clean": "Clean selected",
+    "loses": "What you lose",
+    "running": "Close {{processes}} first.",
+    "done": "{{count}} folders cleaned."
   }
 }

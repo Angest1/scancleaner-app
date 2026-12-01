@@ -879,6 +879,11 @@
         "unreadable": "No se pudo leer la carpeta: {e}",
         "exitCode": "La herramienta terminó con el código {code}."
       }
+    },
+    "community": {
+      "notAFile": "Eso no es un archivo normal.",
+      "tooBig": "Ese archivo es demasiado grande para ser un winapp2.ini.",
+      "changed": "Una carpeta cambió desde la vista previa. Vuelve a buscar."
     }
   },
   "explorer": {
@@ -1678,7 +1683,9 @@
     "settings": "Ajustes",
     "sidebar": "Barra lateral de navegación",
     "system": "Sistema",
-    "windowsTools": "Herramientas de Windows"
+    "windowsTools": "Herramientas de Windows",
+    "community": "Limpiadores de apps",
+    "communityShort": "Limpiad. de apps"
   },
   "preinstalled": {
     "all": "Todos",
@@ -2667,5 +2674,52 @@
       "sizeUnavailable": "no disponible",
       "indexNote": "El resto de la app puede mostrar menos tamaño del real en esta carpeta."
     }
+  },
+  "community": {
+    "discord-cache": {
+      "name": "Caché de Discord",
+      "loses": "Discord recrea su caché la próxima vez que se abre; al principio puede tardar un poco más en cargar. Tu cuenta, tus mensajes y tus ajustes no se tocan.",
+      "evidence": "Carpetas vistas en Windows 10 (19045.6466) dentro de la carpeta de datos de un Discord instalado: Cache, Code Cache, GPUCache y cachés de shaders, todas cachés de Chromium. Aún no se ha probado la limpieza en un uso real."
+    },
+    "spotify-cache": {
+      "name": "Caché de Spotify",
+      "loses": "Spotify vuelve a descargar las canciones que necesita.",
+      "evidence": "Sin verificar: mira el TODO en cleaners/apps/spotify.json."
+    },
+    "slack-cache": {
+      "name": "Caché de Slack",
+      "loses": "Slack vuelve a descargar imágenes y archivos cuando los abres.",
+      "evidence": "Sin verificar: mira el TODO en cleaners/apps/slack.json."
+    },
+    "teams-cache": {
+      "name": "Caché de Microsoft Teams",
+      "loses": "Teams recrea su caché la próxima vez que se abre.",
+      "evidence": "Sin verificar: mira el TODO en cleaners/apps/teams.json."
+    },
+    "zoom-cache": {
+      "name": "Caché de Zoom",
+      "loses": "Zoom recrea su caché la próxima vez que se abre.",
+      "evidence": "Sin verificar: mira el TODO en cleaners/apps/zoom.json."
+    },
+    "origin": {
+      "catalog": "Catálogo comunitario",
+      "winapp2": "winapp2 (comunidad)"
+    },
+    "winapp2": {
+      "loses": "winapp2 no dice qué se pierde. Los archivos sobrantes suelen volver a crearse; revisa la carpeta antes de limpiar."
+    },
+    "title": "Limpiadores de apps",
+    "subtitle": "Limpiadores de las apps que tienes instaladas, escritos por la comunidad. Siempre son para revisar: nada viene marcado.",
+    "empty": "Ningún limpiador comunitario aplica a este equipo.",
+    "waiting": "{{count}} limpiadores esperan verificación y no se ofrecen.",
+    "scan": "Buscar",
+    "importWinapp2": "Importar winapp2.ini",
+    "importHint": "Elige tu propio winapp2.ini. Solo se conservan entradas de carpetas y nunca se toca el registro.",
+    "imported": "{{imported}} entradas importadas, {{discarded}} descartadas.",
+    "clearImport": "Quitar importación",
+    "clean": "Limpiar lo marcado",
+    "loses": "Qué pierdes",
+    "running": "Cierra primero {{processes}}.",
+    "done": "{{count}} carpetas limpiadas."
   }
 }

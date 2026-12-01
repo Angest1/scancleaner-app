@@ -1,6 +1,7 @@
 import type { NavPage } from "../components/AppHeader";
 import type { DriveInfo } from "../lib/ipc";
 import { ChangesView } from "./ChangesView";
+import { CommunityCleanersView } from "./CommunityCleanersView";
 import { DuplicatesView } from "./DuplicatesView";
 import { GamingView } from "./GamingView";
 import { WindowsToolsView } from "./WindowsToolsView";
@@ -13,6 +14,7 @@ interface ToolPagesProps {
 
 /** Views that only need the drives and a place for their notices. */
 export function ToolPages({ page, drives, onToast }: ToolPagesProps) {
+  if (page === "community") return <CommunityCleanersView onToast={onToast} />;
   if (page === "gaming") return <GamingView onToast={onToast} />;
   if (page === "duplicates") return <DuplicatesView drives={drives} onToast={onToast} />;
   if (page === "windows_tools") return <WindowsToolsView onToast={onToast} />;

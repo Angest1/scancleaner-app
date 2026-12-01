@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "zoom",
+  "nombre": "Zoom",
+  "mantenedores": ["Angest1"],
+  "deteccion": {
+    "carpetas": ["%APPDATA%\\Zoom"],
+    "ejecutables": [],
+    "desinstalar": ["Zoom"]
+  },
+  "carpetasApp": ["%APPDATA%\\Zoom"],
+  "limpiadores": [
+    {
+      "id": "zoom-cache",
+      "nombre": "[[community.zoom-cache.name]]",
+      "rutas": ["%APPDATA%\\Zoom\\Cache"],
+      "nivel": "revisar",
+      "procesos": ["Zoom.exe"],
+      "queSePierde": "[[community.zoom-cache.loses]]",
+      "evidencia": {
+        "texto": "[[community.zoom-cache.evidence]]",
+        "fecha": "2026-12-01",
+        "builds": []
+      },
+      "enabled": false,
+      "todo": "TODO: verificar en un equipo con Zoom instalado; la carpeta Cache es una suposición no vista y Zoom\\data guarda datos del usuario, por eso queda fuera."
+    }
+  ]
+}

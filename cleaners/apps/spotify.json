@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "spotify",
+  "nombre": "Spotify",
+  "mantenedores": ["Angest1"],
+  "deteccion": {
+    "carpetas": ["%LOCALAPPDATA%\\Spotify"],
+    "ejecutables": [],
+    "desinstalar": ["Spotify"]
+  },
+  "carpetasApp": ["%LOCALAPPDATA%\\Spotify"],
+  "limpiadores": [
+    {
+      "id": "spotify-cache",
+      "nombre": "[[community.spotify-cache.name]]",
+      "rutas": ["%LOCALAPPDATA%\\Spotify\\Data"],
+      "nivel": "revisar",
+      "procesos": ["Spotify.exe"],
+      "queSePierde": "[[community.spotify-cache.loses]]",
+      "evidencia": {
+        "texto": "[[community.spotify-cache.evidence]]",
+        "fecha": "2026-12-01",
+        "builds": []
+      },
+      "enabled": false,
+      "todo": "TODO: verificar en un equipo con Spotify instalado que Data es solo caché de audio y que Storage queda fuera."
+    }
+  ]
+}

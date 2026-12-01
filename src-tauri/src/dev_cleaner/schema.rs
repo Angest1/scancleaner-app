@@ -17,6 +17,7 @@ pub enum RuleCategory {
     Sistema,
     Testing,
     Gaming,
+    Apps,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

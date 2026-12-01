@@ -7,6 +7,8 @@ pub mod cleaner;
 pub mod cli;
 #[cfg(feature = "gui")]
 pub mod commands;
+#[cfg(feature = "gui")]
+pub mod community;
 pub mod deletion;
 #[cfg(feature = "gui")]
 mod desktop;

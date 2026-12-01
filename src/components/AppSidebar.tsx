@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  Boxes,
   Code2,
   CopyCheck,
   FolderTree,
@@ -44,6 +45,7 @@ const NAV_GROUPS: {
       { id: "dev_cleaner", label: "nav.dev", icon: Code2 },
       { id: "duplicates", label: "nav.duplicates", icon: CopyCheck },
       { id: "gaming", label: "nav.gaming", icon: Gamepad2 },
+      { id: "community", label: "nav.community", icon: Boxes },
       { id: "apps", label: "nav.apps", icon: AppWindow },
       { id: "preinstalled", label: "nav.preinstalled", icon: PackageMinus },
     ],
