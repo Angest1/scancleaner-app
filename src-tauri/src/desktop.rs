@@ -621,6 +621,7 @@ pub fn run() {
         .manage(app_state)
         .manage(scheduled_state)
         .manage(background_state)
+        .manage(commands::search::SearchState::default())
         .setup(move |app| {
             background::start(app.handle(), start_in_tray);
             if !start_in_tray || !background::tray::available(app.handle()) {
@@ -665,6 +666,12 @@ pub fn run() {
             commands::cmd_get_treemap_children,
             commands::cmd_get_top_entries,
             commands::cmd_search_volume,
+            commands::search::cmd_search_run,
+            commands::search::cmd_search_page,
+            commands::search::cmd_search_export,
+            commands::search::cmd_search_saved_list,
+            commands::search::cmd_search_saved_save,
+            commands::search::cmd_search_saved_delete,
             commands::cmd_get_category_breakdown,
             commands::cmd_reload_rules,
             commands::cmd_get_access_denied,

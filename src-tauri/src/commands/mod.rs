@@ -3,6 +3,7 @@ pub mod gaming;
 pub mod language;
 pub mod preinstalled;
 pub mod scheduled;
+pub mod search;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};

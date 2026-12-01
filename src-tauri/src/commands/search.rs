@@ -1,0 +1,459 @@
+//! Commands of the search. A search keeps its sorted rows here and the window asks for them by
+//! page, so the list can be long without sending it all. Opening a location, protecting and
+//! deleting use the commands that already exist.
+
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::Instant;
+use tauri::State;
+
+use crate::dev_cleaner::folder_picker::pick_folder_native;
+use crate::protection::ProtectionEngine;
+use crate::scanner::derived::normalize_volume_key;
+use crate::scanner::model::{NodeFlags, NodeKind, ScanTree};
+use crate::search::export::{write_csv, ExportRow};
+use crate::search::saved::{self, SavedSearch};
+use crate::search::{run, Cancelled, Hit, SearchQuery, MAX_ROWS};
+use crate::state::{AppState, VolumeSlot};
+
+/// Rows the window may ask for in one page.
+const MAX_PAGE: usize = 2_000;
+
+type Slot = Arc<RwLock<VolumeSlot>>;
+
+/// The rows of the last search that finished, and the means to cancel the one that is running.
+#[derive(Default)]
+pub struct SearchState {
+    /// Number of the newest search that started.
+    latest: AtomicU64,
+    cancel: Mutex<Option<Arc<AtomicBool>>>,
+    session: Mutex<Option<Arc<Session>>>,
+}
+
+struct Session {
+    id: u64,
+    /// `volume` of each hit points here.
+    volumes: Vec<(String, Slot)>,
+    rows: Vec<Hit>,
+}
+
+impl SearchState {
+    /// A new search starts: the one that was running is told to stop.
+    fn begin(&self) -> (u64, Arc<AtomicBool>) {
+        let mut cancel = self.cancel.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(previous) = cancel.take() {
+            previous.store(true, Ordering::Relaxed);
+        }
+        let id = self.latest.fetch_add(1, Ordering::SeqCst) + 1;
+        let flag = Arc::new(AtomicBool::new(false));
+        *cancel = Some(flag.clone());
+        (id, flag)
+    }
+
+    /// Keeps the rows unless a newer search started in the meantime.
+    fn finish(&self, session: Session) -> bool {
+        if self.latest.load(Ordering::SeqCst) != session.id {
+            return false;
+        }
+        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(session));
+        true
+    }
+
+    fn current(&self, id: u64) -> Result<Arc<Session>, String> {
+        self.session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .filter(|s| s.id == id)
+            .ok_or_else(|| "[[errors.search.expired]]".to_string())
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchSummaryDto {
+    pub search_id: u64,
+    pub total_matches: u64,
+    pub file_matches: u64,
+    pub folder_matches: u64,
+    pub total_bytes: u64,
+    /// Rows the window can ask for.
+    pub shown: usize,
+    pub truncated: bool,
+    /// The query had no criterion: nothing was searched.
+    pub empty_query: bool,
+    /// A newer search replaced this one.
+    pub cancelled: bool,
+    pub elapsed_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchRowDto {
+    pub drive_root: String,
+    pub node_id: u32,
+    pub name: String,
+    pub full_path: String,
+    pub kind: String,
+    pub allocated_bytes: u64,
+    pub logical_bytes: u64,
+    pub last_write_ts: i64,
+    pub type_cat: String,
+    pub origin_cat: String,
+    pub is_protected: bool,
+    pub protection_reason: Option<String>,
+    pub is_cloud_only: bool,
+    pub is_compressed: bool,
+    /// The item left the index after the search: the row is kept so the list does not shift.
+    pub gone: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchRowRef {
+    pub drive_root: String,
+    pub node_id: u32,
+}
+
+fn now_secs() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+/// The volumes to search, with the root that names each, in a fixed order.
+fn volumes_to_search(
+    state: &AppState,
+    drive_root: Option<&str>,
+) -> Result<Vec<(String, Slot)>, String> {
+    let map = state.volumes.read().map_err(|e| e.to_string())?;
+    let mut found: Vec<(String, Slot)> = match drive_root {
+        Some(root) => {
+            let key = normalize_volume_key(root);
+            let slot = map
+                .get(&key)
+                .ok_or_else(|| "[[errors.scan.none]]".to_string())?;
+            vec![(key, slot.clone())]
+        }
+        None => map.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+    };
+    found.retain(|(_, s)| s.read().map(|g| g.available).unwrap_or(false));
+    if found.is_empty() {
+        return Err("[[errors.scan.none]]".to_string());
+    }
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(found)
+}
+
+#[tauri::command]
+pub async fn cmd_search_run(
+    query: SearchQuery,
+    state: State<'_, AppState>,
+    search: State<'_, SearchState>,
+) -> Result<SearchSummaryDto, String> {
+    // A query that cannot run says why before anything else, and leaves the last results alone.
+    let compiled = query.compile(now_secs())?;
+    let (id, cancel) = search.begin();
+    if query.is_empty() {
+        return Ok(SearchSummaryDto {
+            search_id: id,
+            empty_query: true,
+            ..Default::default()
+        });
+    }
+    let volumes = volumes_to_search(&state, query.drive_root.as_deref())?;
+    let started = Instant::now();
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let guards: Vec<_> = volumes
+            .iter()
+            .map(|(_, s)| s.read().map_err(|e| e.to_string()))
+            .collect::<Result<_, _>>()?;
+        let trees: Vec<&ScanTree> = guards.iter().map(|g| &g.tree).collect();
+        let result = run(&trees, &query, &compiled, &cancel);
+        drop(guards);
+        Ok::<_, String>((volumes, result))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    let (volumes, result) = outcome;
+    let elapsed_ms = started.elapsed().as_millis() as u64;
+    let outcome = match result {
+        Ok(o) => o,
+        Err(Cancelled) => {
+            return Ok(SearchSummaryDto {
+                search_id: id,
+                cancelled: true,
+                elapsed_ms,
+                ..Default::default()
+            })
+        }
+    };
+    let summary = SearchSummaryDto {
+        search_id: id,
+        total_matches: outcome.total_matches,
+        file_matches: outcome.file_matches,
+        folder_matches: outcome.folder_matches,
+        total_bytes: outcome.total_bytes,
+        shown: outcome.rows.len(),
+        truncated: outcome.truncated,
+        empty_query: false,
+        cancelled: false,
+        elapsed_ms,
+    };
+    let kept = search.finish(Session {
+        id,
+        volumes,
+        rows: outcome.rows,
+    });
+    Ok(SearchSummaryDto {
+        cancelled: !kept,
+        ..summary
+    })
+}
+
+fn row_dto(
+    tree: &ScanTree,
+    drive_root: &str,
+    node: u32,
+    engine: &mut Option<ProtectionEngine>,
+) -> SearchRowDto {
+    let idx = node as usize;
+    let gone = idx >= tree.len()
+        || tree.flags_of(node).intersects(
+            NodeFlags::TOMBSTONE | NodeFlags::OPTIMISTIC_HIDDEN | NodeFlags::PENDING_TRASH,
+        );
+    if gone {
+        return SearchRowDto {
+            drive_root: drive_root.to_string(),
+            node_id: node,
+            name: String::new(),
+            full_path: String::new(),
+            kind: "file".to_string(),
+            allocated_bytes: 0,
+            logical_bytes: 0,
+            last_write_ts: 0,
+            type_cat: "other".to_string(),
+            origin_cat: "userother".to_string(),
+            is_protected: false,
+            protection_reason: None,
+            is_cloud_only: false,
+            is_compressed: false,
+            gone: true,
+        };
+    }
+    let flags = tree.flags_of(node);
+    let full_path = tree.reconstruct_path(node);
+    // The same rule as the Explorer: a folder that holds protected items is protected for deleting.
+    let is_protected =
+        flags.contains(NodeFlags::PROTECTED) || flags.contains(NodeFlags::PROTECTED_DESCENDANT);
+    let reason = is_protected
+        .then(|| {
+            engine
+                .get_or_insert_with(ProtectionEngine::load_default)
+                .is_protected_for_ui(&full_path)
+                .reason
+        })
+        .flatten();
+    SearchRowDto {
+        drive_root: drive_root.to_string(),
+        node_id: node,
+        name: tree.node_name(node).to_string(),
+        full_path: full_path.to_string_lossy().into_owned(),
+        kind: format!("{:?}", tree.kind_of(node)).to_ascii_lowercase(),
+        allocated_bytes: tree.allocated_size[idx],
+        logical_bytes: tree.logical_size[idx],
+        last_write_ts: tree.last_write_ts_of(node),
+        type_cat: format!("{:?}", tree.type_cat_of(node)).to_ascii_lowercase(),
+        origin_cat: format!("{:?}", tree.origin_cat_of(node)).to_ascii_lowercase(),
+        is_protected,
+        protection_reason: reason,
+        is_cloud_only: flags.contains(NodeFlags::CLOUD_ONLY)
+            || tree.kind_of(node) == NodeKind::CloudPlaceholder,
+        is_compressed: flags.contains(NodeFlags::COMPRESSED),
+        gone: false,
+    }
+}
+
+/// Builds the rows of `hits` reading each tree once.
+fn rows_of(session: &Session, hits: &[Hit]) -> Result<Vec<SearchRowDto>, String> {
+    let guards: Vec<_> = session
+        .volumes
+        .iter()
+        .map(|(_, s)| s.read().map_err(|e| e.to_string()))
+        .collect::<Result<_, _>>()?;
+    let mut engine = None;
+    Ok(hits
+        .iter()
+        .map(|h| {
+            let v = h.volume as usize;
+            row_dto(&guards[v].tree, &session.volumes[v].0, h.node, &mut engine)
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub async fn cmd_search_page(
+    search_id: u64,
+    offset: usize,
+    limit: usize,
+    search: State<'_, SearchState>,
+) -> Result<Vec<SearchRowDto>, String> {
+    let session = search.current(search_id)?;
+    let end = offset
+        .saturating_add(limit.clamp(1, MAX_PAGE))
+        .min(session.rows.len());
+    let start = offset.min(end);
+    tauri::async_runtime::spawn_blocking(move || rows_of(&session, &session.rows[start..end]))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Writes the rows of the search (or only `selection`) as a CSV in a folder the user picks.
+/// `None` if they cancel.
+#[tauri::command]
+pub async fn cmd_search_export(
+    search_id: u64,
+    selection: Option<Vec<SearchRowRef>>,
+    search: State<'_, SearchState>,
+) -> Result<Option<String>, String> {
+    let session = search.current(search_id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let hits: Vec<Hit> = match selection {
+            None => session.rows.clone(),
+            Some(refs) => refs
+                .iter()
+                .take(MAX_ROWS)
+                .filter_map(|r| {
+                    let root = normalize_volume_key(&r.drive_root);
+                    let volume = session.volumes.iter().position(|(k, _)| *k == root)?;
+                    Some(Hit {
+                        volume: volume as u16,
+                        node: r.node_id,
+                    })
+                })
+                .collect(),
+        };
+        let Some(dir) = pick_folder_native()? else {
+            return Ok(None);
+        };
+        let export: Vec<ExportRow> = rows_of(&session, &hits)?
+            .into_iter()
+            .filter(|r| !r.gone)
+            .map(|r| ExportRow {
+                kind: if r.kind == "dir" || r.kind == "junction" {
+                    "folder"
+                } else {
+                    "file"
+                },
+                path: r.full_path,
+                name: r.name,
+                allocated_bytes: r.allocated_bytes,
+                logical_bytes: r.logical_bytes,
+                modified_ts: r.last_write_ts,
+                protected: r.is_protected,
+            })
+            .collect();
+        let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S").to_string();
+        write_csv(std::path::Path::new(&dir), &export, &stamp)
+            .map(|p| Some(p.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Changes the saved searches and the file together: if the file cannot be written, nothing changes.
+fn change_saved(
+    state: &AppState,
+    change: impl FnOnce(&mut Vec<SavedSearch>) -> Result<(), String>,
+) -> Result<Vec<SavedSearch>, String> {
+    let mut guard = state.settings.write().map_err(|e| e.to_string())?;
+    let mut next = guard.clone();
+    change(&mut next.saved_searches)?;
+    next.save()?;
+    *guard = next;
+    Ok(guard.saved_searches.clone())
+}
+
+#[tauri::command]
+pub fn cmd_search_saved_list(state: State<'_, AppState>) -> Vec<SavedSearch> {
+    state
+        .settings
+        .read()
+        .map(|g| g.saved_searches.clone())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn cmd_search_saved_save(
+    name: String,
+    query: SearchQuery,
+    state: State<'_, AppState>,
+) -> Result<Vec<SavedSearch>, String> {
+    change_saved(&state, |list| saved::upsert(list, &name, query, now_secs()))
+}
+
+#[tauri::command]
+pub fn cmd_search_saved_delete(
+    id: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<SavedSearch>, String> {
+    change_saved(&state, |list| {
+        saved::remove(list, &id);
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session(id: u64) -> Session {
+        Session {
+            id,
+            volumes: Vec::new(),
+            rows: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_new_search_cancels_the_one_before() {
+        let state = SearchState::default();
+        let (first, first_flag) = state.begin();
+        assert!(!first_flag.load(Ordering::Relaxed));
+        let (second, second_flag) = state.begin();
+        assert!(second > first);
+        assert!(
+            first_flag.load(Ordering::Relaxed),
+            "the old one is told to stop"
+        );
+        assert!(!second_flag.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn typing_fast_only_the_last_search_keeps_its_rows() {
+        let state = SearchState::default();
+        let (a, _) = state.begin();
+        let (b, _) = state.begin();
+        let (c, _) = state.begin();
+        // The old ones finish late: they are discarded and cannot replace the newest.
+        assert!(!state.finish(session(a)));
+        assert!(!state.finish(session(b)));
+        assert!(state.current(a).is_err());
+        assert!(state.finish(session(c)));
+        assert!(state.current(c).is_ok());
+        assert!(state.current(a).is_err() && state.current(b).is_err());
+        // A late one does not take the place of the one that is shown either.
+        assert!(!state.finish(session(a)));
+        assert!(state.current(c).is_ok());
+    }
+
+    #[test]
+    fn a_page_of_an_old_search_is_refused_with_a_translatable_message() {
+        let state = SearchState::default();
+        let (a, _) = state.begin();
+        assert!(state.finish(session(a)));
+        let (b, _) = state.begin();
+        assert!(state.finish(session(b)));
+        assert_eq!(state.current(a).err().unwrap(), "[[errors.search.expired]]");
+    }
+}
