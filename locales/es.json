@@ -1683,7 +1683,9 @@
     "settings": "Ajustes",
     "sidebar": "Barra lateral de navegación",
     "system": "Sistema",
-    "windowsTools": "Herramientas de Windows"
+    "windowsTools": "Herramientas de Windows",
+    "community": "Limpiadores de apps",
+    "communityShort": "Limpiad. de apps"
   },
   "preinstalled": {
     "all": "Todos",
