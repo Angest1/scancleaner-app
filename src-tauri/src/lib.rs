@@ -16,6 +16,8 @@ pub mod deletion;
 mod desktop;
 pub mod dev_cleaner;
 pub mod diagnostics;
+#[cfg(feature = "gui")]
+pub mod downloads;
 pub mod duplicates;
 pub mod elevation;
 pub mod empties;

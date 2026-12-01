@@ -597,6 +597,44 @@
       "refused_other": "{count} copies were left as they were"
     }
   },
+  "downloads": {
+    "title": "Old downloads",
+    "subtitle": "Looks in your Downloads folder, wherever Windows has it, for installers, disk images, archives and unfinished downloads that have not been touched for a while. Only the files right inside it are listed. Nothing is chosen for you and everything is checked again before it goes to the Recycle Bin. \"Already installed\" is only detected for .exe installers; .msi, .msix and .appx files are not labeled.",
+    "minAge": "Not modified for at least this many days ({min}-{max}); unfinished downloads: 1 day",
+    "scan": "Look in Downloads",
+    "scanning": "Looking...",
+    "none": "Nothing to clean up",
+    "noneHint": "There are no installers, disk images, archives or unfinished downloads older than {days} days.",
+    "summary_one": "{count} file ({size}).",
+    "summary_other": "{count} files ({size}).",
+    "truncated": "Showing the first {shown}.",
+    "selected_one": "{count} selected",
+    "selected_other": "{count} selected",
+    "delete": "Send to Recycle Bin",
+    "select": "Select {path}",
+    "installed": "Already installed",
+    "extracted": "Already extracted",
+    "changed": "It changed since the search: it is no longer what was listed.",
+    "browserOpen": "Its browser is open (or the open programs could not be read), so it was left alone.",
+    "group": {
+      "installer": "Installer",
+      "disk_image": "Disk image",
+      "archive": "Archive",
+      "incomplete": "Unfinished"
+    },
+    "level": {
+      "seguro": "Safe",
+      "revisar": "Review"
+    },
+    "notice": {
+      "unresolved": "Windows did not say where the Downloads folder is.",
+      "unsafe": "The Downloads folder is a drive root, your profile folder, a system or protected folder, or not a plain folder, so nothing is offered.",
+      "not_indexed": "The Downloads folder is not in the index yet. Wait for the index to finish."
+    },
+    "hint": {
+      "browserOpen": "A browser is open (or the open programs could not be read), so this unfinished download cannot be chosen now."
+    }
+  },
   "empties": {
     "title": "Empty items",
     "subtitle": "Finds empty folders, empty files and broken links and shortcuts in your folders and project roots. Nothing is chosen for you and everything is checked again before it goes to the Recycle Bin.",
@@ -721,6 +759,10 @@
       "special": "It is a system, read-only or encrypted file, or has additional data streams.",
       "systemPlace": "It belongs to Windows or to a program.",
       "throughLink": "Its path crosses a link."
+    },
+    "downloads": {
+      "expired": "The results are out of date. Search again.",
+      "nothing": "Nothing to delete."
     },
     "empties": {
       "notIndexed": "None of the folders is in the index. Wait for the index to finish.",
@@ -1719,6 +1761,7 @@
     "drive": "Drive: {activeDriveRoot}",
     "duplicates": "Duplicates",
     "empties": "Empty items",
+    "downloads": "Old downloads",
     "expandSidebar": "Expand sidebar",
     "explorer": "Explorer",
     "gaming": "Gaming",

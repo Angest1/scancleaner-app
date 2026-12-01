@@ -597,6 +597,44 @@
       "refused_other": "{count} copias quedaron como estaban"
     }
   },
+  "downloads": {
+    "title": "Descargas antiguas",
+    "subtitle": "Mira en tu carpeta Descargas, donde Windows la tenga, instaladores, imágenes de disco, comprimidos y descargas incompletas que llevan tiempo sin tocarse. Solo se listan los archivos que están directamente dentro. No se elige nada por ti y todo se vuelve a comprobar antes de enviarlo a la Papelera. «Ya instalado» solo se detecta en instaladores .exe; los archivos .msi, .msix y .appx no se etiquetan.",
+    "minAge": "Sin modificar desde hace al menos estos días ({min}-{max}); descargas incompletas: 1 día",
+    "scan": "Buscar en Descargas",
+    "scanning": "Buscando...",
+    "none": "No hay nada que limpiar",
+    "noneHint": "No hay instaladores, imágenes de disco, comprimidos ni descargas incompletas de más de {days} días.",
+    "summary_one": "{count} archivo ({size}).",
+    "summary_other": "{count} archivos ({size}).",
+    "truncated": "Se muestran los primeros {shown}.",
+    "selected_one": "{count} seleccionado",
+    "selected_other": "{count} seleccionados",
+    "delete": "Enviar a la Papelera",
+    "select": "Seleccionar {path}",
+    "installed": "Ya instalado",
+    "extracted": "Ya extraído",
+    "changed": "Cambió desde la búsqueda: ya no es lo que se mostraba.",
+    "browserOpen": "Su navegador está abierto (o no se pudieron leer los programas abiertos), así que no se tocó.",
+    "group": {
+      "installer": "Instalador",
+      "disk_image": "Imagen de disco",
+      "archive": "Comprimido",
+      "incomplete": "Incompleta"
+    },
+    "level": {
+      "seguro": "Seguro",
+      "revisar": "Revisar"
+    },
+    "notice": {
+      "unresolved": "Windows no indicó dónde está la carpeta Descargas.",
+      "unsafe": "La carpeta Descargas es la raíz de una unidad, tu carpeta de perfil, una carpeta del sistema o protegida, o no es una carpeta normal, así que no se ofrece nada.",
+      "not_indexed": "La carpeta Descargas aún no está en el índice. Espera a que termine."
+    },
+    "hint": {
+      "browserOpen": "Hay un navegador abierto (o no se pudieron leer los programas abiertos), así que esta descarga incompleta no se puede elegir ahora."
+    }
+  },
   "empties": {
     "title": "Elementos vacíos",
     "subtitle": "Busca carpetas vacías, archivos vacíos y enlaces o accesos directos rotos en tus carpetas y en las raíces de proyectos. No se elige nada por ti y todo se vuelve a comprobar antes de ir a la Papelera.",
@@ -721,6 +759,10 @@
       "special": "Es un archivo de sistema, de solo lectura o cifrado, o tiene flujos de datos adicionales.",
       "systemPlace": "Pertenece a Windows o a un programa.",
       "throughLink": "Su ruta atraviesa un enlace."
+    },
+    "downloads": {
+      "expired": "Los resultados están desactualizados. Vuelve a buscar.",
+      "nothing": "No hay nada que borrar."
     },
     "empties": {
       "notIndexed": "Ninguna de las carpetas está en el índice. Espera a que termine de indexar.",
@@ -1719,6 +1761,7 @@
     "drive": "Unidad: {activeDriveRoot}",
     "duplicates": "Duplicados",
     "empties": "Elementos vacíos",
+    "downloads": "Descargas antiguas",
     "expandSidebar": "Expandir barra lateral",
     "explorer": "Explorador",
     "gaming": "Gaming",

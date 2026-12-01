@@ -3,6 +3,7 @@ import type { DriveInfo } from "../lib/ipc";
 import { BrowsersView } from "./BrowsersView";
 import { ChangesView } from "./ChangesView";
 import { CommunityCleanersView } from "./CommunityCleanersView";
+import { DownloadsView } from "./DownloadsView";
 import { DuplicatesView } from "./DuplicatesView";
 import { EmptiesView } from "./EmptiesView";
 import { GamingView } from "./GamingView";
@@ -21,6 +22,7 @@ export function ToolPages({ page, drives, onToast }: ToolPagesProps) {
   if (page === "gaming") return <GamingView onToast={onToast} />;
   if (page === "duplicates") return <DuplicatesView drives={drives} onToast={onToast} />;
   if (page === "empties") return <EmptiesView />;
+  if (page === "downloads") return <DownloadsView />;
   if (page === "windows_tools") return <WindowsToolsView onToast={onToast} />;
   if (page === "changes") return <ChangesView drives={drives} />;
   return null;
