@@ -627,6 +627,7 @@ pub fn run() {
         .manage(background_state)
         .manage(commands::search::SearchState::default())
         .manage(commands::duplicates::DuplicatesState::default())
+        .manage(commands::native_tools::NativeToolsState::default())
         .setup(move |app| {
             background::start(app.handle(), start_in_tray);
             if !start_in_tray || !background::tray::available(app.handle()) {
@@ -679,6 +680,12 @@ pub fn run() {
             commands::search::cmd_search_saved_list,
             commands::search::cmd_search_saved_save,
             commands::search::cmd_search_saved_delete,
+            commands::native_tools::cmd_native_tools_report,
+            commands::native_tools::cmd_native_tool_open,
+            commands::native_tools::cmd_compress_preview,
+            commands::native_tools::cmd_compress_execute,
+            commands::native_tools::cmd_compress_cancel,
+            commands::native_tools::cmd_compress_measure,
             commands::duplicates::cmd_duplicates_scan,
             commands::duplicates::cmd_duplicates_cancel,
             commands::duplicates::cmd_duplicates_result,
