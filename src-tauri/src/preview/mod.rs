@@ -184,6 +184,40 @@ pub struct Preview {
     pub can_open: bool,
 }
 
+/// Which request is the newest. A window that is created again starts with a new session, and the
+/// newest session wins, so a counter that starts over never leaves a request waiting for ever.
+pub struct Latest(std::sync::Mutex<(String, u64)>);
+
+impl Latest {
+    pub const fn new() -> Self {
+        Self(std::sync::Mutex::new((String::new(), 0)))
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, (String, u64)> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn claim(&self, session: &str, id: u64) {
+        let mut g = self.lock();
+        if g.0 != session {
+            *g = (session.to_string(), id);
+        } else if id > g.1 {
+            g.1 = id;
+        }
+    }
+
+    pub fn is_current(&self, session: &str, id: u64) -> bool {
+        let g = self.lock();
+        g.0 == session && g.1 == id
+    }
+}
+
+impl Default for Latest {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// A path from the window: absolute, of a drive or a share, never a device or a stream.
 pub fn validate_path(raw: &str) -> Result<PathBuf, String> {
     let bad = || Err("[[errors.preview.badPath]]".to_string());
@@ -207,6 +241,17 @@ pub fn validate_path(raw: &str) -> Result<PathBuf, String> {
     let rest = if drive { &norm[2..] } else { &norm[..] };
     if rest.contains([':', '*', '?', '"', '<', '>', '|']) {
         return bad();
+    }
+    // A named pipe or a mail slot is not a file, even when it is reached through a share.
+    if share {
+        let name = norm[2..]
+            .split('\\')
+            .filter(|s| !s.is_empty())
+            .nth(1)
+            .unwrap_or("");
+        if name.eq_ignore_ascii_case("pipe") || name.eq_ignore_ascii_case("mailslot") {
+            return bad();
+        }
     }
     let path = PathBuf::from(&norm);
     if path
@@ -238,6 +283,37 @@ pub fn is_runnable(path: &Path) -> bool {
         v.split(';')
             .any(|e| e.trim().trim_start_matches('.').eq_ignore_ascii_case(&ext))
     })
+}
+
+/// The only files that can be opened from here: documents without macros, pictures, sound, video
+/// and plain text. Everything else is only shown in Explorer.
+const OPENABLE: &[&str] = &[
+    "txt", "md", "log", "csv", "tsv", "json", "yml", "yaml", "pdf", "doc", "docx", "xls", "xlsx",
+    "ppt", "pptx", "odt", "ods", "odp", "rtf", "png", "jpg", "jpeg", "gif", "bmp", "webp", "ico",
+    "tif", "tiff", "heic", "mp3", "wav", "flac", "ogg", "oga", "opus", "m4a", "aac", "wma", "aiff",
+    "mp4", "m4v", "mkv", "avi", "mov", "wmv", "webm", "mpg", "mpeg",
+];
+
+/// Whether the file may be opened with its default app. The name is taken as it is: no extension,
+/// a dot or a space at the end, a stream or a CLSID in the extension are all a no.
+pub fn may_open(path: &Path) -> bool {
+    let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+        return false;
+    };
+    if name.ends_with(['.', ' ']) || name.contains([':', '{', '}']) {
+        return false;
+    }
+    let Some(ext) = name.rsplit_once('.').map(|(_, e)| e) else {
+        return false;
+    };
+    if !OPENABLE.contains(&ext) || is_runnable(path) {
+        return false;
+    }
+    // Windows has the last word on an association it knows to be dangerous.
+    let dotted: Vec<u16> = format!(".{ext}\0").encode_utf16().collect();
+    // SAFETY: NUL-terminated and alive for the call.
+    !unsafe { windows::Win32::UI::Shell::AssocIsDangerous(windows::core::PCWSTR(dotted.as_ptr())) }
+        .as_bool()
 }
 
 struct Facts {
@@ -444,7 +520,7 @@ pub fn preview(path: &Path, stale: &dyn Fn() -> bool) -> Result<Preview, String>
     let head = read_up_to(&mut file, TEXT_LIMIT)?;
     let cut = facts.size > head.len() as u64;
     let mut out = blank(path, Kind::Other, &facts);
-    out.can_open = !is_runnable(path);
+    out.can_open = may_open(path);
 
     if let Some(format) = image::sniff(&head) {
         out.kind = Kind::Image;
@@ -518,7 +594,7 @@ pub fn open_default(path: &Path) -> Result<(), String> {
     if not_a_file(meta.attributes) || placeholder_kind(meta.attributes).is_some() {
         return Err("[[errors.preview.cannotOpen]]".into());
     }
-    if is_runnable(path) {
+    if !may_open(path) {
         return Err("[[errors.preview.cannotOpen]]".into());
     }
     shell::open_default(path)

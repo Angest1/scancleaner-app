@@ -14,14 +14,24 @@ import { tx } from "../lib/messages";
  * Props that make a row of a list previewable: Space on the focused row opens the quick look.
  * Space on a checkbox or a button keeps doing what it did.
  */
-export function previewRow(path: string) {
-  return { "data-preview-path": path, tabIndex: 0 } as const;
+export function previewRow(path: string, inModal = false) {
+  return {
+    "data-preview-path": path,
+    // Only a list that lives in a dialog of its own (the search) says so; a confirmation never does.
+    "data-preview-modal": inModal ? "" : undefined,
+    tabIndex: 0,
+  } as const;
 }
+
+/** One per load of the window: the engine tells a new window from the old one by it. */
+const SESSION =
+  globalThis.crypto?.randomUUID?.() ??
+  `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
 
 const ROW = "[data-preview-path]";
 /** A key that belongs to a control, or to a dialog that is already open, is never taken. */
 const OWN_KEYS =
-  'input, button, select, textarea, a, summary, [contenteditable], [role="button"], [role="checkbox"], [role="dialog"], dialog';
+  'input, button, select, textarea, a, summary, [contenteditable], [role="button"], [role="checkbox"]';
 
 function rowOf(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof HTMLElement)) return null;
@@ -39,8 +49,9 @@ function siblings(from: HTMLElement): HTMLElement[] {
   return Array.from((box ?? document.body).querySelectorAll<HTMLElement>(ROW));
 }
 
-function findRow(path: string): HTMLElement | null {
-  for (const el of document.querySelectorAll<HTMLElement>(ROW)) {
+/** The row of `path` inside the place the quick look was opened from, not anywhere on the page. */
+function findRow(path: string, root: ParentNode): HTMLElement | null {
+  for (const el of root.querySelectorAll<HTMLElement>(ROW)) {
     if (el.dataset.previewPath === path) return el;
   }
   return null;
@@ -64,6 +75,7 @@ function useQuickLookState(): QuickLook {
   const [position, setPosition] = useState<QuickLook["position"]>(null);
   const requests = useRef(0);
   const opener = useRef<HTMLElement | null>(null);
+  const scope = useRef<ParentNode>(document);
 
   const show = useCallback((row: HTMLElement) => {
     const next = row.dataset.previewPath;
@@ -80,7 +92,7 @@ function useQuickLookState(): QuickLook {
     setData(null);
     setError(null);
     previewApi
-      .file(path, id)
+      .file(path, id, SESSION)
       .then((preview) => {
         if (id === requests.current) setData(preview);
       })
@@ -96,7 +108,7 @@ function useQuickLookState(): QuickLook {
 
   const close = useCallback(() => {
     requests.current += 1;
-    const back = path ? findRow(path) : null;
+    const back = path ? findRow(path, scope.current) : null;
     setPath(null);
     setData(null);
     setError(null);
@@ -108,7 +120,7 @@ function useQuickLookState(): QuickLook {
 
   const step = useCallback(
     (by: 1 | -1) => {
-      const row = path ? findRow(path) : null;
+      const row = path ? findRow(path, scope.current) : null;
       if (!row) return;
       const list = siblings(row);
       const next = list[list.indexOf(row) + by];
@@ -133,9 +145,13 @@ function useQuickLookState(): QuickLook {
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (!path) {
         if (e.key !== " " || e.repeat || e.defaultPrevented) return;
-        if (document.querySelector("dialog[open], [aria-modal='true']")) return;
         const row = rowOf(e.target);
         if (!row) return;
+        // Under a dialog only a list that opted in, inside the dialog on top, is taken.
+        const dialogs = document.querySelectorAll("dialog[open], [aria-modal='true']");
+        const top = dialogs[dialogs.length - 1];
+        if (top && !(row.hasAttribute("data-preview-modal") && top.contains(row))) return;
+        scope.current = row.closest("dialog") ?? document;
         e.preventDefault();
         opener.current = row;
         show(row);

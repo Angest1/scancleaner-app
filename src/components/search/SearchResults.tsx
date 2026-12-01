@@ -155,7 +155,7 @@ export function SearchResults({
             return (
               <li
                 key={row ? rowKey(row) : `pending-${v.index}`}
-                {...(row && !row.gone && !isFolderRow(row) ? previewRow(row.fullPath) : {})}
+                {...(row && !row.gone && !isFolderRow(row) ? previewRow(row.fullPath, true) : {})}
                 className={`group grid ${COLUMNS} items-center gap-2 px-3 border-b border-border-subtle hover:bg-elevated/65 transition-colors duration-140`}
                 style={{
                   position: "absolute",

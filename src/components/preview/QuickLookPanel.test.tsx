@@ -9,7 +9,7 @@ const file = vi.fn();
 const openDefault = vi.fn();
 vi.mock("../../lib/ipcPreview", () => ({
   previewApi: {
-    file: (path: string, id: number) => file(path, id),
+    file: (path: string, id: number, session: string) => file(path, id, session),
     openDefault: (path: string) => openDefault(path),
   },
 }));
@@ -52,6 +52,24 @@ function Harness() {
           </li>
         ))}
       </ul>
+      <QuickLookPanel />
+    </QuickLookProvider>
+  );
+}
+
+function ModalHarness({ optIn, confirm }: { optIn: boolean; confirm?: boolean }) {
+  return (
+    <QuickLookProvider>
+      <dialog open aria-modal="true" data-testid="search">
+        <ul>
+          {PATHS.map((p) => (
+            <li key={p} data-testid={p} {...previewRow(p, optIn)}>
+              {p}
+            </li>
+          ))}
+        </ul>
+      </dialog>
+      {confirm && <dialog open aria-modal="true" aria-label="confirm" />}
       <QuickLookPanel />
     </QuickLookProvider>
   );
@@ -149,5 +167,51 @@ describe("quick look", () => {
     expect(openDefault).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /Abrir con la app predeterminada/ }));
     expect(openDefault).toHaveBeenCalledWith("C:\\b.txt");
+  });
+
+  it("asks with the id of this window, the same for every request", async () => {
+    render(<Harness />);
+    const row = screen.getByTestId(PATHS[0]);
+    row.focus();
+    fireEvent.keyDown(row, { key: " " });
+    await screen.findByText(`<b>${PATHS[0]}</b>`);
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    await screen.findByText(`<b>${PATHS[1]}</b>`);
+    const sessions = file.mock.calls.map((c) => c[2]);
+    expect(sessions).toHaveLength(2);
+    expect(typeof sessions[0]).toBe("string");
+    expect(sessions[0].length).toBeGreaterThan(8);
+    expect(sessions[1]).toBe(sessions[0]);
+  });
+
+  it("opens from a list inside the search dialog and Esc closes only the preview", async () => {
+    const onEscape = vi.fn();
+    const watch = (e: KeyboardEvent) => e.key === "Escape" && onEscape();
+    window.addEventListener("keydown", watch);
+    render(<ModalHarness optIn />);
+    const row = screen.getByTestId(PATHS[1]);
+    row.focus();
+    fireEvent.keyDown(row, { key: " " });
+    expect(await screen.findByText(`<b>${PATHS[1]}</b>`)).toBeTruthy();
+    fireEvent.keyDown(document.activeElement ?? window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText(`<b>${PATHS[1]}</b>`)).toBeNull());
+    expect(onEscape).not.toHaveBeenCalled();
+    expect(screen.getByTestId("search")).toBeTruthy();
+    expect(document.activeElement).toBe(row);
+    window.removeEventListener("keydown", watch);
+  });
+
+  it("never opens from a row that did not opt in, nor under another dialog", () => {
+    const { unmount } = render(<ModalHarness optIn={false} />);
+    const a = screen.getByTestId(PATHS[0]);
+    a.focus();
+    fireEvent.keyDown(a, { key: " " });
+    expect(file).not.toHaveBeenCalled();
+    unmount();
+    render(<ModalHarness optIn confirm />);
+    const b = screen.getByTestId(PATHS[0]);
+    b.focus();
+    fireEvent.keyDown(b, { key: " " });
+    expect(file).not.toHaveBeenCalled();
   });
 });

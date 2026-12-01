@@ -35,7 +35,7 @@ export interface FilePreview {
 }
 
 export const previewApi = {
-  file: (path: string, requestId: number) =>
-    invoke<FilePreview>("cmd_preview_file", { path, requestId }),
+  file: (path: string, requestId: number, session: string) =>
+    invoke<FilePreview>("cmd_preview_file", { path, requestId, session }),
   openDefault: (path: string) => invoke<void>("cmd_preview_open_default", { path }),
 };

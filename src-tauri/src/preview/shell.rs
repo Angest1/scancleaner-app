@@ -31,30 +31,64 @@ const MAX_STUCK: usize = 4;
 static BUSY: AtomicUsize = AtomicUsize::new(0);
 const THUMB: i32 = 256;
 
-/// Runs `job` on a thread with COM. `None`: it did not finish in time or could not start.
-pub fn run_with_com<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Option<T> {
-    if BUSY.load(Ordering::SeqCst) >= MAX_STUCK {
-        return None;
+/// Counts a shell thread for as long as it lives, even if its job panics.
+struct Busy;
+
+impl Busy {
+    fn enter() -> Option<Self> {
+        if BUSY.load(Ordering::SeqCst) >= MAX_STUCK {
+            return None;
+        }
+        BUSY.fetch_add(1, Ordering::SeqCst);
+        Some(Self)
     }
-    BUSY.fetch_add(1, Ordering::SeqCst);
+}
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        BUSY.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+pub enum Outcome<T> {
+    Done(T),
+    TimedOut,
+    Unavailable,
+}
+
+/// Runs `job` on a thread with COM.
+pub fn run_outcome<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Outcome<T> {
+    let Some(busy) = Busy::enter() else {
+        return Outcome::Unavailable;
+    };
     let (tx, rx) = mpsc::channel();
     let spawned = std::thread::Builder::new()
         .name("preview-shell".into())
         .spawn(move || {
+            let _busy = busy;
             // SAFETY: balanced below on this same thread, after `job` dropped its COM objects.
             let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
             let value = job();
             if init.is_ok() {
                 unsafe { CoUninitialize() };
             }
-            BUSY.fetch_sub(1, Ordering::SeqCst);
             let _ = tx.send(value);
         });
     if spawned.is_err() {
-        BUSY.fetch_sub(1, Ordering::SeqCst);
-        return None;
+        return Outcome::Unavailable;
     }
-    rx.recv_timeout(LIMIT).ok()
+    match rx.recv_timeout(LIMIT) {
+        Ok(v) => Outcome::Done(v),
+        Err(_) => Outcome::TimedOut,
+    }
+}
+
+/// `None`: it did not finish in time or could not start.
+pub fn run_with_com<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    match run_outcome(job) {
+        Outcome::Done(v) => Some(v),
+        _ => None,
+    }
 }
 
 fn wide(path: &Path) -> Vec<u16> {
@@ -230,7 +264,7 @@ fn bitmap_to_bmp(bitmap: HBITMAP) -> Option<Vec<u8>> {
 /// Opens the file with the app Windows has for it. The path is a file, with no arguments.
 pub fn open_default(path: &Path) -> Result<(), String> {
     let path = path.to_path_buf();
-    let result = run_with_com(move || {
+    let result = run_outcome(move || {
         let w = wide(&path);
         let verb: Vec<u16> = "open\0".encode_utf16().collect();
         // SAFETY: both strings are NUL-terminated and outlive the call.
@@ -247,7 +281,8 @@ pub fn open_default(path: &Path) -> Result<(), String> {
         code.0 as usize > 32
     });
     match result {
-        Some(true) => Ok(()),
+        // Slow is not failed: the app may still come up, and saying it failed would be false.
+        Outcome::Done(true) | Outcome::TimedOut => Ok(()),
         _ => Err("[[errors.preview.openFailed]]".into()),
     }
 }

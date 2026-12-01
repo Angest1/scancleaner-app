@@ -204,3 +204,104 @@ fn base64_matches_the_known_vectors() {
     assert_eq!(data_url("a/b", b"fo"), "data:a/b;base64,Zm8=");
     assert_eq!(data_url("a/b", b"foobar"), "data:a/b;base64,Zm9vYmFy");
 }
+
+fn set_offline(path: &Path) {
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY: a path of our own temporary folder that ends in a NUL.
+    unsafe {
+        windows::Win32::Storage::FileSystem::SetFileAttributesW(
+            windows::core::PCWSTR(wide.as_ptr()),
+            windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES(
+                FILE_ATTRIBUTE_OFFLINE.0 | 0x20,
+            ),
+        )
+        .unwrap();
+    }
+}
+
+#[test]
+fn an_offline_file_is_described_and_never_opened() {
+    let dir = TempDir::new().unwrap();
+    for name in ["cloud.txt", "cloud.mp4", "cloud.png"] {
+        let path = write(&dir, name, b"secret content");
+        set_offline(&path);
+        // Nobody else may open it: any attempt to read it would fail with "locked".
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path);
+        let p = preview(&path, &never).unwrap();
+        assert_eq!(p.kind, Kind::Cloud, "{name}");
+        assert!(p.text.is_none() && p.image.is_none(), "{name}");
+        assert!(p.media.is_none() && p.thumbnail.is_none(), "{name}");
+        // It is not offered to open: that would bring it down.
+        assert_eq!(
+            open_default(&path).unwrap_err(),
+            "[[errors.preview.cannotOpen]]"
+        );
+        drop(held);
+    }
+}
+
+#[test]
+fn a_denied_and_a_locked_open_say_so() {
+    let denied = std::io::Error::from_raw_os_error(5);
+    assert_eq!(open_error(&denied), "[[errors.preview.denied]]");
+    for code in [32, 33] {
+        let e = std::io::Error::from_raw_os_error(code);
+        assert_eq!(open_error(&e), "[[errors.preview.locked]]");
+    }
+}
+
+#[test]
+fn a_new_session_wins_even_if_its_counter_starts_over() {
+    let latest = Latest::new();
+    latest.claim("window-1", 41);
+    latest.claim("window-1", 42);
+    assert!(latest.is_current("window-1", 42));
+    assert!(!latest.is_current("window-1", 41));
+    // The window is created again: its counter is 1 again, and it is the one that counts.
+    latest.claim("window-2", 1);
+    assert!(latest.is_current("window-2", 1));
+    assert!(!latest.is_current("window-1", 42));
+    latest.claim("window-2", 2);
+    assert!(!latest.is_current("window-2", 1));
+}
+
+#[test]
+fn only_the_closed_list_of_files_can_be_opened() {
+    for ok in [
+        "a.txt", "b.pdf", "c.docx", "d.png", "e.mp3", "f.mp4", "g.xlsx",
+    ] {
+        assert!(may_open(Path::new(ok)), "{ok}");
+    }
+    for no in [
+        "noext",
+        "a.txt.",
+        "a.txt ",
+        "a.txt:stream",
+        "a.{0002E510-0000-0000-C000-000000000046}",
+        "a.TXT",
+        "a.docm",
+        "a.svg",
+        "a.html",
+        "a.xml",
+        "a.zip",
+        "a.xyz",
+        "a.exe",
+        "a.js",
+        "a.url",
+        "a.cpl",
+    ] {
+        assert!(!may_open(Path::new(no)), "{no}");
+    }
+}
+
+#[test]
+fn a_named_pipe_through_a_share_is_not_a_path() {
+    assert!(validate_path(r"\\server\pipe\lsarpc").is_err());
+    assert!(validate_path(r"\\server\PIPE\x\y").is_err());
+    assert!(validate_path(r"\\server\mailslot\x\y").is_err());
+    assert!(validate_path(r"\\server\data\x.txt").is_ok());
+}
