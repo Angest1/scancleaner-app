@@ -40,6 +40,7 @@ src-tauri/src/scheduled/elevated.rs       tarea elevada: ubicación, plan y borr
 src-tauri/src/scheduled/profile.rs        perfiles, validación y promociones
 src-tauri/src/gaming/cleaning.rs          reglas gaming, sus candidatos y su plan
 src-tauri/src/community/                  catálogo comunitario por app (`cleaners/apps/*.json`), `paths.rs` (raíces permitidas) y winapp2
+src-tauri/src/browsers/                   caché de navegadores por perfil (Chromium: `Cache`, `Code Cache`, `GPUCache`; Firefox: `cache2` en `%LOCALAPPDATA%`), lista cerrada
 src-tauri/src/gaming/activity.rs          juego en curso como proceso bloqueante
 src-tauri/src/apps/preinstalled.rs        apps preinstaladas: bloqueos y desinstalación por usuario
 src-tauri/src/deletion/fast_delete.rs     staging y borrado paralelo
@@ -81,6 +82,7 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 - `stop_signal::request()` es del proceso entero y no se deshace: se pide al salir. Los ejecutores lo miran entre ítems y dejan los restantes intactos.
 - Toda ejecución dentro de la app se anuncia con `begin_cleaning`; si no, «Salir» no sabría que hay una en curso.
 - Limpieza rápida: solo reglas seguras sin administrador ni promociones, y solo con una clave de un uso o la confirmación en la ventana.
+- Navegadores (`src-tauri/src/browsers/`): una `DevRule` por perfil, nivel `seguro`, solo la lista cerrada de carpetas; los nombres de perfil de `Local State`/`profiles.ini` son datos no confiables (un segmento, canónica = escrita, sin enlaces). Navegador abierto = se omite al planear y de nuevo al ejecutar; nunca se cierra. Firefox sigue con `TODO: verificar`.
 - Catálogo comunitario (`src-tauri/src/community/`, `docs/COMMUNITY_CLEANERS.md`): cada archivo se convierte en `DevRule` y usa el plan y `cmd_dev_execute` de Limpieza Dev. Rutas solo bajo `%LOCALAPPDATA%`/`%APPDATA%`/`%TEMP%` y estrictamente dentro de la carpeta de la app, sin enlaces (canónica = escrita). Se valida en CI (`scripts/validate-cleaners.mjs`), al cargar, al resolver y en `recheck_plan` antes de ejecutar. Nunca preseleccionado; winapp2 = solo carpetas enteras, nivel `revisar`.
 - Apps preinstaladas: `remove_apps` repite los bloqueos en Rust. Solo usuario actual, nunca programado, sin paquetes aprovisionados.
 

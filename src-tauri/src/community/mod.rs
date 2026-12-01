@@ -9,7 +9,7 @@ pub mod winapp2;
 
 use serde::Deserialize;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::dev_cleaner::process::{matching_blocking_processes, CommandRunner};
 use crate::dev_cleaner::resolver::resolve_non_project_rules;
@@ -378,6 +378,41 @@ pub fn engine_rule(
     }
 }
 
+/// `%ROOT%\...` for a checked folder, so the engine expands the variable itself: its own path
+/// expansion copies the literal text byte by byte and breaks any non-ASCII character in it (the
+/// value of the variable is inserted whole). `None`: the folder is not strictly inside one of the
+/// roots, the root is not what the variable says, or the part after the root is not plain ASCII.
+fn template_of(folder: &str, env: &dyn Env) -> Option<String> {
+    let norm_folder = paths::norm(Path::new(folder));
+    paths::ROOTS.iter().find_map(|name| {
+        let declared = env.root(name)?;
+        let real = std::fs::canonicalize(&declared).ok()?;
+        let root = paths::norm(&real);
+        if root != paths::norm(&declared)
+            || norm_folder.len() <= root.len()
+            || !norm_folder.starts_with(&root)
+            || norm_folder.as_bytes()[root.len()] != b'\\'
+        {
+            return None;
+        }
+        let rel = folder.trim_end_matches('\\').get(root.len() + 1..)?;
+        (rel.is_ascii() && !rel.contains('%') && !rel.is_empty())
+            .then(|| format!("%{name}%\\{rel}"))
+    })
+}
+
+/// The rule with its folders written as `%ROOT%\...` (see `template_of`) and how many folders
+/// were left out because they cannot be written so (a non-ASCII name): never cleaned, the caller
+/// says so.
+pub fn portable_rule(mut rule: DevRule, env: &dyn Env) -> (DevRule, usize) {
+    let all = std::mem::take(&mut rule.ubicacion.env_fallback);
+    let kept: Vec<String> = all.iter().filter_map(|f| template_of(f, env)).collect();
+    let skipped = all.len() - kept.len();
+    rule.rutas_afectadas = kept.clone();
+    rule.ubicacion.env_fallback = kept;
+    (rule, skipped)
+}
+
 /// Folders of a route that exist, are inside the app folder and are not behind a link.
 fn checked_folders(
     routes: &[String],
@@ -472,8 +507,8 @@ pub fn recheck_plan(
         let known = rules.iter().any(|r| {
             r.id == item.rule_id
                 && r.ubicacion.env_fallback.iter().any(|f| {
-                    paths::norm(std::path::Path::new(f))
-                        == paths::norm(std::path::Path::new(&item.path))
+                    crate::dev_cleaner::resolver::expand_env_vars(f)
+                        .is_some_and(|p| paths::norm(&p) == paths::norm(Path::new(&item.path)))
                 })
         });
         if !known || !item.delete_dir_contents_only {

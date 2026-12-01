@@ -5,6 +5,7 @@ import {
   CopyCheck,
   FolderTree,
   Gamepad2,
+  Globe,
   History,
   Home,
   Menu,
@@ -35,6 +36,7 @@ export type NavPage =
   | "duplicates"
   | "gaming"
   | "community"
+  | "browsers"
   | "apps"
   | "preinstalled"
   | "protected"
@@ -51,6 +53,7 @@ const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
   { id: "duplicates", label: "nav.duplicates", icon: CopyCheck },
   { id: "gaming", label: "nav.gaming", icon: Gamepad2 },
   { id: "community", label: "nav.communityShort", icon: Boxes },
+  { id: "browsers", label: "nav.browsersShort", icon: Globe },
   { id: "apps", label: "nav.appsShort", icon: AppWindow },
   { id: "preinstalled", label: "nav.preinstalledShort", icon: PackageMinus },
   { id: "protected", label: "nav.protectedShort", icon: ShieldCheck },

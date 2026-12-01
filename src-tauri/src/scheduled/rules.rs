@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 
+use crate::community::paths::{Env, SystemEnv};
 use crate::dev_cleaner::schema::{DevRule, DevRulesCatalog, RuleCategory, SafetyLevel};
 use crate::gaming::catalog::tried_on_family;
 use crate::gaming::cleaning::enabled_rules;
@@ -29,12 +30,19 @@ pub enum RunMode {
 
 impl ScheduledCatalog {
     pub fn load() -> Result<Self, String> {
+        Self::load_with(&SystemEnv)
+    }
+
+    /// `env` says where the browsers keep their profiles; tests pass a computer without them.
+    pub fn load_with(env: &dyn Env) -> Result<Self, String> {
         let mut catalog = DevRulesCatalog::load_embedded()?;
         let extra = std::mem::take(&mut catalog.scheduled_rules);
         let scheduled_ids = extra.iter().map(|r| r.id.clone()).collect();
         catalog.rules.extend(extra);
         // Whatever the Windows version: a profile saved on another one must still load.
         catalog.rules.extend(enabled_rules()?);
+        let browsers = crate::browsers::scheduled_rules(env, &catalog.blacklist_never);
+        catalog.rules.extend(browsers);
         catalog.validate()?;
         Ok(Self {
             catalog,
@@ -135,6 +143,17 @@ impl ScheduledCatalog {
     }
 }
 
+/// A computer with no browsers, so tests never read the real profile files.
+#[cfg(test)]
+pub struct NoComputer;
+
+#[cfg(test)]
+impl Env for NoComputer {
+    fn root(&self, _: &str) -> Option<std::path::PathBuf> {
+        None
+    }
+}
+
 #[cfg(test)]
 impl ScheduledCatalog {
     /// Adds a rule as if it were in the embedded catalog.
@@ -176,7 +195,9 @@ mod tests {
         ] {
             let rule = gaming_rule(nivel, &["19045.6466"]);
             let id = rule.id.clone();
-            let cat = ScheduledCatalog::load().unwrap().with_rule(rule, build);
+            let cat = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer)
+                .unwrap()
+                .with_rule(rule, build);
             let ok = |pr: &ProfileRule| cat.automatic_gate(pr, RunMode::User).is_ok();
             assert_eq!(ok(&ProfileRule::new(&id, None)), plain, "{nivel:?} {build}");
             assert_eq!(ok(&promoted(&id)), with_promotion, "{nivel:?} {build}");
@@ -187,7 +208,9 @@ mod tests {
     fn no_default_profile_has_gaming_rules_even_when_they_are_enabled() {
         let rule = gaming_rule(SafetyLevel::Seguro, &["19045.6466"]);
         let id = rule.id.clone();
-        let cat = ScheduledCatalog::load().unwrap().with_rule(rule, 19045);
+        let cat = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer)
+            .unwrap()
+            .with_rule(rule, 19045);
         assert!(cat.is_schedulable(cat.get(&id).unwrap()));
         let weekly = CleanProfile::default_weekly();
         let quick = crate::background::quick_clean::quick_profile(
@@ -207,7 +230,7 @@ mod tests {
     fn scheduled_rules_stay_out_of_the_manual_catalog() {
         let manual = DevRulesCatalog::load_embedded().unwrap();
         assert!(manual.rules.iter().all(|r| !r.id.starts_with("prog-")));
-        let sched = ScheduledCatalog::load().unwrap();
+        let sched = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).unwrap();
         assert!(sched.get("prog-papelera-antigua").is_some());
         assert!(sched
             .catalog
@@ -219,7 +242,7 @@ mod tests {
 
     #[test]
     fn gate_never_lets_through_review_or_never_rules() {
-        let mut cat = ScheduledCatalog::load().unwrap();
+        let mut cat = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).unwrap();
         // The catalog ships no `nunca` rule: force one, promoted, to prove promotion is no bypass.
         let forced = cat
             .catalog
@@ -258,7 +281,7 @@ mod tests {
 
     #[test]
     fn age_never_goes_below_the_minimum() {
-        let cat = ScheduledCatalog::load().unwrap();
+        let cat = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).unwrap();
         let temp = cat.get("sys-user-temp").unwrap();
         // A hand-edited file bypasses the editor's validation, not this.
         let pr = ProfileRule::new("sys-user-temp", Some(0));

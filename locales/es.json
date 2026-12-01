@@ -880,6 +880,10 @@
         "exitCode": "La herramienta terminó con el código {code}."
       }
     },
+    "browsers": {
+      "open": "Todos los navegadores elegidos están abiertos. Ciérralos y vuelve a intentarlo.",
+      "unknown": "No se pudo leer la lista de programas en ejecución, así que no se sabe si algún navegador está cerrado."
+    },
     "community": {
       "notAFile": "Eso no es un archivo normal.",
       "tooBig": "Ese archivo es demasiado grande para ser un winapp2.ini.",
@@ -1685,7 +1689,9 @@
     "system": "Sistema",
     "windowsTools": "Herramientas de Windows",
     "community": "Limpiadores de apps",
-    "communityShort": "Limpiad. de apps"
+    "communityShort": "Limpiad. de apps",
+    "browsers": "Navegadores",
+    "browsersShort": "Navegadores"
   },
   "preinstalled": {
     "all": "Todos",
@@ -2705,6 +2711,9 @@
       "catalog": "Catálogo comunitario",
       "winapp2": "winapp2 (comunidad)"
     },
+    "warning": {
+      "path": "{name} se dejó fuera o se redujo: una carpeta de su ruta tiene caracteres que no se pueden escribir con seguridad."
+    },
     "winapp2": {
       "loses": "winapp2 no dice qué se pierde. Los archivos sobrantes suelen volver a crearse; revisa la carpeta antes de limpiar."
     },
@@ -2720,6 +2729,27 @@
     "clean": "Limpiar lo marcado",
     "loses": "Qué pierdes",
     "running": "Cierra primero {{processes}}.",
+    "done": "{{count}} carpetas limpiadas."
+  },
+  "browsers": {
+    "rule": {
+      "name": "{browser} - {profile}",
+      "all": "{browser} - todos los perfiles"
+    },
+    "loses": "{browser} vuelve a descargar las páginas, imágenes y scripts que necesita, así que las primeras páginas pueden cargar un poco más lento. No se tocan cookies, historial, contraseñas, sesiones, extensiones ni datos de sitios.",
+    "warning": {
+      "profiles": "No se pudieron leer los perfiles de {browser}, así que no se ofrece ninguno.",
+      "path": "{name} se dejó fuera o se redujo: una carpeta de su ruta tiene caracteres que no se pueden escribir con seguridad.",
+      "open": "{name} se dejó fuera porque {processes} está abierto. Ciérralo tú y vuelve a limpiar; ScanCleaner nunca cierra un navegador."
+    },
+    "title": "Caché de navegadores",
+    "subtitle": "Solo la caché de cada perfil de Chrome, Edge y Brave: Cache, Code Cache y GPUCache. Nunca se tocan cookies, historial, contraseñas, sesiones, extensiones ni datos de sitios. El navegador debe estar cerrado.",
+    "note": "La vista Limpieza también puede listar la caché del perfil predeterminado. No sumes ambos totales: el espacio es el mismo.",
+    "scan": "Buscar",
+    "clean": "Limpiar lo marcado",
+    "empty": "No hay caché de navegadores que limpiar en este equipo.",
+    "waiting": "{{count}} navegadores esperan verificación y no se ofrecen.",
+    "open": "Cierra primero {{processes}}: este perfil se deja fuera mientras esté abierto.",
     "done": "{{count}} carpetas limpiadas."
   }
 }

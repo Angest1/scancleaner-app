@@ -564,7 +564,7 @@ mod tests {
 
     #[test]
     fn the_task_carries_only_admin_rules() {
-        let catalog = ScheduledCatalog::load().unwrap();
+        let catalog = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).unwrap();
         let mut p = CleanProfile::default_weekly();
         assert!(task_arguments(&p, &catalog).is_err());
         p.reglas.push(ProfileRule::new("sys-win-temp", Some(48)));

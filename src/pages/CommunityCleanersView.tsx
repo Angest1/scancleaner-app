@@ -106,6 +106,11 @@ export function CommunityCleanersView({ onToast }: { onToast: (message: string) 
       </div>
 
       {error && <AlertBanner tone="danger">{tx(error)}</AlertBanner>}
+      {report?.warnings.map((w) => (
+        <AlertBanner key={w} tone="warning">
+          {tx(w)}
+        </AlertBanner>
+      ))}
       {report && report.imported + report.discarded > 0 && (
         <p className="m-0 text-[12.5px] text-fg-secondary">
           {t("community.imported", { imported: report.imported, discarded: report.discarded })}
