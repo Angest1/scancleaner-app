@@ -398,7 +398,8 @@ mod tests {
 
     #[test]
     fn without_yes_or_with_dry_run_nothing_is_run_and_nothing_is_written() {
-        let catalog = ScheduledCatalog::load().expect("catalog");
+        let catalog =
+            ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).expect("catalog");
         let profile = limited_profile();
         profile.validate(&catalog).expect("profile");
         let dir = tempfile::TempDir::new().unwrap();
@@ -427,7 +428,8 @@ mod tests {
 
     #[test]
     fn the_dry_run_report_is_valid_json_with_its_fields() {
-        let catalog = ScheduledCatalog::load().expect("catalog");
+        let catalog =
+            ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).expect("catalog");
         let report = dry_run_report(&limited_profile(), &catalog);
         let v: serde_json::Value =
             serde_json::from_str(&serde_json::to_string(&report).unwrap()).unwrap();

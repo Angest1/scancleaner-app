@@ -614,3 +614,25 @@ fn the_plan_is_checked_again_against_the_rules_found_now() {
     moved.items[0].path = fake.path("Local/Demo").to_string_lossy().into_owned();
     assert!(recheck_plan(&moved, &catalog.rules).is_err());
 }
+
+#[test]
+fn rules_are_written_as_percent_templates_and_non_ascii_folders_are_left_out() {
+    let fake = Fake::new();
+    fake.file("Local/Demo/Cache/a.bin");
+    fake.file("Local/Demo/Caché/b.bin");
+    let file = parse(&with(|v| {
+        v["limpiadores"][0]["rutas"] =
+            json!([r"%LOCALAPPDATA%\Demo\Cache", r"%LOCALAPPDATA%\Demo\Caché"]);
+    }))
+    .unwrap();
+    let rules = active_rules(&[file], &fake, &spec());
+    assert_eq!(rules[0].ubicacion.env_fallback.len(), 2);
+    let (rule, skipped) = portable_rule(rules[0].clone(), &fake);
+    assert_eq!(rule.ubicacion.env_fallback, [r"%LOCALAPPDATA%\Demo\Cache"]);
+    assert_eq!(skipped, 1);
+    // A folder outside every root cannot be written as a template.
+    let mut elsewhere = rules[0].clone();
+    elsewhere.ubicacion.env_fallback =
+        vec![fake.path("Elsewhere/Cache").to_string_lossy().into_owned()];
+    assert_eq!(portable_rule(elsewhere, &fake).1, 1);
+}

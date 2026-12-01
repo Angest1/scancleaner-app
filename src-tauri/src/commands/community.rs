@@ -31,6 +31,8 @@ pub struct CommunityReport {
     waiting: usize,
     imported: usize,
     discarded: usize,
+    /// Messages: folders left out because their path has non-ASCII characters.
+    warnings: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -49,20 +51,37 @@ async fn blocking<T: Send + 'static>(
 }
 
 /// Catalog rules for the installed apps plus the imported winapp2 entries, as found right now.
-fn active_rules() -> Result<(DevRulesCatalog, Vec<DevRule>), String> {
+fn active_rules() -> Result<(DevRulesCatalog, Vec<DevRule>, Vec<String>), String> {
     let base = DevRulesCatalog::load_embedded()?;
     let files = community::load_all()?;
     let spec = &base.blacklist_never;
     let mut rules = community::active_rules(&files, &SystemEnv, spec);
     let imported = IMPORTED.lock().map_err(|e| e.to_string())?;
     rules.extend(winapp2::rules(&imported, &SystemEnv, spec));
-    Ok((community::catalog_with(rules.clone())?, rules))
+    // The engine expands `%ROOT%` itself; a folder it would mangle (non-ASCII) is left out.
+    let mut warnings = Vec::new();
+    let mut portable = Vec::new();
+    for rule in rules {
+        let name = rule.nombre.clone();
+        let (rule, skipped) = community::portable_rule(rule, &SystemEnv);
+        if skipped > 0 {
+            warnings.push(crate::msg!("community.warning.path", name = name));
+        }
+        if !rule.ubicacion.env_fallback.is_empty() {
+            portable.push(rule);
+        }
+    }
+    Ok((
+        community::catalog_with(portable.clone())?,
+        portable,
+        warnings,
+    ))
 }
 
 #[tauri::command]
 pub async fn cmd_community_scan() -> Result<CommunityReport, String> {
     blocking(|| {
-        let (catalog, _) = active_rules()?;
+        let (catalog, _, warnings) = active_rules()?;
         let waiting = community::disabled_ids(&community::load_all()?).len();
         let candidates = community::candidates(&catalog, &SystemCommandRunner)
             .into_iter()
@@ -77,6 +96,7 @@ pub async fn cmd_community_scan() -> Result<CommunityReport, String> {
             waiting,
             imported,
             discarded,
+            warnings,
         })
     })
     .await
@@ -130,7 +150,7 @@ pub async fn cmd_community_preview(
     }
     let plan = blocking(move || {
         let ids: HashSet<String> = ids.into_iter().collect();
-        let (catalog, _) = active_rules()?;
+        let (catalog, _, _) = active_rules()?;
         let items = community::candidates(&catalog, &SystemCommandRunner)
             .into_iter()
             .filter(|c| ids.contains(&c.id))
@@ -166,7 +186,7 @@ pub async fn cmd_community_execute(
         .cloned()
         .ok_or_else(|| "[[errors.dev.planExpired]]".to_string())?;
     let checked = blocking(move || {
-        let (_, rules) = active_rules()?;
+        let (_, rules, _) = active_rules()?;
         community::recheck_plan(&plan, &rules)
     })
     .await;

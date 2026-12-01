@@ -10,7 +10,7 @@ use crate::browsers::{self, Found};
 use crate::community::paths::SystemEnv;
 use crate::community::{candidates, catalog_with};
 use crate::dev_cleaner::executor::build_dev_cleanup_plan;
-use crate::dev_cleaner::process::SystemCommandRunner;
+use crate::dev_cleaner::process::{CommandRunner, SystemCommandRunner};
 use crate::dev_cleaner::schema::{
     DevCandidate, DevCleanupPlan, DevCleanupResult, DevPreviewItemInput, DevPreviewRequest,
     DevRule, DevRulesCatalog,
@@ -74,9 +74,12 @@ pub async fn cmd_browsers_preview(
             .into_iter()
             .filter(|c| ids.contains(&c.id))
             .collect();
-        let (closed, omitted) = browsers::split_open(chosen);
+        let known = !SystemCommandRunner.running_processes().is_empty();
+        let (closed, omitted) = browsers::split_open(chosen, known);
         if closed.is_empty() {
-            return Err(if omitted.is_empty() {
+            return Err(if !known {
+                "[[errors.browsers.unknown]]".to_string()
+            } else if omitted.is_empty() {
                 "[[errors.invalidSelection]]".to_string()
             } else {
                 "[[errors.browsers.open]]".to_string()
@@ -107,7 +110,8 @@ pub async fn cmd_browsers_preview(
 }
 
 /// The existing execution, after finding every item again as a folder of an active browser
-/// rule. An open browser is skipped by the engine, which checks the processes again per item.
+/// rule. The engine reads the running processes when the execution starts and skips every item
+/// whose browser is open; if the list cannot be read nothing is executed.
 #[tauri::command]
 pub async fn cmd_browsers_execute(
     plan_id: String,
@@ -122,6 +126,9 @@ pub async fn cmd_browsers_execute(
         .cloned()
         .ok_or_else(|| "[[errors.dev.planExpired]]".to_string())?;
     let checked = blocking(move || {
+        if SystemCommandRunner.running_processes().is_empty() {
+            return Err("[[errors.browsers.unknown]]".to_string());
+        }
         let (_, rules, _) = active()?;
         browsers::recheck_plan(&mut plan, &rules)?;
         Ok(plan)

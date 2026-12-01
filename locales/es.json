@@ -881,7 +881,8 @@
       }
     },
     "browsers": {
-      "open": "Todos los navegadores elegidos están abiertos. Ciérralos y vuelve a intentarlo."
+      "open": "Todos los navegadores elegidos están abiertos. Ciérralos y vuelve a intentarlo.",
+      "unknown": "No se pudo leer la lista de programas en ejecución, así que no se sabe si algún navegador está cerrado."
     },
     "community": {
       "notAFile": "Eso no es un archivo normal.",
@@ -2710,6 +2711,9 @@
       "catalog": "Catálogo comunitario",
       "winapp2": "winapp2 (comunidad)"
     },
+    "warning": {
+      "path": "{name} se dejó fuera o se redujo: una carpeta de su ruta tiene caracteres que no se pueden escribir con seguridad."
+    },
     "winapp2": {
       "loses": "winapp2 no dice qué se pierde. Los archivos sobrantes suelen volver a crearse; revisa la carpeta antes de limpiar."
     },
@@ -2729,11 +2733,13 @@
   },
   "browsers": {
     "rule": {
-      "name": "{browser} - {profile}"
+      "name": "{browser} - {profile}",
+      "all": "{browser} - todos los perfiles"
     },
     "loses": "{browser} vuelve a descargar las páginas, imágenes y scripts que necesita, así que las primeras páginas pueden cargar un poco más lento. No se tocan cookies, historial, contraseñas, sesiones, extensiones ni datos de sitios.",
     "warning": {
       "profiles": "No se pudieron leer los perfiles de {browser}, así que no se ofrece ninguno.",
+      "path": "{name} se dejó fuera o se redujo: una carpeta de su ruta tiene caracteres que no se pueden escribir con seguridad.",
       "open": "{name} se dejó fuera porque {processes} está abierto. Ciérralo tú y vuelve a limpiar; ScanCleaner nunca cierra un navegador."
     },
     "title": "Caché de navegadores",

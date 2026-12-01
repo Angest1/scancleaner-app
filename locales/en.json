@@ -881,7 +881,8 @@
       }
     },
     "browsers": {
-      "open": "Every selected browser is open. Close it and try again."
+      "open": "Every selected browser is open. Close it and try again.",
+      "unknown": "The list of running programs could not be read, so no browser is known to be closed."
     },
     "community": {
       "notAFile": "That is not a regular file.",
@@ -2710,6 +2711,9 @@
       "catalog": "Community catalog",
       "winapp2": "winapp2 (community)"
     },
+    "warning": {
+      "path": "{name} was left out or reduced: a folder of its path has characters that cannot be written safely."
+    },
     "winapp2": {
       "loses": "winapp2 does not say what is lost. Leftover files are usually recreated by the app; review the folder before cleaning."
     },
@@ -2729,11 +2733,13 @@
   },
   "browsers": {
     "rule": {
-      "name": "{browser} - {profile}"
+      "name": "{browser} - {profile}",
+      "all": "{browser} - all profiles"
     },
     "loses": "{browser} downloads again the pages, images and scripts it needs, so the first pages may load a little slower. Cookies, history, passwords, sessions, extensions and site data are not touched.",
     "warning": {
       "profiles": "The profiles of {browser} could not be read, so none is offered.",
+      "path": "{name} was left out or reduced: a folder of its path has characters that cannot be written safely.",
       "open": "{name} was left out because {processes} is open. Close it yourself and clean again; ScanCleaner never closes a browser."
     },
     "title": "Browser cache",

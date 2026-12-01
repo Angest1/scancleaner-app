@@ -11,6 +11,8 @@ export interface CommunityReport {
   waiting: number;
   imported: number;
   discarded: number;
+  /** Messages: folders left out because their path has non-ASCII characters. */
+  warnings: string[];
 }
 
 export interface CommunityImportSummary {

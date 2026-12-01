@@ -335,7 +335,7 @@ mod tests {
     #[test]
     fn rules_are_outside_the_dev_catalog_and_only_verified_ones_can_be_scheduled() {
         let dev = DevRulesCatalog::load_embedded().unwrap();
-        let scheduled = ScheduledCatalog::load().unwrap();
+        let scheduled = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).unwrap();
         let profile = CleanProfile::default_weekly();
         for r in all_rules().unwrap() {
             assert!(!dev.rules.iter().any(|d| d.id == r.id));

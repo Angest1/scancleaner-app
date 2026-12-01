@@ -10,8 +10,8 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use crate::community::engine_rule;
 use crate::community::paths::{norm, Env};
+use crate::community::{engine_rule, portable_rule};
 use crate::dev_cleaner::blacklist::validate_dev_target_path;
 use crate::dev_cleaner::schema::{
     BlacklistNeverSpec, DevCandidate, DevCleanupPlan, DevPlannedItem, DevRule, SafetyLevel,
@@ -108,14 +108,15 @@ fn valid_dir_name(s: &str) -> bool {
         && !s.ends_with(['.', ' '])
         && !s
             .chars()
-            .any(|c| "\\/:*?\"<>|~".contains(c) || c.is_control())
+            .any(|c| "\\/:*?\"<>|~%".contains(c) || c.is_control())
 }
 
 /// The name the user gave the profile; never an account or an email.
 fn visible_name(name: &str, dir: &str) -> String {
     let clean: String = name.chars().filter(|c| !c.is_control()).take(64).collect();
     let clean = clean.trim();
-    if clean.is_empty() {
+    // An `@` means an account was used as the name: show the folder instead.
+    if clean.is_empty() || clean.contains('@') {
         dir.to_string()
     } else {
         clean.to_string()
@@ -309,10 +310,21 @@ pub fn active_rules_in(browsers: &[Browser], env: &dyn Env, spec: &BlacklistNeve
                 .filter_map(|n| real_dir(&profile_dir.join(n)))
                 .filter(|f| validate_dev_target_path(f, spec).is_ok())
                 .collect();
-            let id = format!("browser-{}-{}", b.id, slug(&p.dir));
-            if folders.is_empty() || !ids.insert(id.clone()) {
+            if folders.is_empty() {
                 continue;
             }
+            // Two folders can give the same slug ("Profile 1", "profile-1"): the id stays unique.
+            let base = format!("browser-{}-{}", b.id, slug(&p.dir));
+            let id = (1..)
+                .map(|n| {
+                    if n == 1 {
+                        base.clone()
+                    } else {
+                        format!("{base}-{n}")
+                    }
+                })
+                .find(|id| ids.insert(id.clone()))
+                .unwrap_or(base);
             found.rules.push(engine_rule(
                 id,
                 crate::msg!("browsers.rule.name", browser = b.name, profile = p.name),
@@ -326,8 +338,52 @@ pub fn active_rules_in(browsers: &[Browser], env: &dyn Env, spec: &BlacklistNeve
     found
 }
 
+/// The rules for the engine: folders written as `%ROOT%\...`, and a warning for a profile left
+/// out (or reduced) because a folder has a non-ASCII name.
 pub fn active_rules(env: &dyn Env, spec: &BlacklistNeverSpec) -> Found {
-    active_rules_in(&BROWSERS, env, spec)
+    let mut found = active_rules_in(&BROWSERS, env, spec);
+    let mut rules = Vec::new();
+    for rule in std::mem::take(&mut found.rules) {
+        let name = rule.nombre.clone();
+        let (rule, skipped) = portable_rule(rule, env);
+        if skipped > 0 {
+            found
+                .warnings
+                .push(crate::msg!("browsers.warning.path", name = name));
+        }
+        if !rule.ubicacion.env_fallback.is_empty() {
+            rules.push(rule);
+        }
+    }
+    found.rules = rules;
+    found
+}
+
+/// One rule per browser for the scheduled catalog, with a fixed id (`browser-chrome`) that covers
+/// every profile. It is always there, with no folders when the browser or its profiles are not:
+/// a saved profile must never point to a rule that disappears. Browsers waiting for verification
+/// are not listed.
+pub fn scheduled_rules(env: &dyn Env, spec: &BlacklistNeverSpec) -> Vec<DevRule> {
+    BROWSERS
+        .iter()
+        .filter(|b| b.todo.is_none())
+        .map(|b| {
+            let folders: Vec<PathBuf> = active_rules_in(&[*b], env, spec)
+                .rules
+                .iter()
+                .flat_map(|r| r.ubicacion.env_fallback.iter().map(PathBuf::from))
+                .collect();
+            let rule = engine_rule(
+                format!("browser-{}", b.id),
+                crate::msg!("browsers.rule.all", browser = b.name),
+                crate::msg!("browsers.loses", browser = b.name),
+                SafetyLevel::Seguro,
+                vec![b.process.to_string()],
+                &folders,
+            );
+            portable_rule(rule, env).0
+        })
+        .collect()
 }
 
 /// A candidate left out of a plan because its browser is open.
@@ -339,11 +395,16 @@ pub struct Omitted {
 }
 
 /// Right before planning: what is left of `candidates` with their browser closed, and what is
-/// omitted because it is open. The browser is never closed from here.
-pub fn split_open(candidates: Vec<DevCandidate>) -> (Vec<DevCandidate>, Vec<Omitted>) {
+/// omitted because it is open. The browser is never closed from here. `processes_known` is false
+/// when the list of processes could not be read (a real system always has some): then nothing is
+/// known to be closed and everything is omitted.
+pub fn split_open(
+    candidates: Vec<DevCandidate>,
+    processes_known: bool,
+) -> (Vec<DevCandidate>, Vec<Omitted>) {
     let (open, closed): (Vec<_>, Vec<_>) = candidates
         .into_iter()
-        .partition(|c| !c.blocking_processes_running.is_empty());
+        .partition(|c| !processes_known || !c.blocking_processes_running.is_empty());
     let omitted = open
         .into_iter()
         .map(|c| Omitted {
@@ -359,6 +420,7 @@ pub fn split_open(candidates: Vec<DevCandidate>) -> (Vec<DevCandidate>, Vec<Omit
 /// not an error; a folder that is there but is no longer a checked cache folder stops everything.
 /// Returns how many items were dropped.
 pub fn recheck_plan(plan: &mut DevCleanupPlan, rules: &[DevRule]) -> Result<usize, String> {
+    let expand = crate::dev_cleaner::resolver::expand_env_vars;
     let known = |item: &DevPlannedItem| {
         item.delete_dir_contents_only
             && rules.iter().any(|r| {
@@ -366,7 +428,7 @@ pub fn recheck_plan(plan: &mut DevCleanupPlan, rules: &[DevRule]) -> Result<usiz
                     && r.ubicacion
                         .env_fallback
                         .iter()
-                        .any(|f| norm(Path::new(f)) == norm(Path::new(&item.path)))
+                        .any(|f| expand(f).is_some_and(|p| norm(&p) == norm(Path::new(&item.path))))
             })
     };
     let before = plan.items.len();

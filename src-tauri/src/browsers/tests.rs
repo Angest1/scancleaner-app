@@ -87,6 +87,11 @@ fn firefox_verified() -> Browser {
     }
 }
 
+/// The rules with the folders as found (absolute), which is what the engine tests run on.
+fn offered(fake: &Fake) -> Found {
+    active_rules_in(&BROWSERS, fake, &spec())
+}
+
 fn names(found: &Found) -> Vec<String> {
     found.rules.iter().map(|r| r.id.clone()).collect()
 }
@@ -116,7 +121,7 @@ fn several_profiles_are_listed_with_their_visible_name() {
             ("Profile 2", "Kids"),
         ],
     );
-    let found = active_rules(&fake, &spec());
+    let found = offered(&fake);
     assert_eq!(
         names(&found),
         [
@@ -147,7 +152,7 @@ fn the_three_chromium_browsers_are_separate_and_firefox_waits_for_verification()
         "[Profile0]\nIsRelative=1\nPath=Profiles/x.default\n",
     );
     fake.dir("User/Local/Mozilla/Firefox/Profiles/x.default/cache2");
-    let found = active_rules(&fake, &spec());
+    let found = offered(&fake);
     assert_eq!(
         names(&found),
         [
@@ -258,7 +263,7 @@ fn only_cache_folders_are_ever_selected_and_the_forbidden_ones_never() {
             "1",
         );
     }
-    let found = active_rules(&fake, &spec());
+    let found = offered(&fake);
     assert_eq!(found.rules.len(), 1);
     assert_eq!(folders(&found.rules[0]), CHROMIUM_FOLDERS);
     let catalog = crate::community::catalog_with(found.rules).unwrap();
@@ -315,7 +320,7 @@ fn hostile_profile_names_are_rejected() {
         r#"{"profile":{"info_cache":{"Default":{"name":"A"},"..":{"name":"x"},"../Elsewhere":{"name":"y"},"C:\\Windows":{"name":"z"}}}}"#,
     );
     fake.write("User/Elsewhere/Cache/precious", "1");
-    let found = active_rules(&fake, &spec());
+    let found = offered(&fake);
     assert_eq!(names(&found), ["browser-chrome-default"]);
 }
 
@@ -331,7 +336,7 @@ fn corrupt_missing_or_oversized_profile_files_give_no_profiles_and_a_warning() {
         let fake = Fake::new();
         fake.chromium("Google/Chrome", &[("Default", "A")]);
         fake.write("User/Local/Google/Chrome/User Data/Local State", text);
-        let found = active_rules(&fake, &spec());
+        let found = offered(&fake);
         assert!(found.rules.is_empty(), "{text:?}");
         assert_eq!(found.warnings.len(), 1, "{text:?}");
     }
@@ -339,16 +344,16 @@ fn corrupt_missing_or_oversized_profile_files_give_no_profiles_and_a_warning() {
     fake.chromium("Google/Chrome", &[("Default", "A")]);
     let big = " ".repeat(MAX_FILE_BYTES as usize + 1);
     fake.write("User/Local/Google/Chrome/User Data/Local State", &big);
-    let found = active_rules(&fake, &spec());
+    let found = offered(&fake);
     assert!(found.rules.is_empty() && found.warnings.len() == 1);
     // Not installed (no `Local State`): nothing and no warning.
     let fake = Fake::new();
     fake.dir("User/Local/Google/Chrome/User Data/Default/Cache");
-    let found = active_rules(&fake, &spec());
+    let found = offered(&fake);
     assert!(found.rules.is_empty() && found.warnings.is_empty());
     // Control: the same computer with a good file offers the profile.
     fake.chromium("Google/Chrome", &[("Default", "A")]);
-    assert_eq!(active_rules(&fake, &spec()).rules.len(), 1);
+    assert_eq!(offered(&fake).rules.len(), 1);
 }
 
 fn junction(link: &Path, target: &Path) {
@@ -379,7 +384,7 @@ fn a_profile_or_cache_folder_behind_a_junction_is_not_offered() {
         &fake.path(&format!("{ud}/Profile 1")),
         &fake.path("User/Elsewhere"),
     );
-    let found = active_rules(&fake, &spec());
+    let found = offered(&fake);
     assert_eq!(names(&found), ["browser-chrome-default"]);
     assert_eq!(folders(&found.rules[0]), ["Cache", "Code Cache"]);
 }
@@ -390,7 +395,7 @@ fn with_the_browser_open_the_rule_is_left_out_and_only_that_browser() {
     fake.chromium("Google/Chrome", &[("Default", "A")]);
     fake.chromium("Microsoft/Edge", &[("Default", "B")]);
     fake.chromium("BraveSoftware/Brave-Browser", &[("Default", "C")]);
-    let catalog = crate::community::catalog_with(active_rules(&fake, &spec()).rules).unwrap();
+    let catalog = crate::community::catalog_with(offered(&fake).rules).unwrap();
     for (open, left) in [
         (
             "chrome.exe",
@@ -407,7 +412,7 @@ fn with_the_browser_open_the_rule_is_left_out_and_only_that_browser() {
     ] {
         let all = crate::community::candidates(&catalog, &running(&[open]));
         assert_eq!(all.len(), 9);
-        let (closed, omitted) = split_open(all);
+        let (closed, omitted) = split_open(all, true);
         assert_eq!(omitted.len(), 3, "{open}");
         assert!(omitted.iter().all(|o| o.processes == [open]));
         let mut rules: Vec<_> = closed.iter().map(|c| c.rule_id.as_str()).collect();
@@ -416,7 +421,7 @@ fn with_the_browser_open_the_rule_is_left_out_and_only_that_browser() {
     }
     // Control: nothing open, nothing left out.
     let all = crate::community::candidates(&catalog, &running(&["notepad.exe"]));
-    assert!(split_open(all).1.is_empty());
+    assert!(split_open(all, true).1.is_empty());
 }
 
 #[test]
@@ -424,7 +429,7 @@ fn a_browser_that_opens_after_the_plan_is_skipped_by_the_execution_and_never_clo
     use crate::dev_cleaner::executor::{build_dev_cleanup_plan, execute_dev_cleanup_plan};
     let fake = Fake::new();
     fake.chromium("Google/Chrome", &[("Default", "A")]);
-    let catalog = crate::community::catalog_with(active_rules(&fake, &spec()).rules).unwrap();
+    let catalog = crate::community::catalog_with(offered(&fake).rules).unwrap();
     let items = crate::community::candidates(&catalog, &running(&[]))
         .into_iter()
         .map(|candidate| DevPreviewItemInput {
@@ -455,7 +460,7 @@ fn the_recheck_drops_what_the_other_view_already_cleaned_and_refuses_changed_fol
     use crate::dev_cleaner::executor::build_dev_cleanup_plan;
     let fake = Fake::new();
     fake.chromium("Google/Chrome", &[("Default", "A")]);
-    let found = active_rules(&fake, &spec());
+    let found = offered(&fake);
     let catalog = crate::community::catalog_with(found.rules.clone()).unwrap();
     let items = crate::community::candidates(&catalog, &running(&[]))
         .into_iter()
@@ -473,7 +478,7 @@ fn the_recheck_drops_what_the_other_view_already_cleaned_and_refuses_changed_fol
     let ud = "User/Local/Google/Chrome/User Data/Default";
     fs::remove_dir_all(fake.path(&format!("{ud}/GPUCache"))).unwrap();
     let mut gone = plan.clone();
-    let now = active_rules(&fake, &spec());
+    let now = offered(&fake);
     assert_eq!(recheck_plan(&mut gone, &now.rules), Ok(1));
     assert_eq!(gone.items.len(), 2);
     // A folder that is still there but is no longer a checked cache folder stops the execution.
@@ -484,7 +489,7 @@ fn the_recheck_drops_what_the_other_view_already_cleaned_and_refuses_changed_fol
         &fake.path("User/Elsewhere"),
     );
     let mut swapped = plan.clone();
-    let now = active_rules(&fake, &spec());
+    let now = offered(&fake);
     assert!(recheck_plan(&mut swapped, &now.rules).is_err());
     assert!(fake.path("User/Elsewhere/precious.bin").exists());
 }
@@ -500,4 +505,147 @@ fn the_community_catalog_and_winapp2_still_refuse_browsers() {
     ] {
         assert!(Template::parse(p).is_err(), "{p}");
     }
+}
+
+/// A computer whose user folder has a non-ASCII name.
+struct Jose(tempfile::TempDir);
+
+impl Env for Jose {
+    fn root(&self, name: &str) -> Option<PathBuf> {
+        Some(self.0.path().join("José").join(if name == "APPDATA" {
+            "Roaming"
+        } else {
+            "Local"
+        }))
+    }
+    fn profile(&self) -> Option<PathBuf> {
+        Some(self.0.path().join("José"))
+    }
+}
+
+fn jose(profiles: &[&str]) -> Jose {
+    let dir = tempfile::tempdir().unwrap();
+    let ud = dir.path().join("José/Local/Google/Chrome/User Data");
+    let info: serde_json::Map<String, serde_json::Value> = profiles
+        .iter()
+        .map(|p| (p.to_string(), json!({"name": p})))
+        .collect();
+    fs::create_dir_all(dir.path().join("José/Roaming")).unwrap();
+    fs::create_dir_all(&ud).unwrap();
+    fs::write(
+        ud.join("Local State"),
+        json!({"profile": {"info_cache": info}}).to_string(),
+    )
+    .unwrap();
+    for p in profiles {
+        for sub in CHROMIUM_FOLDERS {
+            fs::create_dir_all(ud.join(p).join(sub)).unwrap();
+        }
+    }
+    Jose(dir)
+}
+
+#[test]
+fn the_engine_gets_percent_templates_so_a_non_ascii_user_or_profile_does_not_break_it() {
+    // The premise: the engine inserts the value of the variable whole, so `José` survives there.
+    std::env::set_var("SC_TEST_BROWSERS_ROOT", r"C:\Users\José\AppData\Local");
+    let expanded = crate::dev_cleaner::resolver::expand_env_vars(r"%SC_TEST_BROWSERS_ROOT%\Cache");
+    assert_eq!(
+        expanded,
+        Some(PathBuf::from(r"C:\Users\José\AppData\Local\Cache"))
+    );
+    // User `José` (non-ASCII root) and a profile with a non-ASCII folder.
+    let pc = jose(&["Default", "Perfil é"]);
+    let found = active_rules(&pc, &spec());
+    assert_eq!(names(&found), ["browser-chrome-default"]);
+    let folders = &found.rules[0].ubicacion.env_fallback;
+    assert_eq!(
+        folders,
+        &[
+            r"%LOCALAPPDATA%\Google\Chrome\User Data\Default\Cache",
+            r"%LOCALAPPDATA%\Google\Chrome\User Data\Default\Code Cache",
+            r"%LOCALAPPDATA%\Google\Chrome\User Data\Default\GPUCache",
+        ]
+    );
+    assert!(folders.iter().all(|f| f.is_ascii()));
+    // The profile left out is said, not silent.
+    assert_eq!(found.warnings.len(), 1, "{:?}", found.warnings);
+    assert!(found.warnings[0].contains("browsers.warning.path"));
+    // Control: with only ASCII profiles there is no warning.
+    assert!(active_rules(&jose(&["Default"]), &spec())
+        .warnings
+        .is_empty());
+}
+
+#[test]
+fn the_scheduled_catalog_always_has_one_fixed_rule_per_enabled_browser() {
+    use crate::scheduled::profile::{CleanProfile, ProfileRule};
+    use crate::scheduled::rules::{NoComputer, ScheduledCatalog};
+    // No browser on the computer: the rules are there, with nothing to clean.
+    let none = ScheduledCatalog::load_with(&NoComputer).unwrap();
+    for id in ["browser-chrome", "browser-edge", "browser-brave"] {
+        let rule = none.get(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(rule.ubicacion.env_fallback.is_empty());
+        assert_eq!(rule.nivel, SafetyLevel::Seguro);
+        assert!(none.is_schedulable(rule));
+    }
+    assert!(
+        none.get("browser-firefox").is_none(),
+        "Firefox waits for verification"
+    );
+    // A saved profile with such a rule stays valid when the browser or a profile goes away.
+    let mut profile = CleanProfile::default_weekly();
+    assert!(
+        !profile
+            .reglas
+            .iter()
+            .any(|r| r.rule_id.starts_with("browser-")),
+        "not by default"
+    );
+    profile
+        .reglas
+        .push(ProfileRule::new("browser-chrome", None));
+    profile.validate(&none).unwrap();
+    // With profiles, the same rule covers all of them.
+    let pc = jose(&["Default", "Profile 1"]);
+    let rules = scheduled_rules(&pc, &spec());
+    let chrome = rules.iter().find(|r| r.id == "browser-chrome").unwrap();
+    assert_eq!(chrome.ubicacion.env_fallback.len(), 6);
+    assert!(rules
+        .iter()
+        .filter(|r| r.id != "browser-chrome")
+        .all(|r| r.ubicacion.env_fallback.is_empty()));
+}
+
+#[test]
+fn percent_in_a_profile_folder_and_accounts_as_names_are_refused() {
+    assert!(!valid_dir_name("%LOCALAPPDATA%"));
+    assert!(!valid_dir_name("a%b"));
+    assert_eq!(visible_name("me@example.com", "Profile 1"), "Profile 1");
+    assert_eq!(visible_name("Work", "Profile 1"), "Work");
+}
+
+#[test]
+fn profiles_whose_slugs_collide_get_different_ids_and_both_are_offered() {
+    let fake = Fake::new();
+    fake.chromium("Google/Chrome", &[("Profile 1", "A"), ("profile-1", "B")]);
+    let found = offered(&fake);
+    let mut ids = names(&found);
+    ids.sort();
+    assert_eq!(
+        ids,
+        ["browser-chrome-profile-1", "browser-chrome-profile-1-2"]
+    );
+}
+
+#[test]
+fn if_the_list_of_processes_cannot_be_read_nothing_is_taken_as_closed() {
+    let fake = Fake::new();
+    fake.chromium("Google/Chrome", &[("Default", "A")]);
+    let catalog = crate::community::catalog_with(offered(&fake).rules).unwrap();
+    let all = crate::community::candidates(&catalog, &running(&[]));
+    assert_eq!(all.len(), 3);
+    let (closed, omitted) = split_open(all.clone(), false);
+    assert!(closed.is_empty() && omitted.len() == 3);
+    assert_eq!(split_open(all, true).0.len(), 3);
 }
