@@ -176,7 +176,12 @@ fn look(
                 version::product_name(&c.path).is_some_and(|p| installed.contains(&p))
             };
             Finding {
-                level: level_of(&name, c.group, running.as_ref()),
+                level: level_of(
+                    &name,
+                    c.group,
+                    running.as_ref(),
+                    c.group == Group::Incomplete && disk::free_to_open(&c.path),
+                ),
                 path: c.path,
                 group: c.group,
                 size: c.size,

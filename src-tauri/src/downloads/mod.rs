@@ -16,7 +16,6 @@ use windows::core::{GUID, PWSTR};
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{FOLDERID_Downloads, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
 
-use crate::browsers::{Family, BROWSERS};
 use crate::cleaner::guardrails::normalize_lexical_lower;
 use crate::dev_cleaner::schema::SafetyLevel;
 use crate::empties::plain_path;
@@ -80,26 +79,50 @@ pub fn old_enough(modified_ts: i64, now: i64, min_secs: i64) -> bool {
     modified_ts > 0 && modified_ts <= now && now - modified_ts >= min_secs
 }
 
-/// The processes that may own an unfinished download. `.crdownload` is Chromium's: any browser
-/// of that family. `.part` and `.partial` are Firefox's and other managers': who owns it cannot
-/// be known, so every browser of the list counts.
-pub fn blocking_processes(name: &str) -> Vec<&'static str> {
-    let chromium_only = name.to_ascii_lowercase().ends_with(".crdownload");
-    BROWSERS
-        .iter()
-        .filter(|b| !chromium_only || b.family == Family::Chromium)
-        .map(|b| b.process)
-        .collect()
+/// Processes of the browsers (and of the download managers built on their engines) known to leave
+/// unfinished downloads: Chromium's family, Firefox's family and others. An unfinished download
+/// does not say which one wrote it, so any of them running blocks every one of them.
+pub const KNOWN_BROWSERS: &[&str] = &[
+    "chrome.exe",
+    "msedge.exe",
+    "brave.exe",
+    "firefox.exe",
+    "opera.exe",
+    "opera_gx.exe",
+    "vivaldi.exe",
+    "browser.exe",
+    "chromium.exe",
+    "arc.exe",
+    "thorium.exe",
+    "iridium.exe",
+    "whale.exe",
+    "slimjet.exe",
+    "maxthon.exe",
+    "waterfox.exe",
+    "librewolf.exe",
+    "tor.exe",
+    "palemoon.exe",
+    "seamonkey.exe",
+    "floorp.exe",
+    "zen.exe",
+];
+
+/// The processes that may own an unfinished download: every known browser.
+pub fn blocking_processes(_name: &str) -> &'static [&'static str] {
+    KNOWN_BROWSERS
 }
 
-/// An unfinished download is `seguro` only when `.crdownload` and no browser of its family is
-/// open. `.part` and `.partial` always stay in `revisar`.
+/// An unfinished download is `seguro` only when it is a `.crdownload`, no known browser runs and
+/// the file could be opened with nobody else having it open (`free`). `.part` and `.partial` always
+/// stay in `revisar`.
 pub fn level_of(
     name: &str,
     group: Group,
     running: Option<&std::collections::HashSet<String>>,
+    free: bool,
 ) -> SafetyLevel {
     if group == Group::Incomplete
+        && free
         && owner_closed(name, running)
         && name.to_ascii_lowercase().ends_with(".crdownload")
     {
@@ -237,29 +260,52 @@ mod tests {
     }
 
     #[test]
-    fn a_crdownload_is_safe_only_with_every_chromium_browser_closed() {
+    fn a_crdownload_is_safe_only_with_no_known_browser_running_and_the_file_free() {
         let f = "a.zip.crdownload";
         let g = Group::Incomplete;
         assert_eq!(
-            level_of(f, g, Some(&running(&["notepad.exe"]))),
+            level_of(f, g, Some(&running(&["notepad.exe"])), true),
             SafetyLevel::Seguro
         );
-        for p in ["chrome.exe", "msedge.exe", "brave.exe"] {
+        assert_eq!(
+            level_of(f, g, Some(&running(&[])), false),
+            SafetyLevel::Revisar,
+            "somebody has the file open"
+        );
+        for p in KNOWN_BROWSERS {
             assert_eq!(
-                level_of(f, g, Some(&running(&[p]))),
+                level_of(f, g, Some(&running(&[p])), true),
                 SafetyLevel::Revisar,
                 "{p}"
             );
-            assert!(!owner_closed(f, Some(&running(&[p]))));
+            assert!(!owner_closed(f, Some(&running(&[p]))), "{p}");
         }
-        // Firefox does not own a `.crdownload`.
-        assert!(owner_closed(f, Some(&running(&["firefox.exe"]))));
+    }
+
+    #[test]
+    fn the_usual_browsers_beyond_the_four_of_the_cleaner_are_known() {
+        for p in [
+            "opera.exe",
+            "vivaldi.exe",
+            "browser.exe",
+            "chromium.exe",
+            "arc.exe",
+            "thorium.exe",
+            "whale.exe",
+            "waterfox.exe",
+            "librewolf.exe",
+            "tor.exe",
+            "firefox.exe",
+            "chrome.exe",
+        ] {
+            assert!(KNOWN_BROWSERS.contains(&p), "{p}");
+        }
     }
 
     #[test]
     fn a_failed_list_of_processes_is_never_safe_nor_closed() {
         assert_eq!(
-            level_of("a.crdownload", Group::Incomplete, None),
+            level_of("a.crdownload", Group::Incomplete, None, true),
             SafetyLevel::Revisar
         );
         assert!(!owner_closed("a.crdownload", None));
@@ -270,7 +316,7 @@ mod tests {
     fn part_files_stay_in_review_and_any_browser_blocks_them() {
         for f in ["a.part", "a.PARTIAL"] {
             assert_eq!(
-                level_of(f, Group::Incomplete, Some(&running(&[]))),
+                level_of(f, Group::Incomplete, Some(&running(&[])), true),
                 SafetyLevel::Revisar
             );
             for p in ["firefox.exe", "chrome.exe", "msedge.exe", "brave.exe"] {
@@ -283,11 +329,11 @@ mod tests {
     #[test]
     fn only_incomplete_files_get_a_level_other_than_review() {
         assert_eq!(
-            level_of("a.exe", Group::Installer, Some(&running(&[]))),
+            level_of("a.exe", Group::Installer, Some(&running(&[])), true),
             SafetyLevel::Revisar
         );
         assert_eq!(
-            level_of("a.zip", Group::Archive, Some(&running(&[]))),
+            level_of("a.zip", Group::Archive, Some(&running(&[])), true),
             SafetyLevel::Revisar
         );
     }

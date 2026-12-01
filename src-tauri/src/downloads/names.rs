@@ -1,6 +1,8 @@
 //! Whether the product name of an installer is one of a program Windows lists as installed. It is
 //! only a label: a false positive would tell the user something wrong, so the match is strict.
 
+use std::collections::BTreeSet;
+
 /// Words that name any installer. They never count for a match.
 const GENERIC: &[&str] = &[
     "setup",
@@ -35,24 +37,57 @@ const GENERIC: &[&str] = &[
     "release",
 ];
 
-/// The words that tell programs apart: lower case, no punctuation, and without version numbers,
-/// words that only say "installer" or the architecture.
-pub fn tokens(name: &str) -> Vec<String> {
-    name.split_whitespace()
-        .map(|w| {
-            w.chars()
-                .filter(|c| c.is_alphanumeric())
-                .flat_map(char::to_lowercase)
-                .collect::<String>()
-        })
-        .filter(|w| !w.is_empty() && !is_version(w) && !GENERIC.contains(&w.as_str()))
-        .collect()
+/// A name split in what tells the program (words), its main version or year, and its architecture.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Parsed {
+    words: Vec<String>,
+    /// First number of every version or year in the name: `2010`, `6`, `23` (of `23.01`).
+    versions: BTreeSet<String>,
+    /// `32`, `64` or `arm64`.
+    arch: BTreeSet<String>,
 }
 
-/// `2019`, `v2` and the like: a word with a number only.
-fn is_version(word: &str) -> bool {
-    let digits = word.strip_prefix('v').unwrap_or(word);
-    !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())
+/// The words that tell programs apart: lower case, no punctuation, and without the words that
+/// only say "installer". Versions and architectures are kept apart, not thrown away.
+pub fn parse(name: &str) -> Parsed {
+    let mut out = Parsed {
+        words: Vec::new(),
+        versions: BTreeSet::new(),
+        arch: BTreeSet::new(),
+    };
+    for raw in name.split_whitespace() {
+        let word: String = raw
+            .chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect();
+        let trimmed = raw.trim_matches(|c: char| !c.is_alphanumeric());
+        let numeric = trimmed.strip_prefix(['v', 'V']).unwrap_or(trimmed);
+        if word.is_empty() {
+            continue;
+        } else if let Some(arch) = architecture(&word) {
+            out.arch.insert(arch.to_string());
+        } else if numeric.starts_with(|c: char| c.is_ascii_digit())
+            && numeric
+                .chars()
+                .all(|c| c.is_ascii_digit() || matches!(c, '.' | '-'))
+        {
+            let major: String = numeric.chars().take_while(char::is_ascii_digit).collect();
+            out.versions.insert(major);
+        } else if !GENERIC.contains(&word.as_str()) {
+            out.words.push(word);
+        }
+    }
+    out
+}
+
+fn architecture(word: &str) -> Option<&'static str> {
+    match word {
+        "x64" | "amd64" | "64bit" => Some("64"),
+        "x86" | "x32" | "32bit" => Some("32"),
+        "arm64" => Some("arm64"),
+        _ => None,
+    }
 }
 
 /// Enough to tell one program from another: two words, or one of at least four letters.
@@ -60,25 +95,34 @@ fn distinctive(t: &[String]) -> bool {
     t.len() >= 2 || t.first().is_some_and(|w| w.chars().count() >= 4)
 }
 
+/// Both say something about it and nothing of it is the same.
+fn differ(a: &BTreeSet<String>, b: &BTreeSet<String>) -> bool {
+    !a.is_empty() && !b.is_empty() && a.is_disjoint(b)
+}
+
 /// The names Windows lists, ready to be compared.
-pub struct Installed(Vec<Vec<String>>);
+pub struct Installed(Vec<Parsed>);
 
 impl Installed {
     pub fn new(display_names: &[String]) -> Self {
         Self(
             display_names
                 .iter()
-                .map(|n| tokens(n))
-                .filter(|t| !t.is_empty())
+                .map(|n| parse(n))
+                .filter(|p| !p.words.is_empty())
                 .collect(),
         )
     }
 
     /// The product name says the same program as one of the installed ones, word for word once
-    /// the generic words and the numbers are left out.
+    /// the generic words are left out, and not another year, version or architecture of it when
+    /// both say which.
     pub fn contains(&self, product_name: &str) -> bool {
-        let t = tokens(product_name);
-        distinctive(&t) && self.0.contains(&t)
+        let p = parse(product_name);
+        distinctive(&p.words)
+            && self.0.iter().any(|i| {
+                i.words == p.words && !differ(&i.versions, &p.versions) && !differ(&i.arch, &p.arch)
+            })
     }
 }
 
@@ -99,7 +143,8 @@ mod tests {
             "Git",
         ]);
         assert!(i.contains("7-Zip"));
-        assert!(i.contains("7-Zip 24.08 Setup"));
+        assert!(i.contains("7-Zip 23.09 Setup"));
+        assert!(!i.contains("7-Zip 24.08 Setup"), "another main version");
         assert!(i.contains("Notepad++ Installer 8.6"));
         assert!(
             !i.contains("Git version 2.43.0"),
@@ -136,6 +181,22 @@ mod tests {
         assert!(i.contains("Python"));
         assert!(i.contains("Microsoft Visual Studio Code Setup"));
         assert!(!i.contains(""));
+    }
+
+    #[test]
+    fn another_year_version_or_architecture_of_the_same_product_does_not_match() {
+        let i = installed(&[
+            "Microsoft Visual C++ 2010 x86 Redistributable - 10.0.40219",
+            "Microsoft .NET SDK 6.0.400 (x64)",
+        ]);
+        assert!(!i.contains("Microsoft Visual C++ 2022 x86 Redistributable"));
+        assert!(!i.contains("Microsoft Visual C++ 2010 x64 Redistributable"));
+        assert!(!i.contains("Microsoft Visual C++ 2022 x64 Redistributable"));
+        assert!(i.contains("Microsoft Visual C++ 2010 x86 Redistributable"));
+        assert!(!i.contains("Microsoft .NET SDK 8.0.100"));
+        assert!(!i.contains("Microsoft .NET SDK 6.0.400 (x86)"));
+        assert!(i.contains("Microsoft .NET SDK 6.0.428 (x64)"));
+        assert!(i.contains("Microsoft .NET SDK"), "nothing says another one");
     }
 
     #[test]

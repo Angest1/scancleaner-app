@@ -3,17 +3,17 @@
 //! Any doubt (an error, a link, a cloud placeholder, a change) means it is left alone.
 
 use std::collections::HashSet;
-use std::os::windows::fs::MetadataExt;
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
-    FILE_ATTRIBUTE_REPARSE_POINT,
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
 };
 
 use super::{group_of, is_direct_child, min_age_secs, old_enough, owner_closed, Finding, Group};
 use crate::cleaner::guardrails::normalize_lexical_lower;
-use crate::duplicates::files::{facts_at, is_readable};
+use crate::duplicates::files::{facts_at, is_readable, long};
 use crate::empties::plain_path;
 use crate::empties::policy::Policy;
 use crate::scanner::fallback_walk::filetime_to_unix_secs;
@@ -30,6 +30,17 @@ const NOT_PLAIN: u32 = FILE_ATTRIBUTE_REPARSE_POINT.0
 pub fn root_is_plain(root: &Path) -> bool {
     std::fs::symlink_metadata(root)
         .is_ok_and(|m| m.is_dir() && m.file_attributes() & NOT_PLAIN == 0)
+}
+
+/// Nobody has the file open: it can be opened for reading without sharing it. Nothing is read or
+/// changed, and the handle is closed at once.
+pub fn free_to_open(path: &Path) -> bool {
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(long(path))
+        .is_ok()
 }
 
 /// What the check needs besides the file.
@@ -73,7 +84,9 @@ pub fn recheck(finding: &Finding, ctx: &Context) -> Result<(), String> {
     if !same {
         return Err(CHANGED.to_string());
     }
-    if finding.group == Group::Incomplete && !owner_closed(&name, ctx.running) {
+    if finding.group == Group::Incomplete
+        && !(owner_closed(&name, ctx.running) && free_to_open(path))
+    {
         return Err(BROWSER_OPEN.to_string());
     }
     Ok(())
@@ -227,6 +240,20 @@ mod tests {
         let ff: HashSet<String> = ["firefox.exe".to_string()].into();
         assert_eq!(fx.check(&part, Some(&ff)), Err(BROWSER_OPEN.into()));
         assert_eq!(fx.check(&part, Some(&none())), Ok(()));
+    }
+
+    #[test]
+    fn an_unfinished_download_somebody_has_open_is_not_touched_even_with_no_browser_listed() {
+        let fx = Fixture::new();
+        let f = fx.file("big.zip.crdownload", 3);
+        assert!(free_to_open(&f.path));
+        let held = std::fs::File::open(&f.path).unwrap();
+        assert!(!free_to_open(&f.path));
+        assert_eq!(fx.check(&f, Some(&none())), Err(BROWSER_OPEN.into()));
+        drop(held);
+        assert_eq!(fx.check(&f, Some(&none())), Ok(()));
+        // The check changed nothing.
+        assert_eq!(std::fs::read(&f.path).unwrap(), b"data");
     }
 
     #[test]
