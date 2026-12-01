@@ -1,4 +1,5 @@
 pub mod background;
+pub mod duplicates;
 pub mod gaming;
 pub mod language;
 pub mod preinstalled;

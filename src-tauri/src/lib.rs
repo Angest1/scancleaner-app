@@ -10,6 +10,7 @@ pub mod deletion;
 mod desktop;
 pub mod dev_cleaner;
 pub mod diagnostics;
+pub mod duplicates;
 pub mod elevation;
 #[cfg(feature = "gui")]
 pub mod gaming;
