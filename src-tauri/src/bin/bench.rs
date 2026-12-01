@@ -1,3 +1,6 @@
+#[path = "bench/search.rs"]
+mod search;
+
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -310,6 +313,11 @@ fn bench_usn_incremental(tree: &mut ScanTree, ctx: &DerivedBuildContext) -> u64 
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // Times the search over one million synthetic files held in memory, and nothing else.
+    if args.iter().any(|a| a == "--search") {
+        search::run_search_bench();
+        return;
+    }
     let ci_mode = args.iter().any(|a| a == "--ci");
     let delete_files = if ci_mode { 10_000 } else { 52_000 };
     let mft_records = if ci_mode { 50_000 } else { 200_000 };
