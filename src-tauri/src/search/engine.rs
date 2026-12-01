@@ -1,0 +1,372 @@
+//! Runs a compiled query over the trees in memory: a linear pass over the columns of each tree,
+//! in parallel chunks, with the cheap checks first and the path (the dear one) last.
+
+use rayon::prelude::*;
+use std::cmp::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+
+use super::matcher::{cmp_names_ci, name_prefix};
+use super::pathmask::PathMasks;
+use super::query::{CompiledQuery, KindFilter, SearchQuery, SortKey, SortSpec};
+use crate::scanner::model::{NodeFlags, NodeId, NodeKind, ScanTree, NONE_NODE};
+
+/// Nodes each task looks at before it checks whether the search was cancelled.
+const CHUNK: usize = 16_384;
+/// Rows kept for the list. The counts and the total size cover every match.
+pub const MAX_ROWS: usize = 50_000;
+/// A path is never longer than this when it is rebuilt.
+const MAX_DEPTH: usize = 512;
+
+/// A node of one of the trees searched (`volume` is the position of its tree).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Hit {
+    pub volume: u16,
+    pub node: NodeId,
+}
+
+#[derive(Debug, Default)]
+pub struct Outcome {
+    /// Sorted, at most `MAX_ROWS`.
+    pub rows: Vec<Hit>,
+    pub total_matches: u64,
+    pub file_matches: u64,
+    pub folder_matches: u64,
+    /// Size on disk of the matches. A match inside another match counts once.
+    pub total_bytes: u64,
+    /// There are more matches than rows.
+    pub truncated: bool,
+}
+
+/// The search was replaced by a newer one.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Cancelled;
+
+#[inline]
+fn is_folder(kind: NodeKind) -> bool {
+    matches!(kind, NodeKind::Dir | NodeKind::Junction)
+}
+
+/// Runs the query over every tree and sorts what matches. `trees` and the `volume` of each `Hit`
+/// share positions.
+pub fn run(
+    trees: &[&ScanTree],
+    query: &SearchQuery,
+    compiled: &CompiledQuery,
+    cancel: &AtomicBool,
+) -> Result<Outcome, Cancelled> {
+    let mut per_tree: Vec<Vec<NodeId>> = Vec::with_capacity(trees.len());
+    for tree in trees {
+        per_tree.push(scan_tree(tree, compiled, cancel)?);
+    }
+
+    let mut outcome = Outcome::default();
+    for (tree, hits) in trees.iter().zip(&per_tree) {
+        let t = totals(tree, hits);
+        outcome.total_matches += hits.len() as u64;
+        outcome.file_matches += t.files;
+        outcome.folder_matches += t.folders;
+        outcome.total_bytes = outcome.total_bytes.saturating_add(t.bytes);
+    }
+
+    let mut rows: Vec<Hit> = per_tree
+        .iter()
+        .enumerate()
+        .flat_map(|(v, hits)| {
+            hits.iter().map(move |&node| Hit {
+                volume: v as u16,
+                node,
+            })
+        })
+        .collect();
+    if cancel.load(AtomicOrdering::Relaxed) {
+        return Err(Cancelled);
+    }
+    outcome.truncated = rows.len() > MAX_ROWS;
+    sort_rows(trees, &mut rows, query.sort);
+    rows.truncate(MAX_ROWS);
+    outcome.rows = rows;
+    Ok(outcome)
+}
+
+fn scan_tree(
+    tree: &ScanTree,
+    q: &CompiledQuery,
+    cancel: &AtomicBool,
+) -> Result<Vec<NodeId>, Cancelled> {
+    let len = tree.len();
+    let wants_path = !q.path_include.is_empty() || !q.path_exclude.is_empty();
+    let masks = if wants_path {
+        PathMasks::build(tree, &q.path_include, &q.path_exclude)
+    } else {
+        None
+    };
+    let ranges: Vec<(usize, usize)> = (1..len)
+        .step_by(CHUNK)
+        .map(|start| (start, (start + CHUNK).min(len)))
+        .collect();
+    let parts: Vec<Option<Vec<NodeId>>> = ranges
+        .par_iter()
+        .map(|&(start, end)| {
+            if cancel.load(AtomicOrdering::Relaxed) {
+                None
+            } else {
+                Some(scan_chunk(tree, q, masks.as_ref(), start, end))
+            }
+        })
+        .collect();
+    let mut hits = Vec::new();
+    for part in parts {
+        hits.extend(part.ok_or(Cancelled)?);
+    }
+    Ok(hits)
+}
+
+/// Nodes that are not there any more or are about to go never show up.
+const HIDDEN: u16 = NodeFlags::TOMBSTONE.bits()
+    | NodeFlags::OPTIMISTIC_HIDDEN.bits()
+    | NodeFlags::PENDING_TRASH.bits();
+
+fn scan_chunk(
+    tree: &ScanTree,
+    q: &CompiledQuery,
+    masks: Option<&PathMasks>,
+    start: usize,
+    end: usize,
+) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    let mut path = PathBuilder::default();
+    let mut scratch = Vec::new();
+    let wants_path = !q.path_include.is_empty() || !q.path_exclude.is_empty();
+    for idx in start..end {
+        let flags = tree.flags[idx];
+        if flags & HIDDEN != 0 {
+            continue;
+        }
+        let kind = NodeKind::from_u8(tree.kind[idx]);
+        let folder = is_folder(kind);
+        match q.kind {
+            KindFilter::Any => {}
+            KindFilter::File if folder => continue,
+            KindFilter::Folder if !folder => continue,
+            _ => {}
+        }
+        let size = tree.allocated_size[idx];
+        if size < q.min_bytes || size > q.max_bytes {
+            continue;
+        }
+        if let Some((low, high)) = q.modified {
+            let ts = i64::from(tree.last_write_ts[idx]);
+            // 0 means the date is not known: it is neither old nor recent.
+            if ts == 0 || ts < low || ts > high {
+                continue;
+            }
+        }
+        if q.categories != 0 && (folder || q.categories & (1 << tree.type_cat[idx]) == 0) {
+            continue;
+        }
+        if let Some(wanted) = q.cloud {
+            let cloud =
+                flags & NodeFlags::CLOUD_ONLY.bits() != 0 || kind == NodeKind::CloudPlaceholder;
+            if cloud != wanted {
+                continue;
+            }
+        }
+        if let Some(wanted) = q.compressed {
+            if (flags & NodeFlags::COMPRESSED.bits() != 0) != wanted {
+                continue;
+            }
+        }
+        let name = tree.node_name(idx as NodeId);
+        if let Some(matcher) = &q.name {
+            if !matcher.is_match(name) {
+                continue;
+            }
+        }
+        if !q.extensions.is_empty() {
+            let ext = name.rsplit_once('.').map(|(_, e)| e);
+            if folder
+                || !ext.is_some_and(|e| q.extensions.iter().any(|w| e.eq_ignore_ascii_case(w)))
+            {
+                continue;
+            }
+        }
+        if wants_path {
+            let quick = masks.and_then(|m| m.allows(tree, idx as NodeId, &mut scratch));
+            let allowed = quick.unwrap_or_else(|| {
+                let full = path.build(tree, idx as NodeId);
+                (q.path_include.is_empty() || q.path_include.iter().any(|n| n.is_in(full)))
+                    && !q.path_exclude.iter().any(|n| n.is_in(full))
+            });
+            if !allowed {
+                continue;
+            }
+        }
+        out.push(idx as NodeId);
+    }
+    out
+}
+
+/// Rebuilds full paths into one buffer that is reused. Siblings are usually visited one after the
+/// other, so the path of the parent is kept and only the name is swapped.
+#[derive(Default)]
+struct PathBuilder {
+    text: String,
+    chain: Vec<NodeId>,
+    /// Parent whose path is at the start of `text`, up to `parent_len` bytes.
+    parent: Option<NodeId>,
+    parent_len: usize,
+}
+
+impl PathBuilder {
+    fn build(&mut self, tree: &ScanTree, node: NodeId) -> &str {
+        let parent = tree.parent[node as usize];
+        if node == 0 || parent == NONE_NODE {
+            self.parent = None;
+            self.text.clear();
+            self.text
+                .push_str(tree.root_path.to_string_lossy().trim_end_matches('\\'));
+            self.text.push('\\');
+            return &self.text;
+        }
+        if self.parent == Some(parent) {
+            self.text.truncate(self.parent_len);
+        } else {
+            self.rebuild_parent(tree, parent);
+        }
+        self.text.push('\\');
+        self.text.push_str(tree.node_name(node));
+        &self.text
+    }
+
+    fn rebuild_parent(&mut self, tree: &ScanTree, parent: NodeId) {
+        self.chain.clear();
+        let mut cur = parent;
+        while cur != NONE_NODE && cur != 0 && self.chain.len() < MAX_DEPTH {
+            self.chain.push(cur);
+            cur = tree.parent[cur as usize];
+        }
+        self.text.clear();
+        self.text
+            .push_str(tree.root_path.to_string_lossy().trim_end_matches('\\'));
+        for &n in self.chain.iter().rev() {
+            self.text.push('\\');
+            self.text.push_str(tree.node_name(n));
+        }
+        self.parent = Some(parent);
+        self.parent_len = self.text.len();
+    }
+}
+
+struct Totals {
+    files: u64,
+    folders: u64,
+    bytes: u64,
+}
+
+/// Counts the matches of one tree and adds up their size without counting twice what sits inside
+/// a folder that matched too.
+fn totals(tree: &ScanTree, hits: &[NodeId]) -> Totals {
+    let folders = hits
+        .iter()
+        .filter(|&&n| is_folder(NodeKind::from_u8(tree.kind[n as usize])))
+        .count() as u64;
+    let files = hits.len() as u64 - folders;
+    let bytes = if folders == 0 {
+        hits.iter().fold(0u64, |s, &n| {
+            s.saturating_add(tree.allocated_size[n as usize])
+        })
+    } else {
+        let mut matched = vec![false; tree.len()];
+        for &n in hits {
+            matched[n as usize] = true;
+        }
+        hits.par_iter()
+            .filter(|&&n| !has_matched_ancestor(tree, &matched, n))
+            .map(|&n| tree.allocated_size[n as usize])
+            .fold(|| 0u64, |a, b| a.saturating_add(b))
+            .reduce(|| 0, |a, b| a.saturating_add(b))
+    };
+    Totals {
+        files,
+        folders,
+        bytes,
+    }
+}
+
+fn has_matched_ancestor(tree: &ScanTree, matched: &[bool], node: NodeId) -> bool {
+    let mut cur = tree.parent[node as usize];
+    let mut steps = 0;
+    while cur != NONE_NODE && steps < MAX_DEPTH {
+        if matched[cur as usize] {
+            return true;
+        }
+        cur = tree.parent[cur as usize];
+        steps += 1;
+    }
+    false
+}
+
+fn tie(a: &Hit, b: &Hit) -> Ordering {
+    (a.volume, a.node).cmp(&(b.volume, b.node))
+}
+
+/// Puts the first `MAX_ROWS` rows in order. Past that many matches the rest are not ordered:
+/// they are only separated from the rows that stay.
+fn sort_rows(trees: &[&ScanTree], rows: &mut Vec<Hit>, sort: SortSpec) {
+    let desc = sort.descending;
+    let flip = move |o: Ordering| if desc { o.reverse() } else { o };
+    match sort.key {
+        SortKey::Size | SortKey::Modified => {
+            let key = |h: &Hit| -> u64 {
+                let t = trees[h.volume as usize];
+                if sort.key == SortKey::Size {
+                    t.allocated_size[h.node as usize]
+                } else {
+                    u64::from(t.last_write_ts[h.node as usize])
+                }
+            };
+            let mut keyed: Vec<(u64, Hit)> = rows.par_iter().map(|h| (key(h), *h)).collect();
+            let cmp = |a: &(u64, Hit), b: &(u64, Hit)| flip(a.0.cmp(&b.0)).then(tie(&a.1, &b.1));
+            order(&mut keyed, cmp);
+            *rows = keyed.into_iter().map(|(_, h)| h).collect();
+        }
+        SortKey::Name => {
+            let name = |h: &Hit| trees[h.volume as usize].node_name(h.node);
+            // The first bytes of the name settle most pairs without going to the name pool.
+            let mut keyed: Vec<(u64, Hit)> = rows
+                .par_iter()
+                .map(|h| (name_prefix(name(h)), *h))
+                .collect();
+            let cmp = |a: &(u64, Hit), b: &(u64, Hit)| {
+                let by_name =
+                    a.0.cmp(&b.0)
+                        .then_with(|| cmp_names_ci(name(&a.1), name(&b.1)));
+                flip(by_name).then(tie(&a.1, &b.1))
+            };
+            order(&mut keyed, cmp);
+            *rows = keyed.into_iter().map(|(_, h)| h).collect();
+        }
+        SortKey::Path => {
+            let mut keyed: Vec<(String, Hit)> = rows
+                .par_iter()
+                .map_init(PathBuilder::default, |b, h| {
+                    let t = trees[h.volume as usize];
+                    (b.build(t, h.node).to_lowercase(), *h)
+                })
+                .collect();
+            let cmp =
+                |a: &(String, Hit), b: &(String, Hit)| flip(a.0.cmp(&b.0)).then(tie(&a.1, &b.1));
+            order(&mut keyed, cmp);
+            *rows = keyed.into_iter().map(|(_, h)| h).collect();
+        }
+    }
+}
+
+/// Keeps the `MAX_ROWS` first by `cmp` and sorts them.
+fn order<T: Send>(items: &mut Vec<T>, cmp: impl Fn(&T, &T) -> Ordering + Sync) {
+    if items.len() > MAX_ROWS {
+        items.select_nth_unstable_by(MAX_ROWS - 1, &cmp);
+        items.truncate(MAX_ROWS);
+    }
+    items.par_sort_unstable_by(cmp);
+}

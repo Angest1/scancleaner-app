@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::i18n;
+use crate::search::saved::SavedSearch;
 use crate::startup::normalize_drive_arg;
 use crate::storage::app_data_dir;
 
@@ -107,6 +108,9 @@ pub struct AppSettings {
     /// `system` or the code of a language of `locales/`.
     #[serde(default = "default_language")]
     pub language: String,
+    /// Searches the user keeps. Only the search commands change them.
+    #[serde(default)]
+    pub saved_searches: Vec<SavedSearch>,
 }
 
 fn default_language() -> String {
@@ -139,6 +143,7 @@ impl Default for AppSettings {
             keep_index_in_background: true,
             low_space: LowSpaceSettings::default(),
             language: default_language(),
+            saved_searches: Vec::new(),
         }
     }
 }
