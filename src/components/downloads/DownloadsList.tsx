@@ -2,6 +2,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useEntrance } from "../../hooks/useEntrance";
+import { previewRow } from "../../hooks/useQuickLook";
 import { formatBytes, formatUnixTs } from "../../lib/format";
 import type { DownloadItem } from "../../lib/ipcDownloads";
 import { Badge } from "../ui/Badge";
@@ -35,6 +36,7 @@ export function DownloadsList({ items, chosen, onToggle }: DownloadsListProps) {
             return (
               <div
                 key={item.path}
+                {...previewRow(item.path)}
                 className="absolute inset-x-0 top-0 flex items-center gap-3 px-3.5 text-[12.5px] border-b border-border-subtle"
                 style={{ height: row.size, transform: `translateY(${row.start}px)` }}
               >

@@ -2,6 +2,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useEntrance } from "../../hooks/useEntrance";
+import { previewRow } from "../../hooks/useQuickLook";
 import { type Chosen, canChoose } from "../../lib/duplicateSelect";
 import { formatBytes, formatUnixTs } from "../../lib/format";
 import type { DuplicateGroup, DuplicateMember } from "../../lib/ipcDuplicates";
@@ -50,6 +51,7 @@ export function DuplicateGroups({ groups, chosen, onToggle }: DuplicateGroupsPro
                 style={{ height: item.size, transform: `translateY(${item.start}px)` }}
               >
                 <div
+                  {...(member ? previewRow(member.path) : {})}
                   className={`h-full flex items-center gap-3 px-3.5 text-[12.5px] ${
                     member ? "" : "bg-elevated border-y border-border-subtle"
                   }`}

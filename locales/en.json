@@ -972,6 +972,16 @@
       "notAFile": "That is not a regular file.",
       "tooBig": "That file is too big to be a winapp2.ini.",
       "changed": "A folder changed since the preview. Scan again."
+    },
+    "preview": {
+      "badPath": "That is not a path this view can open.",
+      "denied": "Windows does not let this app read the file (access denied).",
+      "locked": "Another program has the file locked and does not let it be read.",
+      "notFile": "It is a folder, not a file.",
+      "cannotOpen": "Programs, scripts and cloud files are not opened from here.",
+      "openFailed": "Windows could not open the file.",
+      "superseded": "Another file was chosen.",
+      "failed": "Could not read the file: {e}"
     }
   },
   "explorer": {
@@ -1818,6 +1828,48 @@
     "uninstallSelected_other": "Uninstall selected ({count})",
     "viewInStore": "View in the Microsoft Store",
     "viewInStoreOf": "View {name} in the Microsoft Store"
+  },
+  "preview": {
+    "title": "Quick look",
+    "keys": "Arrows change file. Esc closes.",
+    "loading": "Reading the file...",
+    "previous": "Previous file",
+    "next": "Next file",
+    "position": "{index} of {count}",
+    "open": "Open with default app",
+    "openBlocked": "Programs and scripts are not opened from here.",
+    "openCloud": "A cloud file is not downloaded from here.",
+    "reveal": "Show in Explorer",
+    "cloudTitle": "Cloud file",
+    "cloudHint": "It is not stored on this computer. Nothing was read, so it was not downloaded.",
+    "linkTitle": "Link",
+    "linkHint": "It is a link or a special file, so it is not read.",
+    "notAvailable": "Not available",
+    "empty": "The file is empty.",
+    "truncated": "Showing the first {size}.",
+    "noPreview": "There is no preview for this type. These are its properties.",
+    "imageAlt": "Preview of {name}",
+    "thumbnailAlt": "Thumbnail of {name}",
+    "pdfHint": "PDF files are not drawn here. Windows thumbnail and properties:",
+    "mediaHint": "Details from Windows:",
+    "prop": {
+      "path": "Path",
+      "size": "Size",
+      "allocated": "Size on disk",
+      "created": "Created",
+      "modified": "Modified",
+      "accessed": "Accessed",
+      "encoding": "Encoding",
+      "dimensions": "Dimensions",
+      "duration": "Duration",
+      "codec": "Codec",
+      "bitrate": "Bitrate"
+    },
+    "note": {
+      "imageTooBig": "The image is over 50 MB, so it is not loaded.",
+      "imageHuge": "The image has too many pixels to show safely.",
+      "imageUnreadable": "The image could not be read."
+    }
   },
   "protection": {
     "critical": {
