@@ -16,6 +16,7 @@ pub mod deletion;
 mod desktop;
 pub mod dev_cleaner;
 pub mod diagnostics;
+pub mod downloads;
 pub mod duplicates;
 pub mod elevation;
 pub mod empties;
