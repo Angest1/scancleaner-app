@@ -72,7 +72,12 @@ fn soon() -> Instant {
 }
 
 fn assert_ping_works(cfg: &PipeServerConfig) {
-    let resp = exchange(&connect(cfg), &ServiceRequest::Ping, soon()).unwrap();
+    assert_ping_works_by(cfg, CONNECT, soon());
+}
+
+fn assert_ping_works_by(cfg: &PipeServerConfig, connect_timeout: Duration, deadline: Instant) {
+    let stream = connect_client(&cfg.pipe_name, connect_timeout).unwrap();
+    let resp = exchange(&stream, &ServiceRequest::Ping, deadline).unwrap();
     assert!(
         matches!(
             resp,
@@ -140,26 +145,38 @@ fn client_refuses_a_server_that_is_not_the_registered_service() {
 
 #[test]
 fn silent_clients_neither_block_others_nor_hold_their_slot() {
-    let cfg = test_config(&current_user_sid_string().unwrap());
+    // On a saturated machine Windows can take seconds to run a new worker thread, so this
+    // relies on which events happened and not on a short stopwatch.
+    const PATIENCE: Duration = Duration::from_secs(10);
+
+    // Far beyond the patience: a ping that had to wait for a silent client would fail.
+    let mut cfg = test_config(&current_user_sid_string().unwrap());
+    cfg.request_timeout = 6 * PATIENCE;
     let events = with_server(&cfg, || {
         // Three on purpose, not derived from the limit under test.
         let _silent: Vec<_> = (0..3).map(|_| connect(&cfg)).collect();
         std::thread::sleep(Duration::from_millis(150));
-        let started = Instant::now();
-        assert_ping_works(&cfg);
-        assert!(
-            started.elapsed() < Duration::from_millis(400),
-            "was blocked"
-        );
-
-        // One more than the limit: served as soon as the idle ones time out.
-        let _more: Vec<_> = (0..MAX_CLIENTS).map(|_| connect(&cfg)).collect();
-        std::thread::sleep(cfg.request_timeout + Duration::from_millis(400));
-        assert_ping_works(&cfg);
+        assert_ping_works_by(&cfg, CONNECT, Instant::now() + PATIENCE);
     });
-    assert!(events.contains(&AuditEvent::RequestRejected {
-        reason: "no request in time".to_string()
-    }));
+    // None was dropped: all of them still held their slot when the ping was served.
+    assert_eq!(events, vec![]);
+
+    let cfg = test_config(&current_user_sid_string().unwrap());
+    let events = with_server(&cfg, || {
+        // One deadline for everything: all slots must be released twice before the ping.
+        let deadline = Instant::now() + PATIENCE;
+        let left = || deadline.saturating_duration_since(Instant::now());
+        let _idle: Vec<_> = (0..2 * MAX_CLIENTS)
+            .map(|_| connect_client(&cfg.pipe_name, left()).unwrap())
+            .collect();
+        assert_ping_works_by(&cfg, left(), deadline);
+    });
+    let timed_out = AuditEvent::RequestRejected {
+        reason: "no request in time".to_string(),
+    };
+    // The idle clients never left, so only their timeout can have freed the slots.
+    assert!(events.len() > MAX_CLIENTS as usize, "{events:?}");
+    assert!(events.iter().all(|e| *e == timed_out), "{events:?}");
 }
 
 #[test]
