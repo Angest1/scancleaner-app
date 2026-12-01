@@ -57,7 +57,7 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 
 - La UI nunca manda rutas a ejecutar: manda el `plan_id`. El plan se retira del mapa al empezar, así que no se puede repetir.
 - `validate_target_path` comprueba la forma léxica y la canónica, y termina en `is_protected_default`. Es la única puerta: ningún camino nuevo puede saltársela, tampoco los de segundo plano.
-- La búsqueda global (`src-tauri/src/search/`) nunca borra ni protege por su cuenta: muestra también las rutas protegidas (`isProtected`) y entrega lo seleccionado a la vista previa de limpieza normal (`cmd_preview_cleanup`), donde `validate_target_path` las bloquea. Las marcas del árbol son solo para mostrar; la puerta sigue siendo `validate_target_path`.
+- La búsqueda global (`src-tauri/src/search/`) nunca borra ni protege por su cuenta: muestra también las rutas protegidas (`isProtected`) y entrega lo seleccionado a la vista previa de limpieza normal (`cmd_preview_cleanup`), donde `validate_target_path` las bloquea. Las marcas del árbol y el candado de cada fila (que sale del motor de protección en cada página) son solo para mostrar; la puerta sigue siendo `validate_target_path`.
 - La lista crítica está compilada. El archivo de usuario solo añade entradas; nunca anula una crítica.
 - Si la Papelera falla, el elemento queda en disco y se informa como fallo. Jamás se pasa a borrado permanente.
 - La Papelera se llena en 20 lotes como máximo, para que el avance sea real; cada lote conserva su respaldo elemento a elemento.

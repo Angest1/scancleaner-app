@@ -59,7 +59,7 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 
 ## Rules
 
-- `SearchHost` se queda montado aunque esté cerrado (así conserva la última consulta) y se aparta mientras la vista previa de limpieza está encima. Los filtros se reinician cambiando su `key`, sin efectos. La selección de la búsqueda nunca borra: entrega las rutas a `openCleanupPreview`.
+- `SearchHost` se queda montado aunque esté cerrado (así conserva la última consulta) y se aparta mientras la vista previa de limpieza está encima. Los filtros se reinician cambiando su `key`, sin efectos. La selección de la búsqueda nunca borra: entrega las rutas a `openCleanupPreview`. Un cambio del índice (`syncRevision`, hasta 4 Hz) repite la misma consulta como mucho cada `SEARCH_REFRESH_MS` y **no** vacía nada: las filas del scroll llegan con la respuesta y se cambian de golpe, la selección se conserva por ruta (`rowKey`) y se descarta lo que ya no es resultado (mientras se comprueba, las acciones esperan: `settling`); solo una consulta nueva (`generation`) la limpia. Vaciar el texto o cerrar lanza una consulta vacía para parar el motor, una página que falla se reintenta un máximo de veces y proteger añade solo los elementos más externos (máximo `MAX_PROTECT_AT_ONCE`).
 - Ningún archivo de `src/` supera 400 líneas; los primitivos van en `src/components/ui/`.
 - En tareas de UI no se tocan `src/lib/ipc.ts`, `src-tauri/` ni `src/lib/treemapLayout.ts`.
 - Ningún texto visible se escribe en el código: clave nueva en `locales/en.json` y `locales/es.json`, y `t("área.clave")`. Frases enteras con variables con nombre, plurales `_one`/`_other` y `<Trans>` si llevan un elemento dentro. Nada de fragmentos unidos.
