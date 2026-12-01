@@ -11,5 +11,5 @@ pub mod pathmask;
 pub mod query;
 pub mod saved;
 
-pub use engine::{run, Cancelled, Hit, Outcome, MAX_ROWS};
+pub use engine::{node_identity, run, Cancelled, Hit, Outcome, MAX_ROWS};
 pub use query::{CompiledQuery, SearchError, SearchQuery};

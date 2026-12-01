@@ -24,6 +24,24 @@ pub struct Hit {
     pub node: NodeId,
 }
 
+/// What a node is, besides the number it has today: the number of its parent and its name. The
+/// tree reuses the numbers of the items it drops, so a number alone can later name another file.
+/// A row of a search remembers this and is shown as gone when it no longer holds.
+pub fn node_identity(tree: &ScanTree, node: NodeId) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut eat = |b: u8| {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    };
+    for b in tree.parent[node as usize].to_le_bytes() {
+        eat(b);
+    }
+    for b in tree.node_name(node).bytes() {
+        eat(b);
+    }
+    h
+}
+
 #[derive(Debug, Default)]
 pub struct Outcome {
     /// Sorted, at most `MAX_ROWS`.

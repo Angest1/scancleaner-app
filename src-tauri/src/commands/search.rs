@@ -3,8 +3,9 @@
 //! deleting use the commands that already exist.
 
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::Instant;
 use tauri::State;
 
@@ -14,7 +15,7 @@ use crate::scanner::derived::normalize_volume_key;
 use crate::scanner::model::{NodeFlags, NodeKind, ScanTree};
 use crate::search::export::{write_csv, ExportRow};
 use crate::search::saved::{self, SavedSearch};
-use crate::search::{run, Cancelled, Hit, SearchQuery, MAX_ROWS};
+use crate::search::{node_identity, run, Cancelled, Hit, SearchQuery, MAX_ROWS};
 use crate::state::{AppState, VolumeSlot};
 
 /// Rows the window may ask for in one page.
@@ -33,9 +34,27 @@ pub struct SearchState {
 
 struct Session {
     id: u64,
-    /// `volume` of each hit points here.
-    volumes: Vec<(String, Slot)>,
+    /// `volume` of each hit points here. The search does not own the trees: when the app drops
+    /// one (a rescan, the index leaving memory) the rows that pointed at it expire.
+    volumes: Vec<(String, Weak<RwLock<VolumeSlot>>)>,
     rows: Vec<Hit>,
+    /// `node_identity` of each row when it was found, so a number the tree reuses is not taken for
+    /// the item that had it.
+    identity: Vec<u64>,
+}
+
+impl Session {
+    fn new(id: u64, volumes: &[(String, Slot)], rows: Vec<Hit>, identity: Vec<u64>) -> Self {
+        Self {
+            id,
+            volumes: volumes
+                .iter()
+                .map(|(k, s)| (k.clone(), Arc::downgrade(s)))
+                .collect(),
+            rows,
+            identity,
+        }
+    }
 }
 
 impl SearchState {
@@ -171,13 +190,22 @@ pub async fn cmd_search_run(
             .collect::<Result<_, _>>()?;
         let trees: Vec<&ScanTree> = guards.iter().map(|g| &g.tree).collect();
         let result = run(&trees, &query, &compiled, &cancel);
+        let identity: Vec<u64> = result.as_ref().map_or_else(
+            |_| Vec::new(),
+            |o| {
+                o.rows
+                    .iter()
+                    .map(|h| node_identity(trees[h.volume as usize], h.node))
+                    .collect()
+            },
+        );
         drop(guards);
-        Ok::<_, String>((volumes, result))
+        Ok::<_, String>((volumes, result, identity))
     })
     .await
     .map_err(|e| e.to_string())??;
 
-    let (volumes, result) = outcome;
+    let (volumes, result, identity) = outcome;
     let elapsed_ms = started.elapsed().as_millis() as u64;
     let outcome = match result {
         Ok(o) => o,
@@ -202,62 +230,64 @@ pub async fn cmd_search_run(
         cancelled: false,
         elapsed_ms,
     };
-    let kept = search.finish(Session {
-        id,
-        volumes,
-        rows: outcome.rows,
-    });
+    let kept = search.finish(Session::new(id, &volumes, outcome.rows, identity));
     Ok(SearchSummaryDto {
         cancelled: !kept,
         ..summary
     })
 }
 
+fn gone_row(drive_root: &str, node: u32) -> SearchRowDto {
+    SearchRowDto {
+        drive_root: drive_root.to_string(),
+        node_id: node,
+        name: String::new(),
+        full_path: String::new(),
+        kind: "file".to_string(),
+        allocated_bytes: 0,
+        logical_bytes: 0,
+        last_write_ts: 0,
+        type_cat: "other".to_string(),
+        origin_cat: "userother".to_string(),
+        is_protected: false,
+        protection_reason: None,
+        is_cloud_only: false,
+        is_compressed: false,
+        is_hidden: false,
+        is_system: false,
+        gone: true,
+    }
+}
+
+/// The row of `node`, or a `gone` one if it left the index or its number now names another item.
 fn row_dto(
     tree: &ScanTree,
     drive_root: &str,
     node: u32,
-    engine: &mut Option<ProtectionEngine>,
+    identity: u64,
+    engine: &ProtectionEngine,
 ) -> SearchRowDto {
     let idx = node as usize;
     let gone = idx >= tree.len()
         || tree.flags_of(node).intersects(
             NodeFlags::TOMBSTONE | NodeFlags::OPTIMISTIC_HIDDEN | NodeFlags::PENDING_TRASH,
-        );
+        )
+        || node_identity(tree, node) != identity;
     if gone {
-        return SearchRowDto {
-            drive_root: drive_root.to_string(),
-            node_id: node,
-            name: String::new(),
-            full_path: String::new(),
-            kind: "file".to_string(),
-            allocated_bytes: 0,
-            logical_bytes: 0,
-            last_write_ts: 0,
-            type_cat: "other".to_string(),
-            origin_cat: "userother".to_string(),
-            is_protected: false,
-            protection_reason: None,
-            is_cloud_only: false,
-            is_compressed: false,
-            is_hidden: false,
-            is_system: false,
-            gone: true,
-        };
+        return gone_row(drive_root, node);
     }
     let flags = tree.flags_of(node);
     let full_path = tree.reconstruct_path(node);
-    // The same rule as the Explorer: a folder that holds protected items is protected for deleting.
-    let is_protected =
-        flags.contains(NodeFlags::PROTECTED) || flags.contains(NodeFlags::PROTECTED_DESCENDANT);
-    let reason = is_protected
-        .then(|| {
-            engine
-                .get_or_insert_with(ProtectionEngine::load_default)
-                .is_protected_for_ui(&full_path)
-                .reason
-        })
-        .flatten();
+    // What the user protects or frees after the scan is not in the flags of the tree: the engine
+    // is asked for the item itself. A folder that holds protected items stays protected for
+    // deleting, as in the Explorer.
+    let verdict = engine.is_protected_for_ui(&full_path);
+    let is_protected = verdict.protected || flags.contains(NodeFlags::PROTECTED_DESCENDANT);
+    let reason = if verdict.protected {
+        verdict.reason
+    } else {
+        None
+    };
     SearchRowDto {
         drive_root: drive_root.to_string(),
         node_id: node,
@@ -280,19 +310,37 @@ fn row_dto(
     }
 }
 
-/// Builds the rows of `hits` reading each tree once.
-fn rows_of(session: &Session, hits: &[Hit]) -> Result<Vec<SearchRowDto>, String> {
-    let guards: Vec<_> = session
+/// Builds the rows at positions `at` of the session reading each tree once. A tree the app no
+/// longer holds means the search expired.
+fn rows_at(
+    session: &Session,
+    at: impl IntoIterator<Item = usize>,
+    engine: &ProtectionEngine,
+) -> Result<Vec<SearchRowDto>, String> {
+    let slots: Vec<Slot> = session
         .volumes
         .iter()
-        .map(|(_, s)| s.read().map_err(|e| e.to_string()))
+        .map(|(_, w)| {
+            w.upgrade()
+                .ok_or_else(|| "[[errors.search.expired]]".to_string())
+        })
         .collect::<Result<_, _>>()?;
-    let mut engine = None;
-    Ok(hits
+    let guards: Vec<_> = slots
         .iter()
-        .map(|h| {
-            let v = h.volume as usize;
-            row_dto(&guards[v].tree, &session.volumes[v].0, h.node, &mut engine)
+        .map(|s| s.read().map_err(|e| e.to_string()))
+        .collect::<Result<_, _>>()?;
+    Ok(at
+        .into_iter()
+        .filter_map(|i| {
+            let hit = session.rows.get(i)?;
+            let v = hit.volume as usize;
+            Some(row_dto(
+                &guards[v].tree,
+                &session.volumes[v].0,
+                hit.node,
+                session.identity[i],
+                engine,
+            ))
         })
         .collect())
 }
@@ -309,9 +357,75 @@ pub async fn cmd_search_page(
         .saturating_add(limit.clamp(1, MAX_PAGE))
         .min(session.rows.len());
     let start = offset.min(end);
-    tauri::async_runtime::spawn_blocking(move || rows_of(&session, &session.rows[start..end]))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        rows_at(&session, start..end, &ProtectionEngine::load_default())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The rows to export, as they are now: all of the search or only `selection`. A reference that
+/// is not a row of this search is ignored, so the file never holds anything the user did not see.
+fn export_rows(
+    session: &Session,
+    selection: Option<Vec<SearchRowRef>>,
+    engine: &ProtectionEngine,
+) -> Result<Vec<ExportRow>, String> {
+    let at: Vec<usize> = match selection {
+        None => (0..session.rows.len()).collect(),
+        Some(refs) => {
+            let position: HashMap<(u16, u32), usize> = session
+                .rows
+                .iter()
+                .enumerate()
+                .map(|(i, h)| ((h.volume, h.node), i))
+                .collect();
+            let mut seen = HashSet::new();
+            refs.iter()
+                .take(MAX_ROWS)
+                .filter_map(|r| {
+                    let root = normalize_volume_key(&r.drive_root);
+                    let volume = session.volumes.iter().position(|(k, _)| *k == root)?;
+                    position.get(&(volume as u16, r.node_id)).copied()
+                })
+                .filter(|i| seen.insert(*i))
+                .collect()
+        }
+    };
+    Ok(rows_at(session, at, engine)?
+        .into_iter()
+        .filter(|r| !r.gone)
+        .map(|r| ExportRow {
+            kind: if r.kind == "dir" || r.kind == "junction" {
+                "folder"
+            } else {
+                "file"
+            },
+            path: r.full_path,
+            name: r.name,
+            allocated_bytes: r.allocated_bytes,
+            logical_bytes: r.logical_bytes,
+            modified_ts: r.last_write_ts,
+            protected: r.is_protected,
+        })
+        .collect())
+}
+
+/// Fixes the rows first and only then asks where to write, so what the user sees when they press
+/// export is what the file holds, however long the dialog stays open.
+fn export_with(
+    session: &Session,
+    selection: Option<Vec<SearchRowRef>>,
+    engine: &ProtectionEngine,
+    pick_folder: impl FnOnce() -> Result<Option<String>, String>,
+) -> Result<Option<String>, String> {
+    let export = export_rows(session, selection, engine)?;
+    let Some(dir) = pick_folder()? else {
+        return Ok(None);
+    };
+    let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S").to_string();
+    write_csv(std::path::Path::new(&dir), &export, &stamp)
+        .map(|p| Some(p.to_string_lossy().into_owned()))
 }
 
 /// Writes the rows of the search (or only `selection`) as a CSV in a folder the user picks.
@@ -324,44 +438,12 @@ pub async fn cmd_search_export(
 ) -> Result<Option<String>, String> {
     let session = search.current(search_id)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let hits: Vec<Hit> = match selection {
-            None => session.rows.clone(),
-            Some(refs) => refs
-                .iter()
-                .take(MAX_ROWS)
-                .filter_map(|r| {
-                    let root = normalize_volume_key(&r.drive_root);
-                    let volume = session.volumes.iter().position(|(k, _)| *k == root)?;
-                    Some(Hit {
-                        volume: volume as u16,
-                        node: r.node_id,
-                    })
-                })
-                .collect(),
-        };
-        let Some(dir) = pick_folder_native()? else {
-            return Ok(None);
-        };
-        let export: Vec<ExportRow> = rows_of(&session, &hits)?
-            .into_iter()
-            .filter(|r| !r.gone)
-            .map(|r| ExportRow {
-                kind: if r.kind == "dir" || r.kind == "junction" {
-                    "folder"
-                } else {
-                    "file"
-                },
-                path: r.full_path,
-                name: r.name,
-                allocated_bytes: r.allocated_bytes,
-                logical_bytes: r.logical_bytes,
-                modified_ts: r.last_write_ts,
-                protected: r.is_protected,
-            })
-            .collect();
-        let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S").to_string();
-        write_csv(std::path::Path::new(&dir), &export, &stamp)
-            .map(|p| Some(p.to_string_lossy().into_owned()))
+        export_with(
+            &session,
+            selection,
+            &ProtectionEngine::load_default(),
+            pick_folder_native,
+        )
     })
     .await
     .map_err(|e| e.to_string())?
@@ -414,11 +496,7 @@ mod tests {
     use super::*;
 
     fn session(id: u64) -> Session {
-        Session {
-            id,
-            volumes: Vec::new(),
-            rows: Vec::new(),
-        }
+        Session::new(id, &[], Vec::new(), Vec::new())
     }
 
     #[test]
@@ -518,5 +596,184 @@ mod tests {
         let (b, _) = state.begin();
         assert!(state.finish(session(b)));
         assert_eq!(state.current(a).err().unwrap(), "[[errors.search.expired]]");
+    }
+
+    use crate::protection::{ProtectedEntry, ProtectionOrigin, ProtectionType};
+    use crate::scanner::model::FileSystemType;
+    use crate::search::query::{NameFilter, NameMode};
+
+    /// A volume `C:\d` holding the given files, and the number of `d`.
+    fn volume_with(files: &[&str]) -> (Slot, u32) {
+        let mut tree = ScanTree::new("C:\\".into(), 1, FileSystemType::Ntfs);
+        let dir = tree.add_child(0, "d", NodeKind::Dir, 0, 0, 0, NodeFlags::empty());
+        for name in files {
+            tree.add_child(dir, name, NodeKind::File, 5, 5, 1, NodeFlags::empty());
+        }
+        tree.aggregate_bottom_up();
+        let slot = VolumeSlot {
+            tree,
+            available: true,
+            stale: false,
+            real_used_at_scan_bytes: None,
+        };
+        (Arc::new(RwLock::new(slot)), dir)
+    }
+
+    fn contains(text: &str) -> SearchQuery {
+        SearchQuery {
+            name: NameFilter {
+                text: text.to_string(),
+                mode: NameMode::Contains,
+            },
+            ..Default::default()
+        }
+    }
+
+    /// The session the window would hold after searching `text` in `slot`.
+    fn searched(slot: &Slot, text: &str) -> Session {
+        let query = contains(text);
+        let compiled = query.compile(0).unwrap();
+        let guard = slot.read().unwrap();
+        let outcome = run(&[&guard.tree], &query, &compiled, &AtomicBool::new(false)).unwrap();
+        let identity = outcome
+            .rows
+            .iter()
+            .map(|h| node_identity(&guard.tree, h.node))
+            .collect();
+        Session::new(
+            1,
+            &[("C:\\".to_string(), slot.clone())],
+            outcome.rows,
+            identity,
+        )
+    }
+
+    fn engine() -> ProtectionEngine {
+        ProtectionEngine::load_with_user_file(std::path::Path::new(r"Z:\no-such\protection.json"))
+    }
+
+    fn protect(engine: &mut ProtectionEngine, pattern: &str) {
+        engine.user_entries.push(ProtectedEntry {
+            id: "user-test".to_string(),
+            patron: pattern.to_string(),
+            tipo: ProtectionType::CarpetaRecursiva,
+            origen: ProtectionOrigin::Usuario,
+            motivo: "test".to_string(),
+            todas_las_unidades: false,
+        });
+    }
+
+    #[test]
+    fn a_number_the_tree_reuses_is_not_the_item_that_had_it() {
+        let (slot, dir) = volume_with(&["a.tmp", "b.tmp"]);
+        let session = searched(&slot, ".tmp");
+        let rows = rows_at(&session, 0..2, &engine()).unwrap();
+        assert!(rows.iter().all(|r| !r.gone), "both are there when found");
+        let victim = rows[0].node_id;
+
+        {
+            let mut guard = slot.write().unwrap();
+            guard.tree.remove_subtree(victim);
+            // The tree gives the number it freed to the next file, which is not a match.
+            let reborn = guard.tree.add_child(
+                dir,
+                "thesis.docx",
+                NodeKind::File,
+                9,
+                9,
+                1,
+                NodeFlags::empty(),
+            );
+            assert_eq!(reborn, victim, "the number is reused");
+        }
+
+        let rows = rows_at(&session, 0..2, &engine()).unwrap();
+        assert!(rows[0].gone, "the row does not turn into thesis.docx");
+        assert!(rows[0].full_path.is_empty());
+        assert!(!rows[1].gone, "the other one is untouched");
+    }
+
+    #[test]
+    fn a_volume_the_app_dropped_expires_the_search() {
+        let (slot, _) = volume_with(&["a.tmp"]);
+        let session = searched(&slot, ".tmp");
+        assert_eq!(rows_at(&session, 0..1, &engine()).unwrap().len(), 1);
+        // The index leaves memory: the search must not keep it alive.
+        assert_eq!(Arc::strong_count(&slot), 1);
+        drop(slot);
+        assert_eq!(
+            rows_at(&session, 0..1, &engine()).err().unwrap(),
+            "[[errors.search.expired]]"
+        );
+    }
+
+    #[test]
+    fn protecting_or_freeing_a_path_shows_in_the_next_page() {
+        let (slot, _) = volume_with(&["a.tmp"]);
+        let session = searched(&slot, ".tmp");
+        let mut engine = engine();
+        assert!(!rows_at(&session, 0..1, &engine).unwrap()[0].is_protected);
+
+        protect(&mut engine, r"C:\d");
+        let row = rows_at(&session, 0..1, &engine).unwrap().remove(0);
+        assert!(row.is_protected, "a protection added after the scan counts");
+        assert!(row.protection_reason.is_some());
+
+        engine.user_entries.clear();
+        assert!(!rows_at(&session, 0..1, &engine).unwrap()[0].is_protected);
+    }
+
+    #[test]
+    fn the_export_holds_the_rows_as_they_were_when_it_was_asked_for() {
+        let (slot, _) = volume_with(&["a.tmp", "b.tmp"]);
+        let session = searched(&slot, ".tmp");
+        let dir = std::env::temp_dir().join(format!("sc-export-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let victim = rows_at(&session, 0..1, &engine()).unwrap()[0].node_id;
+
+        let written = export_with(&session, None, &engine(), || {
+            // While the dialog is open the file disappears and its number is reused.
+            let mut guard = slot.write().unwrap();
+            guard.tree.remove_subtree(victim);
+            guard.tree.add_child(
+                1,
+                "thesis.docx",
+                NodeKind::File,
+                9,
+                9,
+                1,
+                NodeFlags::empty(),
+            );
+            Ok(Some(dir.to_string_lossy().into_owned()))
+        })
+        .unwrap()
+        .unwrap();
+
+        let csv = std::fs::read_to_string(&written).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(csv.contains("a.tmp") && csv.contains("b.tmp"), "{csv}");
+        assert!(!csv.contains("thesis.docx"), "{csv}");
+    }
+
+    #[test]
+    fn a_selection_outside_the_search_is_not_exported() {
+        let (slot, dir) = volume_with(&["a.tmp"]);
+        let session = searched(&slot, ".tmp");
+        let other = slot.write().unwrap().tree.add_child(
+            dir,
+            "secret.txt",
+            NodeKind::File,
+            1,
+            1,
+            1,
+            NodeFlags::empty(),
+        );
+        let refs = vec![SearchRowRef {
+            drive_root: "C:\\".to_string(),
+            node_id: other,
+        }];
+        assert!(export_rows(&session, Some(refs), &engine())
+            .unwrap()
+            .is_empty());
     }
 }
