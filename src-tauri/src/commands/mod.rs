@@ -65,7 +65,7 @@ use crate::scanner::model::{
 };
 use crate::scanner::treemap_layout::{compute_treemap_layout, TreemapLayoutDto};
 use crate::scanner::{scan_directory_with_options, ScanOptions};
-use crate::service::client::{ping_service, ServiceUsnJournalReader};
+use crate::service::client::{outdated_service_running, ping_service, ServiceUsnJournalReader};
 use crate::service::installer::{
     query_service_status, request_service_action_uac, IndexingServiceStatus,
 };
@@ -519,6 +519,9 @@ pub async fn cmd_bootstrap_startup(
         {
             observations.push("[[scan.note.oldSnapshots]]".to_string());
         }
+        if outdated_service_running() {
+            observations.push("[[scan.note.serviceOutdated]]".to_string());
+        }
 
         let elapsed = t0.elapsed().as_millis() as u64;
         log_timing(
@@ -833,6 +836,9 @@ pub async fn cmd_bootstrap_startup(
 
     if partial && observations.is_empty() {
         observations.push("[[scan.note.fallbackUsed]]".to_string());
+    }
+    if outdated_service_running() {
+        observations.push("[[scan.note.serviceOutdated]]".to_string());
     }
 
     let elapsed = t0.elapsed().as_millis() as u64;

@@ -1827,7 +1827,8 @@
       "accessDenied_one": "{drive}: {count} folder without read permission (install the indexing service in Settings for full MFT reading).",
       "accessDenied_other": "{drive}: {count} folders without read permission (install the indexing service in Settings for full MFT reading).",
       "fallbackUsed": "Scan completed with the fallback method (no MFT privileges). You can turn on the optional service in Settings for instant scans.",
-      "oldSnapshots": "Some snapshots are more than 6 hours old and the MFT/USN service is not available: they are refreshed gently in the background."
+      "oldSnapshots": "Some snapshots are more than 6 hours old and the MFT/USN service is not available: they are refreshed gently in the background.",
+      "serviceOutdated": "The installed indexing service is from an older version and is not used. Reinstall it from Settings to get instant scans again."
     },
     "phase": {
       "categories": "Computing categories…",
@@ -2180,6 +2181,9 @@
       "install": "Install service (1 UAC)",
       "installing": "Installing…",
       "notInstalled": "Not installed",
+      "outdated": "Outdated version",
+      "outdatedBody": "The installed indexing service is from an older version and ScanCleaner is not using it. Scans run without it until you reinstall it from here (1 UAC prompt).",
+      "reinstall": "Reinstall service (1 UAC)",
       "security": "<b>Security model:</b> the service is strictly <b>metadata read-only</b> (it has no delete or write operation). The named pipe (<code>{pipe}</code>) restricts its ACL to <code>SYSTEM</code> and your user SID only.",
       "stopped": "Installed (stopped)",
       "title": "MFT / USN indexing service (optional)",

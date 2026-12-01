@@ -1827,7 +1827,8 @@
       "accessDenied_one": "{drive}: {count} carpeta sin permiso de lectura (instala el servicio de indexación en Ajustes para lectura MFT completa).",
       "accessDenied_other": "{drive}: {count} carpetas sin permiso de lectura (instala el servicio de indexación en Ajustes para lectura MFT completa).",
       "fallbackUsed": "Escaneo completado con la ruta de respaldo (sin privilegios MFT). Puedes activar el servicio opcional en Ajustes para escaneos instantáneos.",
-      "oldSnapshots": "Algunos snapshots tienen más de 6 horas sin servicio MFT/USN: se refrescan suavemente en segundo plano."
+      "oldSnapshots": "Algunos snapshots tienen más de 6 horas sin servicio MFT/USN: se refrescan suavemente en segundo plano.",
+      "serviceOutdated": "El servicio de indexación instalado es de una versión anterior y no se usa. Reinstálalo desde Ajustes para recuperar los escaneos instantáneos."
     },
     "phase": {
       "categories": "Calculando categorías…",
@@ -2180,6 +2181,9 @@
       "install": "Instalar servicio (1 UAC)",
       "installing": "Instalando…",
       "notInstalled": "No instalado",
+      "outdated": "Versión antigua",
+      "outdatedBody": "El servicio de indexación instalado es de una versión anterior y ScanCleaner no lo usa. Los escaneos funcionan sin él hasta que lo reinstales desde aquí (1 aviso de UAC).",
+      "reinstall": "Reinstalar servicio (1 UAC)",
       "security": "<b>Modelo de seguridad:</b> el servicio es estrictamente de <b>solo lectura de metadatos</b> (no posee ninguna operación de borrado ni escritura). El Named Pipe (<code>{pipe}</code>) restringe su ACL exclusivamente a <code>SYSTEM</code> y a tu SID de usuario.",
       "stopped": "Instalado (detenido)",
       "title": "Servicio de indexación MFT / USN (Opcional)",

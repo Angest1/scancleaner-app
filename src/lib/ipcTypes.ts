@@ -29,6 +29,9 @@ export interface IndexingServiceStatus {
   installed: boolean;
   running: boolean;
   pipeReachable: boolean;
+  /** The running service is of an older version: the app does not use it until it is reinstalled. */
+  outdated: boolean;
+  pipeName: string;
   binaryPath: string;
 }
 
