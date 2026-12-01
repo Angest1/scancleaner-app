@@ -247,6 +247,38 @@ mod tests {
         assert_eq!(target_state(&dir.path().to_string_lossy()), State::Empty);
     }
 
+    fn make_shortcut(lnk: &Path, target: &str) {
+        let script = format!(
+            "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}');$s.TargetPath='{}';$s.Save()",
+            lnk.display(),
+            target
+        );
+        let ok = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok && lnk.exists());
+    }
+
+    #[test]
+    fn a_shortcut_is_broken_only_when_its_target_is_gone_from_a_fixed_drive() {
+        let dir = TempDir::new().unwrap();
+        let target = dir.path().join("t.txt");
+        std::fs::write(&target, b"x").unwrap();
+        let lnk = dir.path().join("s.lnk");
+        make_shortcut(&lnk, &target.to_string_lossy());
+        assert_eq!(shortcut(&lnk).state, State::Empty);
+        std::fs::remove_file(&target).unwrap();
+        assert_eq!(shortcut(&lnk).state, State::Broken);
+        // Reading it did not delete or recreate anything.
+        assert!(lnk.exists() && !target.exists());
+        let remote = dir.path().join("r.lnk");
+        make_shortcut(&remote, r"\\server-that-is-not-there\share\f.txt");
+        assert_eq!(shortcut(&remote).state, State::Unavailable);
+    }
+
     #[test]
     fn a_file_that_is_not_a_link_is_not_broken() {
         let dir = TempDir::new().unwrap();

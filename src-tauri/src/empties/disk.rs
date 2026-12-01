@@ -171,6 +171,34 @@ mod tests {
     }
 
     #[test]
+    fn recheck_refuses_what_changed_since_the_scan() {
+        let dir = TempDir::new().unwrap();
+        let folder = dir.path().join("f");
+        std::fs::create_dir(&folder).unwrap();
+        let file = dir.path().join("e.txt");
+        std::fs::write(&file, b"").unwrap();
+        let finding = |path: &Path, kind| Finding {
+            id: 0,
+            path: path.to_path_buf(),
+            kind,
+            state: State::Empty,
+            target: None,
+            modified_ts: 0,
+        };
+        let (a, b) = (finding(&folder, Kind::Folder), finding(&file, Kind::File));
+        assert!(recheck(&a).is_ok() && recheck(&b).is_ok());
+        std::fs::write(folder.join("new.txt"), b"x").unwrap();
+        std::fs::write(&file, b"x").unwrap();
+        assert!(recheck(&a).is_err() && recheck(&b).is_err());
+        // A path that is not a broken link (any more) is not deleted as one.
+        let link = Finding {
+            state: State::Broken,
+            ..finding(&file, Kind::Link)
+        };
+        assert!(recheck(&link).is_err());
+    }
+
+    #[test]
     fn only_a_plain_file_of_zero_bytes_is_empty() {
         let dir = TempDir::new().unwrap();
         let empty = dir.path().join("e.txt");

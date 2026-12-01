@@ -315,6 +315,43 @@ mod tests {
     }
 
     #[test]
+    fn protected_folders_and_the_ones_that_contain_them_are_not_offered() {
+        use crate::protection::{
+            ProtectedEntry, ProtectionEngine, ProtectionOrigin, ProtectionType,
+        };
+        let mut f = Fixture::new();
+        let me = docs(&mut f);
+        f.add(me, "secret", NodeKind::Dir, 0);
+        f.add(me, "free", NodeKind::Dir, 0);
+        let outer = f.add(me, "outer", NodeKind::Dir, 0);
+        f.add(outer, "keep", NodeKind::Dir, 0);
+        let none = std::env::temp_dir().join("scancleaner-none.json");
+        let mut engine = ProtectionEngine::load_with_user_file(&none);
+        for (id, dir) in [
+            ("a", r"C:\Users\me\secret"),
+            ("b", r"C:\Users\me\outer\keep"),
+        ] {
+            engine.user_entries.push(ProtectedEntry {
+                id: id.to_string(),
+                patron: dir.to_string(),
+                tipo: ProtectionType::CarpetaRecursiva,
+                origen: ProtectionOrigin::Usuario,
+                motivo: "test".to_string(),
+                todas_las_unidades: false,
+            });
+        }
+        let root = PathBuf::from(r"C:\Users\me");
+        let policy = Policy::with(std::slice::from_ref(&root), &[], Some(engine));
+        let mut out = Vec::new();
+        scan_folder(&f.tree, me, root, &policy, &[], &mut out);
+        let got: Vec<String> = out
+            .iter()
+            .map(|f| f.path.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(got, vec![r"C:\Users\me\free".to_string()]);
+    }
+
+    #[test]
     fn cloud_and_special_files_are_not_empty_files() {
         let mut f = Fixture::new();
         let me = docs(&mut f);
