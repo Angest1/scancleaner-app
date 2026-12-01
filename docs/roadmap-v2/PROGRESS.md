@@ -8,7 +8,7 @@ Rama de integración: `roadmap/v2`
 | 2 | P1-01 Duplicados | `phase/p1-01-duplicados` | phase-implementer-opus | completada | `c5d331b` | 5 TODO: verificar (ver Registro) |
 | 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | completada | `edf2381` | 4 TODO: verificar (ver Registro) |
 | 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | completada | `8e6655e` | 4 TODO: verificar (ver Registro) |
-| 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | en revisión (ronda 2) | | |
+| 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | completada | `0228b9c` | 6 TODO: verificar (ver Registro) |
 | 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | pendiente | | |
 | 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | pendiente | | |
 | 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | pendiente | | |
@@ -65,3 +65,10 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 - Revisión corta: 1 bloqueante (duplicados exportados sin grupo), corregido en `610e12c` y confirmado.
 - TODO: verificar (4): consola y redirección con el exe release; `clean --yes` con perfil real; exportación en la UI; Windows 10/11.
 - No bloqueantes pendientes: `accessDenied` con índice puede devolver 2 de forma engañosa y hacer fallar `exit_codes_0_1_and_3` si se ejecuta elevado o con servicio; salida 2 sin test de extremo a extremo; el test de `clean` sin `--yes` comprueba que no se invoca la ejecución, pero el perfil de prueba apunta a una unidad inexistente; tamaño asignado de duplicados sale del índice y puede estar desfasado; selección de duplicados sin test; la exportación de búsqueda pierde la columna `protected`.
+
+### 2026-12-01 — P1-07 Herramientas nativas: completada (merge `0228b9c`)
+- CI en la rama: las 11 comprobaciones pasan (Vitest 148). Tras el merge: build, Vitest y `cargo test` en verde (438 correctos, 0 fallos, 5 ignorados).
+- Revisión corta: 3 bloqueantes en la primera, 1 en la segunda, 0 en la última.
+- Decisión del usuario: «antes/después» de comprimir se mide con `GetCompressedFileSizeW`; el escáner no cambia, así que el resto de la app puede mostrar menos tamaño del real (0 en la prueba) en carpetas comprimidas con LZX.
+- TODO: verificar (6): WMI de shadow storage con admin; códigos de `CompactOS:query` o API WOF; `ms-settings:storagesense` en 10/11; `SystemPropertiesProtection.exe` con `open`; rutas especiales y largas con `compact /S:`; tamaño asignado del índice con WOF.
+- No bloqueantes pendientes: resultado invisible si el trabajo termina dentro de 155 ms tras Escape; archivos omitidos por `/I` no se detectan; hardlinks contados por nombre; cancelar no actúa durante validación/medición; si falla la asignación al Job Object no hay kill-on-close; sin filtro «poco usadas» (el índice no guarda último acceso); cambios tras validar no se vigilan.
