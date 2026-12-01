@@ -294,7 +294,6 @@
   },
   "cli": {
     "help": "ScanCleaner en la línea de comandos\n\nUso:\n  ScanCleaner.exe scan <unidad|carpeta> [--export <archivo.csv|archivo.json>] [--min-size <tamaño>] [--top <N>] [--depth <N>] [--json]\n  ScanCleaner.exe duplicates <carpeta> [--min-size <tamaño>] [--export <archivo.csv|archivo.json>] [--json]\n  ScanCleaner.exe clean --profile <id> [--dry-run] [--yes] [--json]\n  ScanCleaner.exe --version\n  ScanCleaner.exe --help\n\nOpciones:\n  --export <archivo>  Guarda el resultado como CSV (.csv, se abre en Excel) o JSON (.json). Nunca reemplaza un archivo.\n  --min-size <tamaño> Ignora lo más pequeño: 4096, 500KB, 1.5GB (unidades de 1024).\n  --top <N>           Muestra solo las N entradas más grandes (20 por defecto en pantalla, todas en un archivo).\n  --depth <N>         Niveles a listar bajo la carpeta, de 1 a 64 (1 por defecto).\n  --profile <id>      Perfil de la limpieza programada.\n  --dry-run           Solo lista lo que se borraría. Siempre gana a --yes.\n  --yes               Sin él, clean nunca borra nada.\n  --json              Imprime el resultado como JSON en la salida estándar.\n\nCódigos de salida: 0 hecho, 1 error, 2 parcial o sin completar, 3 argumentos inválidos.\nMás en docs/CLI.md.",
-    "version": "ScanCleaner {version}",
     "exported": "Guardado: {path}",
     "source": {
       "index": "índice guardado",
@@ -953,11 +952,11 @@
   },
   "export": {
     "csv": "Exportar CSV",
-    "json": "Exportar JSON",
-    "label": "Exportar",
-    "view": "Vista actual",
-    "selection": "Selección ({count})",
+    "csvSelection": "Exportar selección CSV",
     "done": "Exportado en {path}",
+    "invalidFormat": "Formato de exportación desconocido: {format}",
+    "json": "Exportar JSON",
+    "jsonSelection": "Exportar selección JSON",
     "none": "No hay nada que exportar."
   },
   "gaming": {
@@ -2232,8 +2231,6 @@
     "action": {
       "delete_one": "Eliminar {count} elemento",
       "delete_other": "Eliminar {count} elementos",
-      "export": "Exportar selección",
-      "exportAll": "Exportar resultados",
       "openLocation": "Abrir ubicación",
       "protect": "Proteger"
     },
@@ -2331,7 +2328,6 @@
     "summary_other": "{count} coincidencias · {size} en disco",
     "title": "Búsqueda",
     "toast": {
-      "exported": "Resultados exportados a {path}",
       "protectLimit": "Selecciona como máximo {max} elementos para proteger de una vez. Una carpeta protegida ya cubre lo que hay dentro.",
       "protected_one": "{count} ruta protegida.",
       "protected_other": "{count} rutas protegidas."

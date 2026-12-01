@@ -157,18 +157,14 @@ fn evaluate(profile: &CleanProfile, catalog: &ScheduledCatalog) -> Evaluation {
     evaluate_profile(profile, RunMode::User, &deps)
 }
 
-fn dry_run(
-    args: &CleanArgs,
-    profile: &CleanProfile,
-    catalog: &ScheduledCatalog,
-) -> Result<i32, Failure> {
+fn dry_run_report(profile: &CleanProfile, catalog: &ScheduledCatalog) -> DryRunReport {
     let would_run = !allowed_drives(profile, &fixed_drives()).is_empty();
     let eval = if would_run {
         evaluate(profile, catalog)
     } else {
         Evaluation::default()
     };
-    let report = DryRunReport {
+    DryRunReport {
         schema_version: SCHEMA,
         command: "clean",
         mode: "dry-run",
@@ -202,7 +198,16 @@ fn dry_run(
                 upper_bound: i.upper_bound,
             })
             .collect(),
-    };
+    }
+}
+
+fn dry_run(
+    args: &CleanArgs,
+    profile: &CleanProfile,
+    catalog: &ScheduledCatalog,
+) -> Result<i32, Failure> {
+    let report = dry_run_report(profile, catalog);
+    let would_run = report.would_run;
     if args.json {
         print_json(&report);
     } else {
@@ -317,12 +322,25 @@ fn execute(
     Ok(code)
 }
 
+/// The only place that chooses between listing and deleting: `execute` is called only when the
+/// arguments say `--yes` without `--dry-run`.
+fn decide(
+    args: &CleanArgs,
+    profile: &CleanProfile,
+    catalog: &ScheduledCatalog,
+    execute: impl FnOnce() -> Result<i32, Failure>,
+) -> Result<i32, Failure> {
+    match args.mode() {
+        CleanMode::DryRun => dry_run(args, profile, catalog),
+        CleanMode::Execute => execute(),
+    }
+}
+
 pub fn clean(args: &CleanArgs) -> Result<i32, Failure> {
     let (profile, config, catalog) = load_profile(args)?;
-    match args.mode() {
-        CleanMode::DryRun => dry_run(args, &profile, &catalog),
-        CleanMode::Execute => execute(args, &profile, &config, &catalog),
-    }
+    decide(args, &profile, &catalog, || {
+        execute(args, &profile, &config, &catalog)
+    })
 }
 
 #[cfg(test)]
@@ -358,5 +376,90 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    fn limited_profile() -> CleanProfile {
+        use crate::scheduled::profile::ProfileRule;
+        let mut p = CleanProfile::default_weekly();
+        p.reglas = vec![ProfileRule::new("sys-user-temp", Some(24))];
+        // A drive that is not there: the dry run answers without reading any index.
+        p.unidades = vec!["Q:\\".to_string()];
+        p
+    }
+
+    fn args(dry_run: bool, yes: bool) -> CleanArgs {
+        CleanArgs {
+            profile: "mantenimiento-semanal".into(),
+            dry_run,
+            yes,
+            json: true,
+        }
+    }
+
+    #[test]
+    fn without_yes_or_with_dry_run_nothing_is_run_and_nothing_is_written() {
+        let catalog = ScheduledCatalog::load().expect("catalog");
+        let profile = limited_profile();
+        profile.validate(&catalog).expect("profile");
+        let dir = tempfile::TempDir::new().unwrap();
+        let file = dir.path().join("precious.txt");
+        std::fs::write(&file, "keep me").unwrap();
+        let runs_before = read_runs(&runs_dir()).len();
+        for (dry_run, yes) in [(false, false), (true, false), (true, true)] {
+            let called = std::cell::Cell::new(false);
+            let code = decide(&args(dry_run, yes), &profile, &catalog, || {
+                called.set(true);
+                Ok(OK)
+            });
+            assert_eq!(code.ok(), Some(OK), "dry_run={dry_run} yes={yes}");
+            assert!(!called.get(), "dry_run={dry_run} yes={yes}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "keep me");
+        }
+        assert_eq!(read_runs(&runs_dir()).len(), runs_before);
+        // With `--yes` alone the run is the one asked for.
+        let called = std::cell::Cell::new(false);
+        let _ = decide(&args(false, true), &profile, &catalog, || {
+            called.set(true);
+            Ok(OK)
+        });
+        assert!(called.get());
+    }
+
+    #[test]
+    fn the_dry_run_report_is_valid_json_with_its_fields() {
+        let catalog = ScheduledCatalog::load().expect("catalog");
+        let report = dry_run_report(&limited_profile(), &catalog);
+        let v: serde_json::Value =
+            serde_json::from_str(&serde_json::to_string(&report).unwrap()).unwrap();
+        for key in [
+            "schemaVersion",
+            "command",
+            "mode",
+            "profile",
+            "wouldRun",
+            "estimatedBytes",
+            "reviewBytes",
+            "rules",
+            "items",
+        ] {
+            assert!(v.get(key).is_some(), "{key}");
+        }
+        assert_eq!(v["mode"], "dry-run");
+        let run = serde_json::to_value(RunReport {
+            schema_version: SCHEMA,
+            command: "clean",
+            mode: "run",
+            profile: ProfileRef {
+                id: "p".into(),
+                name: "P".into(),
+            },
+            outcome: RunOutcome::Parcial,
+            exit_code: 2,
+            reason: None,
+            summary: None,
+        })
+        .unwrap();
+        assert_eq!(run["outcome"], "parcial");
+        assert_eq!(run["exitCode"], 2);
     }
 }

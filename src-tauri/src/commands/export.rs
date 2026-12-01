@@ -7,6 +7,7 @@ use tauri::State;
 use super::duplicates::{export_entries as duplicate_entries, DuplicatesState};
 use super::search::{export_entries as search_entries, SearchRowRef, SearchState};
 use crate::dev_cleaner::folder_picker::pick_folder_native;
+use crate::duplicates::select::Selection;
 use crate::export::{self, Entry, Format};
 use crate::scanner::model::{NodeFlags, NodeId};
 use crate::state::AppState;
@@ -30,8 +31,10 @@ pub enum ExportSource {
         search_id: u64,
         selection: Option<Vec<SearchRowRef>>,
     },
+    /// The copies of the duplicates view, or only the marked ones.
     Duplicates {
         scan_id: u64,
+        selection: Option<Vec<Selection>>,
     },
 }
 
@@ -39,7 +42,7 @@ fn parse_format(text: &str) -> Result<Format, String> {
     match text {
         "csv" => Ok(Format::Csv),
         "json" => Ok(Format::Json),
-        other => Err(crate::msg!("cli.error.unknownCommand", command = other)),
+        other => Err(crate::msg!("export.invalidFormat", format = other)),
     }
 }
 
@@ -84,7 +87,9 @@ pub async fn cmd_export_entries(
             search_id,
             selection,
         } => search_entries(&search, search_id, selection)?,
-        ExportSource::Duplicates { scan_id } => duplicate_entries(&duplicates, scan_id)?,
+        ExportSource::Duplicates { scan_id, selection } => {
+            duplicate_entries(&duplicates, &state, scan_id, selection)?
+        }
     };
     if entries.is_empty() {
         return Err("[[export.none]]".to_string());

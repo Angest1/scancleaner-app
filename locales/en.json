@@ -294,7 +294,6 @@
   },
   "cli": {
     "help": "ScanCleaner on the command line\n\nUsage:\n  ScanCleaner.exe scan <drive|folder> [--export <file.csv|file.json>] [--min-size <size>] [--top <N>] [--depth <N>] [--json]\n  ScanCleaner.exe duplicates <folder> [--min-size <size>] [--export <file.csv|file.json>] [--json]\n  ScanCleaner.exe clean --profile <id> [--dry-run] [--yes] [--json]\n  ScanCleaner.exe --version\n  ScanCleaner.exe --help\n\nOptions:\n  --export <file>   Writes the result as CSV (.csv, opens in Excel) or JSON (.json). Never replaces a file.\n  --min-size <size> Ignores what is smaller: 4096, 500KB, 1.5GB (units of 1024).\n  --top <N>         Shows only the N biggest entries (20 by default on screen, all in a file).\n  --depth <N>       Levels to list under the folder, 1 to 64 (1 by default).\n  --profile <id>    Profile of the scheduled cleanup.\n  --dry-run         Only lists what would be deleted. Always wins over --yes.\n  --yes             Without it, clean never deletes anything.\n  --json            Prints the result as JSON on the standard output.\n\nExit codes: 0 done, 1 error, 2 partial or not completed, 3 invalid arguments.\nMore in docs/CLI.md.",
-    "version": "ScanCleaner {version}",
     "exported": "Written: {path}",
     "source": {
       "index": "saved index",
@@ -953,11 +952,11 @@
   },
   "export": {
     "csv": "Export CSV",
-    "json": "Export JSON",
-    "label": "Export",
-    "view": "Current view",
-    "selection": "Selection ({count})",
+    "csvSelection": "Export selection CSV",
     "done": "Exported to {path}",
+    "invalidFormat": "Unknown export format: {format}",
+    "json": "Export JSON",
+    "jsonSelection": "Export selection JSON",
     "none": "There is nothing to export."
   },
   "gaming": {
@@ -2232,8 +2231,6 @@
     "action": {
       "delete_one": "Delete {count} item",
       "delete_other": "Delete {count} items",
-      "export": "Export selection",
-      "exportAll": "Export results",
       "openLocation": "Open location",
       "protect": "Protect"
     },
@@ -2331,7 +2328,6 @@
     "summary_other": "{count} matches · {size} on disk",
     "title": "Search",
     "toast": {
-      "exported": "Results exported to {path}",
       "protectLimit": "Select at most {max} items to protect at once. A protected folder already covers what is inside it.",
       "protected_one": "{count} path protected.",
       "protected_other": "{count} paths protected."

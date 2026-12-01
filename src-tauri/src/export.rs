@@ -44,7 +44,8 @@ pub struct Entry {
     pub path: String,
     pub name: String,
     pub size_bytes: u64,
-    pub allocated_bytes: u64,
+    /// `null` when the system does not say.
+    pub allocated_bytes: Option<u64>,
     /// Unix seconds; 0 when unknown.
     #[serde(skip)]
     pub modified_ts: i64,
@@ -55,6 +56,9 @@ pub struct Entry {
     /// `folder` or `file`.
     #[serde(rename = "type")]
     pub kind: &'static str,
+    /// Only the exports of duplicates: the group the copy belongs to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<u32>,
 }
 
 impl Entry {
@@ -62,7 +66,7 @@ impl Entry {
         path: String,
         name: String,
         size_bytes: u64,
-        allocated_bytes: u64,
+        allocated_bytes: Option<u64>,
         modified_ts: i64,
         category: &str,
         is_folder: bool,
@@ -83,7 +87,13 @@ impl Entry {
             modified_utc,
             category: category.to_string(),
             kind: if is_folder { "folder" } else { "file" },
+            group: None,
         }
+    }
+
+    pub fn in_group(mut self, group: u32) -> Self {
+        self.group = Some(group);
+        self
     }
 }
 
@@ -108,12 +118,6 @@ pub fn category_of_path(path: &Path) -> String {
     ))
 }
 
-/// Space a file of `size` bytes takes in clusters of 4 KB. The real value is only known to the
-/// index; a copy found by the duplicate finder is read from the disk, which does not say it.
-pub fn estimated_allocated(size: u64) -> u64 {
-    size.div_ceil(4096).saturating_mul(4096)
-}
-
 /// One node of the index as a row.
 pub fn entry_of(tree: &ScanTree, id: u32) -> Entry {
     let is_folder = tree.kind_of(id) != NodeKind::File;
@@ -121,7 +125,7 @@ pub fn entry_of(tree: &ScanTree, id: u32) -> Entry {
         tree.reconstruct_path(id).to_string_lossy().into_owned(),
         tree.node_name(id).to_string(),
         tree.logical_size[id as usize],
-        tree.allocated_size[id as usize],
+        Some(tree.allocated_size[id as usize]),
         tree.last_write_ts_of(id),
         &category_id(tree.type_cat_of(id)),
         is_folder,
@@ -129,21 +133,30 @@ pub fn entry_of(tree: &ScanTree, id: u32) -> Entry {
 }
 
 pub fn to_csv(entries: &[Entry]) -> String {
+    let grouped = entries.iter().any(|e| e.group.is_some());
     let mut out = String::with_capacity(96 * entries.len() + 128);
     out.push_str(HEADER);
+    if grouped {
+        out.push_str(",group");
+    }
     out.push_str("\r\n");
     for e in entries {
         let modified = e.modified_utc.replace('T', " ").replace('Z', "");
+        let allocated = e.allocated_bytes.map(|b| b.to_string()).unwrap_or_default();
         out.push_str(&format!(
-            "{},{},{},{},{},{},{}\r\n",
+            "{},{},{},{},{},{},{}",
             cell(&e.path),
             cell(&e.name),
             e.size_bytes,
-            e.allocated_bytes,
+            allocated,
             modified,
             e.category,
             e.kind
         ));
+        if let Some(g) = e.group {
+            out.push_str(&format!(",{g}"));
+        }
+        out.push_str("\r\n");
     }
     out
 }
@@ -201,12 +214,20 @@ mod tests {
                 "C:\\Música\\canción, ñandú.mp3".into(),
                 "canción, ñandú.mp3".into(),
                 10,
-                4096,
+                Some(4096),
                 1_767_225_600,
                 "audio",
                 false,
             ),
-            Entry::new("=HYPERLINK(1)".into(), "x".into(), 0, 0, 0, "other", true),
+            Entry::new(
+                "=HYPERLINK(1)".into(),
+                "x".into(),
+                0,
+                None,
+                0,
+                "other",
+                true,
+            ),
         ]
     }
 
@@ -226,7 +247,31 @@ mod tests {
             "\"C:\\Música\\canción, ñandú.mp3\",\"canción, ñandú.mp3\",10,4096,2026-01-01 00:00:00,audio,file"
         );
         // A cell that a spreadsheet could take for a formula is neutralised.
-        assert!(lines[2].starts_with("'=HYPERLINK(1),x,0,0,,other,folder"));
+        assert!(lines[2].starts_with("'=HYPERLINK(1),x,0,,,other,folder"));
+    }
+
+    #[test]
+    fn duplicates_add_the_group_after_the_seven_columns_and_an_unknown_size_is_empty() {
+        let rows: Vec<Entry> = sample()
+            .into_iter()
+            .enumerate()
+            .map(|(i, e)| e.in_group(i as u32 + 1))
+            .collect();
+        let csv = to_csv(&rows);
+        let lines: Vec<&str> = csv.lines().collect();
+        assert_eq!(lines[0], format!("{HEADER},group"));
+        assert!(lines[1].ends_with(",audio,file,1"));
+        assert_eq!(lines[2], "'=HYPERLINK(1),x,0,,,other,folder,2");
+        let json: serde_json::Value = serde_json::from_str(&to_json(&rows)).unwrap();
+        assert_eq!(json[0]["group"], 1);
+        assert!(json[1]["allocatedBytes"].is_null());
+        // The other exports have no group at all.
+        assert!(!to_csv(&sample()).lines().next().unwrap().contains("group"));
+        assert!(
+            serde_json::from_str::<serde_json::Value>(&to_json(&sample())).unwrap()[0]
+                .get("group")
+                .is_none()
+        );
     }
 
     #[test]

@@ -506,7 +506,7 @@ pub(crate) fn export_entries(
                 r.full_path,
                 r.name,
                 r.logical_bytes,
-                r.allocated_bytes,
+                Some(r.allocated_bytes),
                 r.last_write_ts,
                 &r.type_cat,
                 r.kind == "dir" || r.kind == "junction",

@@ -54,7 +54,7 @@ export function SearchActionBar({
           <ShieldPlus size={13} className="text-accent" />
           {t("search.action.protect")}
         </Button>
-        <ExportButtons source={exportSource} disabled={busy} onMessage={onMessage} />
+        <ExportButtons selection source={exportSource} disabled={busy} onMessage={onMessage} />
         <Button size="sm" variant="danger" disabled={busy || deletable === 0} onClick={onDelete}>
           <Trash2 size={13} />
           {t("search.action.delete", { count: deletable })}

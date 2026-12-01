@@ -1,6 +1,7 @@
 //! `scan` and `duplicates`.
 
 use serde::Serialize;
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use super::args::{DuplicatesArgs, ScanArgs};
@@ -32,6 +33,12 @@ struct ScanReport<'a> {
     file_count: u64,
     entries: &'a [Entry],
     exported_to: Option<String>,
+}
+
+/// Size on disk of a path according to the index in memory.
+fn index_allocated(tree: &ScanTree, path: &Path) -> Option<u64> {
+    tree.find_node_by_path(path)
+        .map(|n| tree.allocated_size[n as usize])
 }
 
 fn hidden() -> NodeFlags {
@@ -157,7 +164,11 @@ pub fn scan(args: &ScanArgs) -> Result<i32, Failure> {
         );
         for e in &entries {
             let mark = if e.kind == "folder" { "\\" } else { "" };
-            println!("{:>10}  {}{mark}", human_bytes(e.allocated_bytes), e.path);
+            println!(
+                "{:>10}  {}{mark}",
+                human_bytes(e.allocated_bytes.unwrap_or(0)),
+                e.path
+            );
         }
         if let Some(path) = exported_to {
             println!("{}", crate::t!("cli.exported", path = path));
@@ -209,12 +220,13 @@ fn modified_utc(filetime: u64) -> String {
         .unwrap_or_default()
 }
 
-/// One row per copy, with the same columns as every other export.
-pub fn group_entries(groups: &[Group]) -> Vec<Entry> {
+/// One row per copy, with the columns of every export and the group. `allocated` is what the
+/// index or the system says of a path; `None` when it does not say.
+pub fn group_entries(groups: &[Group], allocated: &dyn Fn(&Path) -> Option<u64>) -> Vec<Entry> {
     groups
         .iter()
-        .flat_map(|g| &g.members)
-        .map(|m| {
+        .flat_map(|g| g.members.iter().map(move |m| (g.id + 1, m)))
+        .map(|(group, m)| {
             let name = m
                 .path
                 .file_name()
@@ -224,11 +236,12 @@ pub fn group_entries(groups: &[Group]) -> Vec<Entry> {
                 m.path.to_string_lossy().into_owned(),
                 name,
                 m.facts.size,
-                export::estimated_allocated(m.facts.size),
+                allocated(&m.path),
                 unix_seconds(m.facts.modified),
                 &export::category_of_path(&m.path),
                 false,
             )
+            .in_group(group)
         })
         .collect()
 }
@@ -263,7 +276,11 @@ pub fn duplicates(args: &DuplicatesArgs) -> Result<i32, Failure> {
         return Err(Failure::error(crate::msg!("cli.error.cancelled")));
     };
     let exported_to = match &export_to {
-        Some((path, format)) => Some(write_export(path, *format, &group_entries(&found.groups))?),
+        Some((path, format)) => Some(write_export(
+            path,
+            *format,
+            &group_entries(&found.groups, &|p| index_allocated(&tree, p)),
+        )?),
         None => None,
     };
     let wasted: u64 = found.groups.iter().map(Group::wasted).sum();
@@ -411,8 +428,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!(found.groups.len(), 1);
-        let rows = group_entries(&found.groups);
+        let rows = group_entries(&found.groups, &|p| index_allocated(&tree, p));
         assert_eq!(rows.len(), 2);
+        assert!(rows
+            .iter()
+            .all(|r| r.group == Some(1) && r.allocated_bytes.is_some()));
+        let unknown = group_entries(&found.groups, &|_| None);
+        assert!(unknown.iter().all(|r| r.allocated_bytes.is_none()));
         assert!(rows
             .iter()
             .all(|r| r.size_bytes == 100_000 && r.kind == "file"));
@@ -439,5 +461,67 @@ mod tests {
         let again = scan(&args);
         assert_eq!(again.err().map(|f| f.code), Some(super::super::USAGE));
         assert_eq!(std::fs::read(&file).unwrap(), text);
+    }
+
+    #[test]
+    fn the_json_reports_are_valid_and_keep_their_fields() {
+        let dir = fixture();
+        let tree = tree_of(dir.path());
+        let entries = list_entries(&tree, 0, 1, 0, None);
+        let scan = serde_json::to_string_pretty(&ScanReport {
+            schema_version: SCHEMA,
+            command: "scan",
+            target: "T".into(),
+            source: "scan",
+            partial: false,
+            access_denied: 0,
+            total_bytes: 1,
+            allocated_bytes: 2,
+            file_count: 3,
+            entries: &entries,
+            exported_to: None,
+        })
+        .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&scan).unwrap();
+        for key in [
+            "schemaVersion",
+            "command",
+            "target",
+            "source",
+            "partial",
+            "accessDenied",
+            "totalBytes",
+            "allocatedBytes",
+            "fileCount",
+            "entries",
+            "exportedTo",
+        ] {
+            assert!(v.get(key).is_some(), "{key}");
+        }
+        assert_eq!(v["entries"][0]["name"], "big.bin");
+        let dup = serde_json::to_string(&DuplicatesReport {
+            schema_version: SCHEMA,
+            command: "duplicates",
+            target: "T".into(),
+            source: "index",
+            partial: false,
+            unreadable: 0,
+            wasted_bytes: 5,
+            groups: vec![DuplicateGroup {
+                id: 1,
+                size_bytes: 5,
+                wasted_bytes: 5,
+                members: vec![DuplicateMember {
+                    path: r"C:\a".into(),
+                    modified_utc: modified_utc(133_000_000_000_000_000),
+                    hard_links: 1,
+                }],
+            }],
+            exported_to: None,
+        })
+        .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&dup).unwrap();
+        assert_eq!(v["groups"][0]["members"][0]["hardLinks"], 1);
+        assert_eq!(v["wastedBytes"], 5);
     }
 }

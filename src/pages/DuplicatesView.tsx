@@ -1,4 +1,4 @@
-import { CopyCheck, Link2, Trash2 } from "lucide-react";
+import { CopyCheck, Download, Link2, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CleanupModal } from "../components/CleanupModal";
@@ -23,6 +23,7 @@ import {
 } from "../lib/duplicateSelect";
 import { formatBytes } from "../lib/format";
 import { type DriveInfo, type ScanProgress, api } from "../lib/ipc";
+import { duplicatesApi } from "../lib/ipcDuplicates";
 import { tx } from "../lib/messages";
 
 const RULES: KeepRule[] = ["newest", "oldest", "shortest"];
@@ -61,6 +62,16 @@ export function DuplicatesView({ drives, onToast }: DuplicatesViewProps) {
         if (dir) setChosen(keepInFolder(groups, dir));
       })
       .catch((e) => setError(String(e)));
+
+  const exportGroups = () => {
+    if (!result) return;
+    duplicatesApi
+      .exportCsv(result.scanId)
+      .then((path) => {
+        if (path) onToast(t("duplicates.exported", { path }));
+      })
+      .catch((e) => setError(String(e)));
+  };
 
   return (
     <div className="sc-stagger flex flex-col gap-4">
@@ -118,10 +129,26 @@ export function DuplicatesView({ drives, onToast }: DuplicatesViewProps) {
                 t("duplicates.truncated", { shown: groups.length })}{" "}
               {result.unreadable > 0 && t("duplicates.unreadable", { count: result.unreadable })}
             </div>
-            <ExportButtons
-              source={{ kind: "duplicates", scanId: result.scanId }}
-              onMessage={onToast}
-            />
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button size="sm" onClick={exportGroups}>
+                <Download size={13} aria-hidden="true" />
+                {t("duplicates.export")}
+              </Button>
+              <ExportButtons
+                source={{ kind: "duplicates", scanId: result.scanId, selection: null }}
+                onMessage={onToast}
+              />
+              <ExportButtons
+                selection
+                disabled={selected.count === 0}
+                source={{
+                  kind: "duplicates",
+                  scanId: result.scanId,
+                  selection: toSelection(groups, chosen),
+                }}
+                onMessage={onToast}
+              />
+            </div>
           </div>
 
           <fieldset className="m-0 p-0 border-0 flex items-center flex-wrap gap-2">

@@ -28,8 +28,8 @@ ScanCleaner.exe --help
 | `--dry-run` | `clean` only lists what it would delete. |
 | `--yes` | `clean` really deletes. |
 
-`<drive|folder>` is a local drive (`C:` or `C:\`) or an existing local folder. Network paths (`\server\share`),
-device paths (`\.\`, `\?\`), `..` and links to other places are refused (exit 3).
+`<drive>` or `<folder>` is a local drive (`C:` or `C:\`) or an existing local folder. Network paths (`\\server\share`),
+device paths (`\\.\`, `\\?\`), any `..` component and links to other places are refused (exit 3).
 
 ### scan
 
@@ -46,6 +46,10 @@ ScanCleaner.exe scan C:\Projects --json > projects.json
 JSON (`schemaVersion` 1): `command`, `target`, `source` (`index` or `scan`), `partial`, `accessDenied`,
 `totalBytes`, `allocatedBytes`, `fileCount`, `entries[]`, `exportedTo`.
 
+`accessDenied` counts only the unreadable folders under the folder asked for, and only those that the
+data in use remembers: a scan lists them all; a saved index may not keep that list, so a folder
+read from the index is reported as complete even if the drive has unreadable folders elsewhere.
+
 ### duplicates
 
 Finds files with the same content under a folder (same engine as the Duplicates view: sizes, partial
@@ -57,7 +61,9 @@ ScanCleaner.exe duplicates D:\Photos --min-size 1MB --export copies.csv
 
 JSON: `command`, `target`, `source`, `partial`, `unreadable`, `wastedBytes`, `groups[]` (`id`, `sizeBytes`,
 `wastedBytes`, `members[]` with `path`, `modifiedUtc`, `hardLinks`), `exportedTo`. A file with
-`--export` holds one row per copy with the common columns below.
+`--export` holds one row per copy with the common columns below plus a last column `group` (CSV) or field
+`group` (JSON), the number of the group, so the copies of each group can be told apart. Only the exports
+of duplicates have it.
 
 ### clean
 
@@ -68,8 +74,10 @@ Runs a profile of the scheduled cleanup.
 - `--dry-run` always wins over `--yes`.
 - With `--yes` it runs like the Task Scheduler would: same conditions (battery, idle, free space,
   waiting limit), protections, rules and log; if the app is open the run is delegated to it. The
-  profile must exist, be valid, be on and not paused, and the scheduled cleanup must be enabled
-  (otherwise exit 1; use `--dry-run`). A game running postpones the run (exit 2). A toast like the
+  profile must exist, be valid, be on and not paused, and the scheduled cleanup must be enabled.
+  This is deliberate: a profile that is off, paused, or with the scheduled cleanup disabled is **not**
+  run from the command line either (exit 1, nothing deleted); turn it on in the app, or use `--dry-run`
+  to see what it would do. A game running postpones the run (exit 2). A toast like the
   scheduled one may be shown.
 - An unknown or invalid profile is an argument error (exit 3) and nothing is deleted.
 
@@ -81,6 +89,9 @@ ScanCleaner.exe clean --profile mantenimiento-semanal --json
 
 ## Exported columns
 
+In the app, the Duplicates view keeps its "Export to CSV" button (one line per copy with the group and the
+hard links) and adds CSV and JSON of all the copies, or only the marked ones.
+
 CSV and JSON have the same seven fields (`--export`, and Export in the app for the Explorer view,
 search results and duplicates):
 
@@ -89,7 +100,7 @@ search results and duplicates):
 | `path` | `path` | Full path. |
 | `name` | `name` | File or folder name. |
 | `size_bytes` | `sizeBytes` | Size. |
-| `allocated_bytes` | `allocatedBytes` | Size on disk (an estimate in 4 KB clusters for the copies of `duplicates`). |
+| `allocated_bytes` | `allocatedBytes` | Size on disk. In the exports of duplicates it is what the index knows; empty in CSV and `null` in JSON when it is not known (it is never estimated). |
 | `modified_utc` | `modifiedUtc` | UTC: `2026-01-31 14:05:00` in CSV, `2026-01-31T14:05:00Z` in JSON; empty if unknown. |
 | `category` | `category` | `video`, `image`, `audio`, `documents`, `archives`, `executables`, `code`, `other`. |
 | `type` | `type` | `folder` or `file`. |

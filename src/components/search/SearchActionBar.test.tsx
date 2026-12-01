@@ -79,7 +79,8 @@ describe("SearchActionBar", () => {
     );
     // Exporting what is protected is harmless.
     expect(
-      (screen.getByRole("button", { name: /Exportar CSV/ }) as HTMLButtonElement).disabled,
+      (screen.getByRole("button", { name: /Exportar selección CSV/ }) as HTMLButtonElement)
+        .disabled,
     ).toBe(false);
   });
 

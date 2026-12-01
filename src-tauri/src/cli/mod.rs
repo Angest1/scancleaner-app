@@ -79,11 +79,19 @@ pub fn try_run(args: &[String]) -> Option<i32> {
     }
     console::attach();
     i18n::set_language(i18n::SYSTEM);
+    let code = run_args(args);
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+    Some(code)
+}
+
+/// Parses, runs and reports to the user; returns the exit code.
+fn run_args(args: &[String]) -> i32 {
     let result = match parse(args) {
         Ok(command) => dispatch(&command),
         Err(message) => Err(Failure::usage(message)),
     };
-    let code = match result {
+    match result {
         Ok(code) => code,
         Err(failure) => {
             eprintln!("{}", i18n::resolve(&failure.message));
@@ -92,8 +100,49 @@ pub fn try_run(args: &[String]) -> Option<i32> {
             }
             failure.code
         }
-    };
-    use std::io::Write;
-    let _ = std::io::stdout().flush();
-    Some(code)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(args: &[&str]) -> i32 {
+        run_args(&args.iter().map(|s| (*s).to_string()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn a_word_that_is_not_ours_leaves_the_start_to_the_window() {
+        assert_eq!(try_run(&["--background".to_string()]), None);
+        assert_eq!(try_run(&[]), None);
+    }
+
+    #[test]
+    fn exit_codes_0_1_and_3() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let folder = dir.path().to_string_lossy().into_owned();
+        std::fs::write(dir.path().join("a.txt"), "x").unwrap();
+        assert_eq!(run(&["--version"]), OK);
+        assert_eq!(run(&["--help"]), OK);
+        assert_eq!(run(&["scan", &folder, "--json"]), OK);
+        // Invalid arguments.
+        assert_eq!(run(&["scan"]), USAGE);
+        assert_eq!(run(&["scan", &folder, "--nope"]), USAGE);
+        assert_eq!(run(&["scan", &format!(r"{folder}\missing")]), USAGE);
+        assert_eq!(run(&["duplicates", &folder, "--top", "1"]), USAGE);
+        assert_eq!(run(&["clean", "--profile", "no/such"]), USAGE);
+        let taken = dir.path().join("out.json");
+        std::fs::write(&taken, "mine").unwrap();
+        assert_eq!(
+            run(&["scan", &folder, "--export", &taken.to_string_lossy()]),
+            USAGE
+        );
+        assert_eq!(std::fs::read_to_string(&taken).unwrap(), "mine");
+        // A name Windows cannot create passes the checks and fails when written: an error.
+        let bad = dir.path().join("a*.csv");
+        assert_eq!(
+            run(&["scan", &folder, "--export", &bad.to_string_lossy()]),
+            ERROR
+        );
+    }
 }

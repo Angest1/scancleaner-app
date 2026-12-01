@@ -13,7 +13,12 @@ export type ExportSource =
       searchId: number;
       selection: { driveRoot: string; nodeId: number }[] | null;
     }
-  | { kind: "duplicates"; scanId: number };
+  /** The copies of the duplicates view, or only the marked ones (`selection`). */
+  | {
+      kind: "duplicates";
+      scanId: number;
+      selection: { groupId: number; paths: string[] }[] | null;
+    };
 
 export const exportApi = {
   /** The path of the file written, or `null` if the user cancelled the folder dialog. */

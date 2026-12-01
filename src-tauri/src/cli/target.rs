@@ -33,6 +33,13 @@ pub fn resolve_folder(raw: &str) -> Result<PathBuf, String> {
     if text.is_empty() || text.contains('\0') {
         return Err(crate::msg!("cli.error.invalidPath", path = raw));
     }
+    // `std::path::absolute` resolves `..` by itself: it is refused before.
+    if Path::new(text)
+        .components()
+        .any(|c| matches!(c, Component::ParentDir))
+    {
+        return Err(crate::msg!("cli.error.notLocal", path = raw));
+    }
     let bytes = text.as_bytes();
     let has_drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
     // A relative path is taken from the current folder; `\\server\share`, `\\?\` and `\\.\` are not.
@@ -87,6 +94,9 @@ pub fn resolve_export(raw: &Path) -> Result<(PathBuf, crate::export::Format), St
         || text.starts_with("//")
         || text.get(2..).unwrap_or("").contains(':')
     {
+        return Err(crate::msg!("cli.error.notLocal", path = shown));
+    }
+    if raw.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err(crate::msg!("cli.error.notLocal", path = shown));
     }
     let path =
@@ -181,6 +191,16 @@ mod tests {
         ] {
             assert!(resolve_folder(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_parent_component_is_refused_even_when_the_folder_exists() {
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::create_dir(dir.path().join("sub")).unwrap();
+        let tricky = format!(r"{}\sub\..", dir.path().display());
+        assert!(resolve_folder(&tricky).is_err());
+        let export = format!(r"{}\sub\..\a.csv", dir.path().display());
+        assert!(resolve_export(Path::new(&export)).is_err());
     }
 
     #[test]
