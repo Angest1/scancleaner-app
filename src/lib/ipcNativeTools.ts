@@ -36,7 +36,7 @@ export interface CompressProgress {
 
 export interface CompressResult {
   path: string;
-  status: "completed" | "cancelled" | "failed";
+  status: "completed" | "partial" | "cancelled" | "failed";
   detail: string | null;
   beforeBytes: number;
   /** `null` while the index has not caught up. */

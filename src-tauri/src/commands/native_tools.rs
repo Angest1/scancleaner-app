@@ -67,7 +67,7 @@ pub struct CompressProgress {
 #[serde(rename_all = "camelCase")]
 pub struct CompressResult {
     pub path: String,
-    /// `completed`, `cancelled` or `failed`.
+    /// `completed`, `partial`, `cancelled` or `failed`.
     pub status: &'static str,
     pub detail: Option<String>,
     pub before_bytes: u64,
@@ -165,7 +165,10 @@ pub fn cmd_compress_cancel(tools: State<'_, NativeToolsState>) {
 /// The size in the index now, for when the result came without it.
 #[tauri::command]
 pub fn cmd_compress_measure(path: String, state: State<'_, AppState>) -> Option<u64> {
-    index_allocated(&state, Path::new(&path))
+    // While the reconciliation is pending the index still holds the old size.
+    index_idle(&state)
+        .then(|| index_allocated(&state, Path::new(&path)))
+        .flatten()
 }
 
 fn enqueue_reconcile(queue: &Mutex<ReconciliationQueue>, dir: &Path) {
@@ -185,18 +188,23 @@ fn enqueue_reconcile(queue: &Mutex<ReconciliationQueue>, dir: &Path) {
     }
 }
 
+/// Nothing waits in the queue and nothing is syncing: the index has taken in what happened.
+fn index_idle(state: &AppState) -> bool {
+    let pending = state
+        .reconcile_queue
+        .lock()
+        .map_or(1, |q| q.pending_count());
+    let syncing = state.sync_status.lock().map_or(true, |s| s.syncing);
+    pending == 0 && !syncing
+}
+
 /// Waits until the queue is empty and nothing is syncing, or the time is up.
 fn wait_for_index(state: &AppState) -> bool {
     let deadline = Instant::now() + INDEX_WAIT;
     // The queue takes the request after its own debounce: give it the time to do so.
     std::thread::sleep(Duration::from_millis(400));
     while Instant::now() < deadline {
-        let pending = state
-            .reconcile_queue
-            .lock()
-            .map_or(1, |q| q.pending_count());
-        let syncing = state.sync_status.lock().map_or(true, |s| s.syncing);
-        if pending == 0 && !syncing {
+        if index_idle(state) {
             return true;
         }
         std::thread::sleep(Duration::from_millis(200));
@@ -289,6 +297,13 @@ pub async fn cmd_compress_execute(
     let (status, detail) = match outcome {
         RunOutcome::Completed => ("completed", None),
         RunOutcome::Cancelled => ("cancelled", None),
+        RunOutcome::Partial(code) => (
+            "partial",
+            Some(crate::msg!(
+                "errors.nativeTools.compress.exitCode",
+                code = code
+            )),
+        ),
         RunOutcome::Failed(why) => ("failed", Some(why)),
     };
     Ok(CompressResult {

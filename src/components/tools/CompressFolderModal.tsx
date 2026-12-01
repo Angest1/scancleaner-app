@@ -33,6 +33,8 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
   const [progress, setProgress] = useState<CompressProgress | null>(null);
   const [understood, setUnderstood] = useState(false);
   const [after, setAfter] = useState<number | null>(null);
+  // Closing while it runs hides the window but not the job: it stays reachable, with Cancel.
+  const [minimized, setMinimized] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -71,6 +73,7 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
 
   const run = () => {
     setStage("running");
+    setMinimized(false);
     setProgress(null);
     nativeToolsApi
       .compressExecute(path)
@@ -90,11 +93,32 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
   };
 
   const running = stage === "running";
+  if (running && minimized) {
+    return (
+      <output
+        aria-live="polite"
+        className="fixed bottom-4 right-4 z-100 flex items-center gap-3 rounded-[12px] bg-tile border border-border-default px-3.5 py-2.5 text-[12.5px] text-fg-primary"
+        style={{ boxShadow: "var(--shadow-floating)" }}
+      >
+        <span>
+          {progress?.phase === "indexing"
+            ? t("nativeTools.compress.indexing")
+            : t("nativeTools.compress.running", { time: formatSeconds(progress?.elapsedMs ?? 0) })}
+        </span>
+        <Button size="sm" onClick={() => setMinimized(false)}>
+          {t("nativeTools.compress.restore")}
+        </Button>
+        <Button size="sm" onClick={() => void nativeToolsApi.compressCancel()}>
+          {t("common.cancel")}
+        </Button>
+      </output>
+    );
+  }
   const before = result?.beforeBytes ?? preview?.allocatedBytes ?? 0;
   return (
     <Modal
       title={t("nativeTools.compress.title")}
-      onClose={running ? () => {} : onClose}
+      onClose={running ? () => setMinimized(true) : onClose}
       footer={
         stage === "preview" ? (
           <>

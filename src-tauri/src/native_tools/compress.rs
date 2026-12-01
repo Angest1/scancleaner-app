@@ -3,16 +3,23 @@
 
 use std::ffi::OsString;
 use std::os::windows::fs::MetadataExt;
+use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use windows::core::PCWSTR;
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     GetVolumeInformationW, FILE_ATTRIBUTE_ENCRYPTED, FILE_ATTRIBUTE_OFFLINE,
     FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
     FILE_ATTRIBUTE_REPARSE_POINT,
+};
+use windows::Win32::System::JobObjects::{
+    AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+    SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 
 use super::{system32_exe, CREATE_NO_WINDOW};
@@ -169,6 +176,8 @@ pub fn validate(dir: &Path, engine: &ProtectionEngine) -> Result<Candidate, Refu
     if !is_ntfs(dir) {
         return Err(Refusal::NotNtfs);
     }
+    // The whole tree is walked anyway: each entry is checked, however deep it is.
+    let ui = engine.compile_ui();
     let (mut files, mut logical_bytes) = (0u64, 0u64);
     let mut pending = vec![dir.to_path_buf()];
     while let Some(current) = pending.pop() {
@@ -180,6 +189,10 @@ pub fn validate(dir: &Path, engine: &ProtectionEngine) -> Result<Candidate, Refu
             let meta = std::fs::symlink_metadata(&path)
                 .map_err(|e| Refusal::Unreadable(format!("{}: {e}", path.display())))?;
             check_attributes(&path, meta.file_attributes())?;
+            let verdict = ui.check(&path);
+            if verdict.protected {
+                return Err(Refusal::Protected(verdict.reason.unwrap_or_default()));
+            }
             if meta.is_dir() {
                 pending.push(path);
             } else {
@@ -208,10 +221,45 @@ pub fn compact_args(dir: &Path) -> Vec<OsString> {
     ]
 }
 
+/// A job object that ends its processes when its last handle closes (also if the app dies).
+struct KillOnClose(HANDLE);
+
+impl KillOnClose {
+    fn adopt(child: &std::process::Child) -> Option<Self> {
+        unsafe {
+            let job = CreateJobObjectW(None, PCWSTR::null()).ok()?;
+            let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let set = SetInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                std::ptr::addr_of!(info).cast(),
+                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            );
+            if set.is_err() || AssignProcessToJobObject(job, HANDLE(child.as_raw_handle())).is_err()
+            {
+                let _ = CloseHandle(job);
+                return None;
+            }
+            Some(Self(job))
+        }
+    }
+}
+
+impl Drop for KillOnClose {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunOutcome {
     Completed,
     Cancelled,
+    /// The tool ended with a code other than 0: some files may have been left as they were.
+    Partial(i32),
     Failed(String),
 }
 
@@ -241,6 +289,8 @@ pub fn run(
         Ok(child) => child,
         Err(e) => return RunOutcome::Failed(crate::msg!("errors.nativeTools.openFailed", e = e)),
     };
+    // Closing the app closes the job, and Windows ends the tool with it.
+    let _job = KillOnClose::adopt(&child);
     let started = Instant::now();
     let mut last_tick = started;
     loop {
@@ -251,12 +301,7 @@ pub fn run(
         }
         match child.try_wait() {
             Ok(Some(status)) if status.success() => return RunOutcome::Completed,
-            Ok(Some(status)) => {
-                return RunOutcome::Failed(crate::msg!(
-                    "errors.nativeTools.compress.exitCode",
-                    code = status.code().unwrap_or(-1)
-                ))
-            }
+            Ok(Some(status)) => return RunOutcome::Partial(status.code().unwrap_or(-1)),
             Ok(None) => {}
             Err(e) => return RunOutcome::Failed(e.to_string()),
         }
@@ -320,6 +365,29 @@ mod tests {
             validate(&parent, &engine),
             Err(Refusal::Protected(_))
         ));
+    }
+
+    #[test]
+    fn a_secret_or_repository_deeper_than_the_protection_look_ahead_is_refused() {
+        let tmp = work();
+        for name in [".git", ".env"] {
+            let dir = tmp
+                .path()
+                .join(format!("deep-{}", name.trim_start_matches('.')));
+            let deep = dir.join("a/b/c/d/e/f/g/h");
+            fs::create_dir_all(&deep).unwrap();
+            fs::write(deep.join("ok.txt"), b"x").unwrap();
+            assert!(validate(&dir, &engine()).is_ok(), "baseline for {name}");
+            if name == ".git" {
+                fs::create_dir_all(deep.join(".git")).unwrap();
+            } else {
+                fs::write(deep.join(".env"), b"K=1").unwrap();
+            }
+            assert!(
+                matches!(validate(&dir, &engine()), Err(Refusal::Protected(_))),
+                "{name} at depth 9 must refuse the folder"
+            );
+        }
     }
 
     #[test]
@@ -426,8 +494,7 @@ mod tests {
         fs::write(dir.join("a.txt"), vec![b'a'; 200_000]).unwrap();
         validate(&dir, &engine()).unwrap();
         let root = super::super::system_root();
-        let mut ticks = 0;
-        let outcome = run(&root, &dir, &AtomicBool::new(false), &mut |_| ticks += 1);
+        let outcome = run(&root, &dir, &AtomicBool::new(false), &mut |_| {});
         assert_eq!(outcome, RunOutcome::Completed);
         assert_eq!(fs::read(dir.join("a.txt")).unwrap().len(), 200_000);
         let outcome = run(&root, &dir, &AtomicBool::new(true), &mut |_| {});

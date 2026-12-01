@@ -2663,8 +2663,10 @@
       "status": {
         "completed": "Compression finished.",
         "cancelled": "Compression cancelled.",
-        "failed": "Compression failed."
-      }
+        "failed": "Compression failed.",
+        "partial": "Compression finished with some files left as they were."
+      },
+      "restore": "Show"
     }
   }
 }
