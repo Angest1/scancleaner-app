@@ -5,7 +5,7 @@ use rayon::prelude::*;
 use std::cmp::Ordering;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
-use super::matcher::{cmp_names_ci, name_prefix};
+use super::matcher::{cmp_names_ci, folder_name_key, name_key};
 use super::pathmask::PathMasks;
 use super::query::{CompiledQuery, KindFilter, SearchQuery, SortKey, SortSpec};
 use crate::scanner::model::{NodeFlags, NodeId, NodeKind, ScanTree, NONE_NODE};
@@ -136,6 +136,7 @@ fn scan_chunk(
     let mut out = Vec::new();
     let mut path = PathBuilder::default();
     let mut scratch = Vec::new();
+    let matcher = q.name.clone();
     let wants_path = !q.path_include.is_empty() || !q.path_exclude.is_empty();
     for idx in start..end {
         let flags = tree.flags[idx];
@@ -187,7 +188,7 @@ fn scan_chunk(
             }
         }
         let name = tree.node_name(idx as NodeId);
-        if let Some(matcher) = &q.name {
+        if let Some(matcher) = &matcher {
             if !matcher.is_match(name) {
                 continue;
             }
@@ -343,11 +344,9 @@ fn sort_rows(trees: &[&ScanTree], rows: &mut Vec<Hit>, sort: SortSpec) {
         SortKey::Name => {
             let name = |h: &Hit| trees[h.volume as usize].node_name(h.node);
             // The first bytes of the name settle most pairs without going to the name pool.
-            let mut keyed: Vec<(u64, Hit)> = rows
-                .par_iter()
-                .map(|h| (name_prefix(name(h)), *h))
-                .collect();
-            let cmp = |a: &(u64, Hit), b: &(u64, Hit)| {
+            let mut keyed: Vec<(u128, Hit)> =
+                rows.par_iter().map(|h| (name_key(name(h)), *h)).collect();
+            let cmp = |a: &(u128, Hit), b: &(u128, Hit)| {
                 let by_name =
                     a.0.cmp(&b.0)
                         .then_with(|| cmp_names_ci(name(&a.1), name(&b.1)));
@@ -357,19 +356,72 @@ fn sort_rows(trees: &[&ScanTree], rows: &mut Vec<Hit>, sort: SortSpec) {
             *rows = keyed.into_iter().map(|(_, h)| h).collect();
         }
         SortKey::Path => {
-            let mut keyed: Vec<(String, Hit)> = rows
+            // By folder, then by name: the folders are ordered once by their path and every row
+            // only carries the position of its folder, so no path is built per row.
+            let ranks = folder_ranks(trees, rows);
+            let name = |h: &Hit| trees[h.volume as usize].node_name(h.node);
+            let mut keyed: Vec<(u128, Hit)> = rows
                 .par_iter()
-                .map_init(PathBuilder::default, |b, h| {
-                    let t = trees[h.volume as usize];
-                    (b.build(t, h.node).to_lowercase(), *h)
+                .map(|h| {
+                    let parent = trees[h.volume as usize].parent[h.node as usize];
+                    let rank = ranks[h.volume as usize]
+                        .get(parent as usize)
+                        .copied()
+                        .unwrap_or(0);
+                    (folder_name_key(rank, name(h)), *h)
                 })
                 .collect();
-            let cmp =
-                |a: &(String, Hit), b: &(String, Hit)| flip(a.0.cmp(&b.0)).then(tie(&a.1, &b.1));
+            let cmp = |a: &(u128, Hit), b: &(u128, Hit)| {
+                // Same folder and same start of the name: the whole name decides.
+                let by_path =
+                    a.0.cmp(&b.0)
+                        .then_with(|| cmp_names_ci(name(&a.1), name(&b.1)));
+                flip(by_path).then(tie(&a.1, &b.1))
+            };
             order(&mut keyed, cmp);
             *rows = keyed.into_iter().map(|(_, h)| h).collect();
         }
     }
+}
+
+/// For each tree, the position of every folder that holds a row once the folders are put in the
+/// order of their paths (ignoring case). Folders that hold no row stay at 0.
+fn folder_ranks(trees: &[&ScanTree], rows: &[Hit]) -> Vec<Vec<u32>> {
+    // Which folders hold a row: marked in parallel, then read in order.
+    let marks: Vec<Vec<AtomicBool>> = trees
+        .iter()
+        .map(|t| (0..t.len()).map(|_| AtomicBool::new(false)).collect())
+        .collect();
+    rows.par_iter().for_each(|h| {
+        let parent = trees[h.volume as usize].parent[h.node as usize];
+        if let Some(mark) = marks[h.volume as usize].get(parent as usize) {
+            mark.store(true, AtomicOrdering::Relaxed);
+        }
+    });
+    let folders: Vec<(u16, NodeId)> = marks
+        .iter()
+        .enumerate()
+        .flat_map(|(volume, tree_marks)| {
+            tree_marks
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| m.load(AtomicOrdering::Relaxed))
+                .map(move |(folder, _)| (volume as u16, folder as NodeId))
+        })
+        .collect();
+    let mut paths: Vec<(String, (u16, NodeId))> = folders
+        .par_iter()
+        .map_init(PathBuilder::default, |b, &(volume, folder)| {
+            let path = b.build(trees[volume as usize], folder);
+            (path.to_ascii_lowercase(), (volume, folder))
+        })
+        .collect();
+    paths.par_sort_unstable();
+    let mut ranks: Vec<Vec<u32>> = trees.iter().map(|t| vec![0; t.len()]).collect();
+    for (rank, (_, (volume, folder))) in paths.iter().enumerate() {
+        ranks[*volume as usize][*folder as usize] = rank as u32;
+    }
+    ranks
 }
 
 /// Keeps the `MAX_ROWS` first by `cmp` and sorts them.

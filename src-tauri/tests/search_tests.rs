@@ -751,6 +751,43 @@ fn rows_come_sorted_by_name_size_date_and_path() {
 }
 
 #[test]
+fn sorting_by_path_groups_each_folder_and_orders_by_name_inside_it() {
+    let mut f = Fixture {
+        tree: ScanTree::new("C:\\".into(), 1, FileSystemType::Ntfs),
+    };
+    let docs = f.dir(0, "Docs");
+    let nested = f.dir(docs, "Beta");
+    let other = f.dir(0, "Apps");
+    let cat = TypeCategory::Other;
+    for (parent, name) in [
+        (docs, "zeta.txt"),
+        (docs, "Alpha.txt"),
+        (nested, "aaa.txt"),
+        (other, "mid.txt"),
+    ] {
+        f.file(parent, name, 1, NOW, cat);
+    }
+    let by_path = |descending| SearchQuery {
+        kind: KindFilter::File,
+        sort: SortSpec {
+            key: SortKey::Path,
+            descending,
+        },
+        ..name_query(".txt", NameMode::Contains)
+    };
+    // Folders in the order of their path; inside each one the files by name. The files of
+    // `Docs` stay together and do not mix with the ones of `Docs\Beta`.
+    assert_eq!(
+        f.names(&by_path(false)),
+        ["mid.txt", "Alpha.txt", "zeta.txt", "aaa.txt"]
+    );
+    assert_eq!(
+        f.names(&by_path(true)),
+        ["aaa.txt", "zeta.txt", "Alpha.txt", "mid.txt"]
+    );
+}
+
+#[test]
 fn the_list_is_capped_but_the_totals_are_not() {
     let mut f = Fixture {
         tree: ScanTree::new("C:\\".into(), 1, FileSystemType::Ntfs),

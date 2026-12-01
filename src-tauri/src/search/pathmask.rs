@@ -26,7 +26,16 @@ pub struct PathMasks {
     /// Position of each folder in `masks` and `tails`.
     slot: Vec<u32>,
     masks: Vec<u64>,
-    tails: Vec<Box<[u8]>>,
+    /// Where the tail of each folder is in `tail_bytes`.
+    tails: Vec<(u32, u32)>,
+    tail_bytes: Vec<u8>,
+}
+
+/// Buffers reused while the folders are worked out.
+#[derive(Default)]
+struct Work {
+    pending: Vec<u32>,
+    text: Vec<u8>,
 }
 
 fn is_folder(kind: NodeKind) -> bool {
@@ -54,12 +63,13 @@ impl PathMasks {
             slot: vec![NO_SLOT; tree.len()],
             masks: Vec::new(),
             tails: Vec::new(),
+            tail_bytes: Vec::new(),
         };
         me.add_root(tree);
-        let mut scratch = Vec::new();
+        let mut work = Work::default();
         for node in 1..tree.len() {
             if is_folder(NodeKind::from_u8(tree.kind[node])) && me.slot[node] == NO_SLOT {
-                me.resolve(tree, node as u32, &mut scratch)?;
+                me.resolve(tree, node as u32, &mut work)?;
             }
         }
         Some(me)
@@ -73,8 +83,17 @@ impl PathMasks {
             .fold(0u64, |m, (i, _)| m | 1 << i)
     }
 
-    fn tail_of(&self, text: &[u8]) -> Box<[u8]> {
-        text[text.len().saturating_sub(self.keep)..].into()
+    /// Keeps the tail of a path and returns where it went.
+    fn keep_tail(&mut self, text: &[u8]) -> (u32, u32) {
+        let tail = &text[text.len().saturating_sub(self.keep)..];
+        let start = self.tail_bytes.len() as u32;
+        self.tail_bytes.extend_from_slice(tail);
+        (start, tail.len() as u32)
+    }
+
+    fn tail(&self, slot: u32) -> &[u8] {
+        let (start, len) = self.tails[slot as usize];
+        &self.tail_bytes[start as usize..(start + len) as usize]
     }
 
     fn add_root(&mut self, tree: &ScanTree) {
@@ -84,7 +103,7 @@ impl PathMasks {
             .to_ascii_lowercase()
             .into_bytes();
         let mask = self.mask_of(&text);
-        let tail = self.tail_of(&text);
+        let tail = self.keep_tail(&text);
         self.slot[0] = 0;
         self.masks.push(mask);
         self.tails.push(tail);
@@ -93,30 +112,32 @@ impl PathMasks {
     /// The path of a node as its parent's tail, a separator and its name, in lowercase.
     fn join(&self, tree: &ScanTree, slot: u32, node: u32, out: &mut Vec<u8>) {
         out.clear();
-        out.extend_from_slice(&self.tails[slot as usize]);
+        out.extend_from_slice(self.tail(slot));
         out.push(b'\\');
         out.extend(tree.node_name(node).bytes().map(|b| b.to_ascii_lowercase()));
     }
 
     /// Works out a folder, and the folders above it that were not yet.
-    fn resolve(&mut self, tree: &ScanTree, node: u32, scratch: &mut Vec<u8>) -> Option<u32> {
-        let mut pending = vec![node];
+    fn resolve(&mut self, tree: &ScanTree, node: u32, work: &mut Work) -> Option<u32> {
+        work.pending.clear();
+        work.pending.push(node);
         let mut cur = tree.parent[node as usize];
         while cur != NONE_NODE && self.slot.get(cur as usize).copied() == Some(NO_SLOT) {
-            if pending.len() > MAX_DEPTH {
+            if work.pending.len() > MAX_DEPTH {
                 return None;
             }
-            pending.push(cur);
+            work.pending.push(cur);
             cur = tree.parent[cur as usize];
         }
         if cur == NONE_NODE || self.slot.get(cur as usize).copied().is_none() {
             return None;
         }
-        for &n in pending.iter().rev() {
+        for i in (0..work.pending.len()).rev() {
+            let n = work.pending[i];
             let parent = self.slot[tree.parent[n as usize] as usize];
-            self.join(tree, parent, n, scratch);
-            let mask = self.masks[parent as usize] | self.mask_of(scratch);
-            let tail = self.tail_of(scratch);
+            self.join(tree, parent, n, &mut work.text);
+            let mask = self.masks[parent as usize] | self.mask_of(&work.text);
+            let tail = self.keep_tail(&work.text);
             self.slot[n as usize] = self.masks.len() as u32;
             self.masks.push(mask);
             self.tails.push(tail);

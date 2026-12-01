@@ -72,7 +72,12 @@ fn synthetic_tree(files: usize) -> ScanTree {
         } else {
             format!("{}{d}", WORDS[rng.below(WORDS.len())])
         };
-        let id = tree.add_child(parent, &name, NodeKind::Dir, 0, 0, 0, NodeFlags::empty());
+        let flags = if d % 25 == 3 {
+            NodeFlags::HIDDEN
+        } else {
+            NodeFlags::empty()
+        };
+        let id = tree.add_child(parent, &name, NodeKind::Dir, 0, 0, 0, flags);
         dirs.push((id, depth + 1));
     }
     for f in 0..files {
@@ -82,9 +87,12 @@ fn synthetic_tree(files: usize) -> ScanTree {
         // From a few bytes to a few hundred MB, most of them small.
         let size = 1u64 << (rng.below(28) as u32);
         let ts = NOW - (rng.next() % (10 * 365 * 86_400)) as i64;
-        let flags = match rng.below(50) {
-            0 => NodeFlags::CLOUD_ONLY,
-            1 => NodeFlags::COMPRESSED,
+        let flags = match rng.below(100) {
+            0 | 1 => NodeFlags::CLOUD_ONLY,
+            2 | 3 => NodeFlags::COMPRESSED,
+            4..=6 => NodeFlags::HIDDEN,
+            7 => NodeFlags::SYSTEM,
+            8 => NodeFlags::HIDDEN | NodeFlags::SYSTEM,
             _ => NodeFlags::empty(),
         };
         let id = tree.add_child(parent, &name, NodeKind::File, size, size, ts, flags);
@@ -187,6 +195,46 @@ fn cases() -> Vec<(&'static str, SearchQuery)> {
             },
         ),
         (
+            "regex: report or invoice, digits, pdf or docx",
+            SearchQuery {
+                name: name(r"^(report|invoice)-\d+\.(pdf|docx)$", NameMode::Regex),
+                ..base()
+            },
+        ),
+        (
+            "regex (very common) e.*g",
+            SearchQuery {
+                name: name("e.*g", NameMode::Regex),
+                ..base()
+            },
+        ),
+        (
+            "hidden items only",
+            SearchQuery {
+                hidden: Some(true),
+                ..base()
+            },
+        ),
+        (
+            "hidden + system files",
+            SearchQuery {
+                hidden: Some(true),
+                system: Some(true),
+                kind: KindFilter::File,
+                ..base()
+            },
+        ),
+        (
+            "combined: regex, hidden, size, extension",
+            SearchQuery {
+                name: name(r"^(backup|data)-", NameMode::Regex),
+                hidden: Some(true),
+                min_bytes: Some(1 << 10),
+                extensions: vec!["log".into(), "tmp".into(), "bak".into()],
+                ..base()
+            },
+        ),
+        (
             "cloud files only",
             SearchQuery {
                 cloud: Some(true),
@@ -240,6 +288,10 @@ pub fn run_search_bench() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(1_000_000);
+    let runs_wanted: usize = std::env::var("SC_BENCH_RUNS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(15);
     let t0 = Instant::now();
     let tree = synthetic_tree(files);
     println!(
@@ -253,11 +305,27 @@ pub fn run_search_bench() {
     println!("| case | matches | rows | min ms | median ms | max ms |");
     println!("|---|---:|---:|---:|---:|---:|");
     let cancel = AtomicBool::new(false);
-    for (label, query) in cases() {
+    // `SC_BENCH_ONLY=text` runs the cases whose label holds the text; `SC_BENCH_REGEX=pattern`
+    // adds a regex case of your own.
+    let only = std::env::var("SC_BENCH_ONLY").ok();
+    let mut all = cases();
+    if let Ok(pattern) = std::env::var("SC_BENCH_REGEX") {
+        all.push((
+            "regex from SC_BENCH_REGEX",
+            SearchQuery {
+                name: name(&pattern, NameMode::Regex),
+                ..SearchQuery::default()
+            },
+        ));
+    }
+    for (label, query) in all {
+        if only.as_deref().is_some_and(|o| !label.contains(o)) {
+            continue;
+        }
         let mut runs: Vec<f64> = Vec::new();
         let mut shown = (0u64, 0usize);
         // One run to warm the caches, then the ones that count.
-        for i in 0..=15 {
+        for i in 0..=runs_wanted {
             let t = Instant::now();
             let compiled = query.compile(NOW).expect("valid query");
             let out = run(&[&tree], &query, &compiled, &cancel).expect("not cancelled");

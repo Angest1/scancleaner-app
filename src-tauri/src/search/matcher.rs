@@ -219,7 +219,9 @@ fn short_reason(full: &str) -> String {
     line.chars().take(120).collect()
 }
 
-#[derive(Debug)]
+/// Each task of the search clones its own: a clone has its own cache of the regex, so the
+/// threads never wait for each other on it.
+#[derive(Debug, Clone)]
 pub enum NameMatcher {
     Contains(Needle),
     Wildcard(Wildcard),
@@ -250,14 +252,27 @@ pub fn cmp_names_ci(a: &str, b: &str) -> Ordering {
         .cmp(b.bytes().map(|c| c.to_ascii_lowercase()))
 }
 
-/// The first 8 bytes of a name, lowered and packed so that comparing two of them as numbers is
-/// the same as comparing the names up to there. Equal prefixes need the full comparison.
-pub fn name_prefix(name: &str) -> u64 {
-    let mut packed = [0u8; 8];
+/// The first 16 bytes of a name, lowered and packed so that comparing two of them as numbers is
+/// the same as comparing the names up to there. Equal keys need the full comparison.
+pub fn name_key(name: &str) -> u128 {
+    let mut packed = [0u8; 16];
     for (slot, b) in packed.iter_mut().zip(name.bytes()) {
         *slot = b.to_ascii_lowercase();
     }
-    u64::from_be_bytes(packed)
+    u128::from_be_bytes(packed)
+}
+
+/// A folder's position and the first 12 bytes of a name in one number: it orders by folder and,
+/// inside a folder, like the names up to there. Equal keys need the full comparison.
+pub fn folder_name_key(folder_rank: u32, name: &str) -> u128 {
+    let mut packed = [0u8; 12];
+    for (slot, b) in packed.iter_mut().zip(name.bytes()) {
+        *slot = b.to_ascii_lowercase();
+    }
+    let mut full = [0u8; 16];
+    full[..4].copy_from_slice(&folder_rank.to_be_bytes());
+    full[4..].copy_from_slice(&packed);
+    u128::from_be_bytes(full)
 }
 
 #[cfg(test)]
@@ -374,7 +389,19 @@ mod tests {
     }
 
     #[test]
-    fn the_prefix_orders_like_the_name() {
+    fn the_folder_key_orders_by_folder_and_then_by_name() {
+        assert!(folder_name_key(1, "zzz") < folder_name_key(2, "aaa"));
+        assert!(folder_name_key(2, "Alpha") < folder_name_key(2, "beta"));
+        assert_eq!(folder_name_key(2, "ALPHA"), folder_name_key(2, "alpha"));
+        // Only the first 12 bytes count: the rest is for the full comparison.
+        assert_eq!(
+            folder_name_key(2, "report-123456.pdf"),
+            folder_name_key(2, "report-123456.txt")
+        );
+    }
+
+    #[test]
+    fn the_key_orders_like_the_name() {
         let names = [
             "a",
             "A",
@@ -382,13 +409,15 @@ mod tests {
             "abcdefgh",
             "abcdefghi",
             "abcdefgi",
+            "report-1234567.pdf",
+            "report-1234568.pdf",
             "b",
             "é",
             "zz",
         ];
         for a in names {
             for b in names {
-                let by_prefix = name_prefix(a).cmp(&name_prefix(b));
+                let by_prefix = name_key(a).cmp(&name_key(b));
                 if by_prefix != Ordering::Equal {
                     assert_eq!(by_prefix, cmp_names_ci(a, b), "{a} vs {b}");
                 }
