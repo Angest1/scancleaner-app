@@ -128,7 +128,10 @@ describe("useSearchSelection", () => {
 
   it("is settling until the rows are checked against the refreshed results", async () => {
     let finish: (rows: SearchRow[]) => void = () => {};
-    const fetchAll = () => new Promise<SearchRow[] | null>((resolve) => (finish = resolve));
+    const fetchAll = () =>
+      new Promise<SearchRow[] | null>((resolve) => {
+        finish = resolve;
+      });
     const props = { searchId: 1, generation: 0, fetchAll };
     const { result, rerender } = renderHook((p) => useSearchSelection(p), { initialProps: props });
     act(() => result.current.toggle(row(1)));
