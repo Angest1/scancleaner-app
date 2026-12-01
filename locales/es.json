@@ -859,7 +859,27 @@
     },
     "taskScheduler": "Programador de tareas: {e}",
     "taskSchedulerThread": "El hilo del Programador de tareas falló.",
-    "unknown": "error desconocido"
+    "unknown": "error desconocido",
+    "nativeTools": {
+      "toolMissing": "No se encontró la herramienta de Windows {tool}.",
+      "openFailed": "No se pudo abrir la herramienta: {e}",
+      "compress": {
+        "needsConfirmation": "Comprimir necesita confirmación.",
+        "busy": "Ya hay otra compresión en curso.",
+        "notAbsolute": "Elige una carpeta con ruta completa en una unidad local.",
+        "missing": "La carpeta no existe.",
+        "notDirectory": "No es una carpeta.",
+        "driveRoot": "No se puede comprimir una unidad entera.",
+        "systemFolder": "Windows, Program Files y ProgramData no se comprimen.",
+        "protected": "Esta carpeta está protegida o contiene elementos protegidos: {reason}",
+        "notNtfs": "Solo se pueden comprimir unidades NTFS.",
+        "reparse": "La carpeta contiene un enlace, una unión o un archivo ya comprimido ({path}), así que no se comprime.",
+        "cloud": "La carpeta contiene archivos en la nube sin descargar ({path}); comprimir los descargaría.",
+        "encrypted": "La carpeta contiene un archivo cifrado ({path}), así que no se comprime.",
+        "unreadable": "No se pudo leer la carpeta: {e}",
+        "exitCode": "La herramienta terminó con el código {code}."
+      }
+    }
   },
   "explorer": {
     "analysisPanel": "Panel de análisis",
@@ -1657,7 +1677,8 @@
     "scanning": "Escaneando {scanningDrive}",
     "settings": "Ajustes",
     "sidebar": "Barra lateral de navegación",
-    "system": "Sistema"
+    "system": "Sistema",
+    "windowsTools": "Herramientas de Windows"
   },
   "preinstalled": {
     "all": "Todos",
@@ -2577,6 +2598,74 @@
     "others_other": "Otros ({count} elementos)",
     "protectPath": "Proteger esta ruta",
     "protected": "Protegida: {reason}",
-    "sendToCleanup": "Enviar a Limpieza segura"
+    "sendToCleanup": "Enviar a Limpieza segura",
+    "compressFolder": "Comprimir carpeta"
+  },
+  "nativeTools": {
+    "title": "Herramientas de Windows",
+    "subtitle": "Lo que ocupa espacio y solo Windows puede gestionar. ScanCleaner lee el estado y abre la herramienta; nunca borra copias shadow, puntos de restauración ni Windows.old.",
+    "refresh": "Actualizar",
+    "reading": "Leyendo...",
+    "unavailable": "No disponible",
+    "needsAdmin": "Requiere permisos",
+    "riskLabel": "Riesgo:",
+    "openCleanmgr": "Abrir el Liberador de espacio",
+    "shadow": {
+      "title": "Puntos de restauración y copias shadow",
+      "count_one": "{count} volumen",
+      "count_other": "{count} volúmenes",
+      "explanation": "Windows guarda versiones anteriores de tus archivos y puntos de restauración en un área reservada de cada unidad. Leer el espacio que usan requiere permisos de administrador.",
+      "risk": "Borrar los puntos de restauración quita tu vía de vuelta tras una actualización o un controlador fallido. ScanCleaner no los borra ni cambia la protección del sistema.",
+      "none": "Windows no informa de espacio reservado para copias shadow.",
+      "entry": "{drive}: {used} usados, máximo {max}",
+      "noDrive": "Volumen sin letra",
+      "unlimited": "sin límite",
+      "openProtection": "Abrir Protección del sistema",
+      "howTo": "Para liberar espacio: abre el Liberador de espacio, elige \"Limpiar archivos del sistema\", luego la pestaña \"Más opciones\" y \"Limpiar\" en Restaurar sistema y Instantáneas."
+    },
+    "windowsOld": {
+      "title": "Windows.old e instalaciones anteriores",
+      "absent": "No existe",
+      "sizeUnknown": "Existe, tamaño sin indexar",
+      "explanation": "Tras una actualización grande de Windows se conserva la instalación anterior durante un tiempo para poder volver. Windows la elimina solo pasados unos días.",
+      "risk": "No la borres a mano: contiene archivos del sistema que solo Windows puede quitar de forma segura. Usa Configuración > Almacenamiento > Archivos temporales.",
+      "openSettings": "Abrir Configuración de almacenamiento"
+    },
+    "compactOs": {
+      "title": "Compresión NTFS y CompactOS",
+      "read": "Leído",
+      "toolSays": "Windows indica:",
+      "explanation": "Windows puede comprimir archivos del sistema (CompactOS) y tú puedes comprimir carpetas que casi no usas. El resultado son los mismos archivos ocupando menos.",
+      "risk": "Los archivos comprimidos gastan más CPU al leerse y el ahorro es variable. No se recomienda para juegos ni carpetas de uso diario.",
+      "folderHint": "Para comprimir una carpeta, haz clic derecho sobre ella en el treemap del Explorador y elige \"Comprimir carpeta\"."
+    },
+    "cleanmgr": {
+      "title": "Liberador de espacio clásico",
+      "status": "Disponible",
+      "explanation": "La herramienta de limpieza de disco de Windows quita temporales, actualizaciones antiguas y archivos del sistema que ScanCleaner no toca.",
+      "risk": "Revisa cada casilla antes de limpiar: es una herramienta de Windows y pide su propia confirmación."
+    },
+    "compress": {
+      "title": "Comprimir carpeta",
+      "confirm": "Comprimir",
+      "checking": "Comprobando la carpeta en el disco...",
+      "summary_one": "{count} archivo, {size} en el disco ahora. Los archivos se comprimen en su sitio con LZX.",
+      "summary_other": "{count} archivos, {size} en el disco ahora. Los archivos se comprimen en su sitio con LZX.",
+      "tradeoff": "Los archivos comprimidos gastan más CPU al leerse y el ahorro varía según el tipo de archivo. Puedes cancelar mientras se ejecuta; lo ya comprimido se queda comprimido.",
+      "understood": "Entiendo el compromiso y quiero comprimir esta carpeta",
+      "running": "Comprimiendo... {time}",
+      "before": "En el disco antes",
+      "after": "En el disco después",
+      "status": {
+        "completed": "Compresión terminada.",
+        "cancelled": "Compresión cancelada.",
+        "failed": "La compresión falló.",
+        "partial": "La compresión terminó dejando algunos archivos como estaban."
+      },
+      "restore": "Mostrar",
+      "measuring": "Midiendo el tamaño real...",
+      "sizeUnavailable": "no disponible",
+      "indexNote": "El resto de la app puede mostrar menos tamaño del real en esta carpeta."
+    }
   }
 }

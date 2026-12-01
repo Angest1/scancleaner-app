@@ -859,7 +859,27 @@
     },
     "taskScheduler": "Task Scheduler: {e}",
     "taskSchedulerThread": "The Task Scheduler thread failed.",
-    "unknown": "unknown error"
+    "unknown": "unknown error",
+    "nativeTools": {
+      "toolMissing": "The Windows tool {tool} was not found.",
+      "openFailed": "Could not open the tool: {e}",
+      "compress": {
+        "needsConfirmation": "Compressing needs confirmation.",
+        "busy": "Another compression is already running.",
+        "notAbsolute": "Choose a folder with a full path on a local drive.",
+        "missing": "The folder does not exist.",
+        "notDirectory": "It is not a folder.",
+        "driveRoot": "A whole drive cannot be compressed.",
+        "systemFolder": "Windows, Program Files and ProgramData are not compressed.",
+        "protected": "This folder is protected or contains protected items: {reason}",
+        "notNtfs": "Only NTFS drives can be compressed.",
+        "reparse": "The folder contains a link, junction or already compressed file ({path}), so it is not compressed.",
+        "cloud": "The folder contains cloud files that are not downloaded ({path}); compressing would download them.",
+        "encrypted": "The folder contains an encrypted file ({path}), so it is not compressed.",
+        "unreadable": "The folder could not be read: {e}",
+        "exitCode": "The tool ended with code {code}."
+      }
+    }
   },
   "explorer": {
     "analysisPanel": "Analysis panel",
@@ -1657,7 +1677,8 @@
     "scanning": "Scanning {scanningDrive}",
     "settings": "Settings",
     "sidebar": "Navigation sidebar",
-    "system": "System"
+    "system": "System",
+    "windowsTools": "Windows tools"
   },
   "preinstalled": {
     "all": "All",
@@ -2577,6 +2598,74 @@
     "others_other": "Others ({count} items)",
     "protectPath": "Protect this path",
     "protected": "Protected: {reason}",
-    "sendToCleanup": "Send to Safe Cleanup"
+    "sendToCleanup": "Send to Safe Cleanup",
+    "compressFolder": "Compress folder"
+  },
+  "nativeTools": {
+    "title": "Windows tools",
+    "subtitle": "What takes space and only Windows can manage. ScanCleaner reads the state and opens the tool; it never deletes shadow copies, restore points or Windows.old.",
+    "refresh": "Refresh",
+    "reading": "Reading...",
+    "unavailable": "Not available",
+    "needsAdmin": "Requires permissions",
+    "riskLabel": "Risk:",
+    "openCleanmgr": "Open Disk Cleanup",
+    "shadow": {
+      "title": "Restore points and shadow copies",
+      "count_one": "{count} volume",
+      "count_other": "{count} volumes",
+      "explanation": "Windows keeps previous versions of your files and restore points in a reserved area of each drive. Reading the space they use needs administrator permissions.",
+      "risk": "Deleting restore points removes your way back after a failed update or driver. ScanCleaner does not delete them or change the system protection.",
+      "none": "Windows reports no space reserved for shadow copies.",
+      "entry": "{drive}: {used} used, maximum {max}",
+      "noDrive": "Volume without a letter",
+      "unlimited": "unlimited",
+      "openProtection": "Open System Protection",
+      "howTo": "To free space: open Disk Cleanup, choose \"Clean up system files\", then the \"More Options\" tab and \"Clean up\" under System Restore and Shadow Copies."
+    },
+    "windowsOld": {
+      "title": "Windows.old and previous installations",
+      "absent": "Not present",
+      "sizeUnknown": "Present, size not indexed",
+      "explanation": "After a major Windows update the previous installation is kept for a while so you can go back. Windows removes it by itself after some days.",
+      "risk": "Do not delete it by hand: it contains system files that only Windows can remove safely. Use Settings > Storage > Temporary files.",
+      "openSettings": "Open Storage settings"
+    },
+    "compactOs": {
+      "title": "NTFS compression and CompactOS",
+      "read": "Read",
+      "toolSays": "Windows says:",
+      "explanation": "Windows can compress system files (CompactOS) and you can compress folders you rarely use. The result is the same files using less space.",
+      "risk": "Compressed files use more CPU when they are read and the savings vary. It is not recommended for games or folders you use every day.",
+      "folderHint": "To compress a folder, right-click it in the treemap of the Explorer and choose \"Compress folder\"."
+    },
+    "cleanmgr": {
+      "title": "Classic Disk Cleanup",
+      "status": "Available",
+      "explanation": "The disk cleanup tool of Windows removes temporary files, old updates and system files that ScanCleaner does not touch.",
+      "risk": "Review each box before cleaning: it is a Windows tool and it asks for its own confirmation."
+    },
+    "compress": {
+      "title": "Compress folder",
+      "confirm": "Compress",
+      "checking": "Checking the folder on the disk...",
+      "summary_one": "{count} file, {size} on the disk now. The files are compressed in place with LZX.",
+      "summary_other": "{count} files, {size} on the disk now. The files are compressed in place with LZX.",
+      "tradeoff": "Compressed files take more CPU to read, and the savings vary by file type. You can cancel while it runs; what was compressed stays compressed.",
+      "understood": "I understand the trade-off and want to compress this folder",
+      "running": "Compressing... {time}",
+      "before": "On the disk before",
+      "after": "On the disk after",
+      "status": {
+        "completed": "Compression finished.",
+        "cancelled": "Compression cancelled.",
+        "failed": "Compression failed.",
+        "partial": "Compression finished with some files left as they were."
+      },
+      "restore": "Show",
+      "measuring": "Measuring the real size...",
+      "sizeUnavailable": "not available",
+      "indexNote": "The rest of the app may show less size than the real one for this folder."
+    }
   }
 }

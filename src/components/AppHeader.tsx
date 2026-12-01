@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
+  Wrench,
   X,
 } from "lucide-react";
 import { useRef } from "react";
@@ -37,6 +38,7 @@ export type NavPage =
   | "protected"
   | "history"
   | "changes"
+  | "windows_tools"
   | "settings";
 
 const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
@@ -51,6 +53,7 @@ const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
   { id: "protected", label: "nav.protectedShort", icon: ShieldCheck },
   { id: "history", label: "nav.history", icon: History },
   { id: "changes", label: "nav.changes", icon: TrendingUp },
+  { id: "windows_tools", label: "nav.windowsTools", icon: Wrench },
   { id: "settings", label: "nav.settings", icon: Settings },
 ];
 

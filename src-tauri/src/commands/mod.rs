@@ -4,6 +4,7 @@ pub mod export;
 pub mod gaming;
 pub mod history;
 pub mod language;
+pub mod native_tools;
 pub mod preinstalled;
 pub mod scheduled;
 pub mod search;

@@ -15,6 +15,7 @@ import { Collapse } from "../components/ui/Collapse";
 import { ExportButtons } from "../components/ui/ExportButtons";
 import { EmptyState } from "../components/ui/Feedback";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
+import { useCompressFolder } from "../hooks/useCompressFolder";
 import { useGrowthMap, useRequestedFolder } from "../hooks/useExplorerGrowth";
 import { useThrottledValue } from "../hooks/useThrottledValue";
 import { colorForCategory, formatBytes } from "../lib/format";
@@ -73,6 +74,7 @@ export function ExplorerView({
   onQueueCleanup,
   onToast,
 }: ExplorerViewProps) {
+  const { open: openCompress } = useCompressFolder();
   const { t } = useTranslation();
   const [nodeId, setNodeId] = useState(0);
   const [treemapLayout, setTreemapLayout] = useState<TreemapLayoutDto | null>(null);
@@ -299,6 +301,7 @@ export function ExplorerView({
           onOpenExplorer={handleOpenExplorer}
           onSendToCleanup={(n: TreemapNodeDto) => onQueueCleanup(n.fullPath, n.originCat)}
           onProtectPath={(n: TreemapNodeDto) => handleProtectPath(n.fullPath, n.kind === "dir")}
+          onCompressFolder={(n: TreemapNodeDto) => openCompress(n.fullPath)}
         />
         <TreemapLegend growth={colorBy === "growth" ? (growth ? "on" : "empty") : "off"} />
       </Card>
