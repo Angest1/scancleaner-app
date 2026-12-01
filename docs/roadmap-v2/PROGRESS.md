@@ -29,4 +29,4 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 ### 2026-11-30 — Línea base corregida (`11acfc3`)
 - Autorizado por el usuario: alias de tipo para clippy (`23b4796`) y test de clientes mudos robusto ante carga (`11acfc3`; causa probable: arranque lento de hilos con la CPU saturada, deducida por reproducción).
 - Las 11 comprobaciones pasan: Vitest 79/79; `cargo test` 263 correctos, 0 fallos, 4 ignorados.
-- Pregunta abierta al usuario: ampliar `soon()` de 4 s a 10 s en `service_pipe_tests.rs` (con 8 procesos de carga artificial, 1 de 9 ejecuciones falló en otros dos tests).
+- Decisión del usuario: `soon()` se queda en 4 s en `service_pipe_tests.rs`. Ampliarlo a 10 s dejaba de detectar fallos inyectados. Inestable conocido solo con CPU saturada (1 de 9 con 8 procesos de carga): `authorized_client_is_served_repeatedly` y `oversized_truncated_and_unknown_frames_are_rejected`; si falla, repetir y anotar.
