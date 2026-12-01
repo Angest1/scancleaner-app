@@ -14,6 +14,7 @@ pub mod duplicates;
 pub mod elevation;
 #[cfg(feature = "gui")]
 pub mod gaming;
+pub mod history;
 pub mod i18n;
 pub mod index;
 pub mod protection;

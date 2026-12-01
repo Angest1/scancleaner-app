@@ -111,6 +111,9 @@ pub struct AppSettings {
     /// Searches the user keeps. Only the search commands change them.
     #[serde(default, deserialize_with = "saved::lenient_list")]
     pub saved_searches: Vec<SavedSearch>,
+    /// What the disk-usage history records and for how long.
+    #[serde(default)]
+    pub history: crate::history::HistorySettings,
 }
 
 fn default_language() -> String {
@@ -144,6 +147,7 @@ impl Default for AppSettings {
             low_space: LowSpaceSettings::default(),
             language: default_language(),
             saved_searches: Vec::new(),
+            history: Default::default(),
         }
     }
 }

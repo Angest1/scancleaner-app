@@ -238,6 +238,7 @@ fn run_headless(profile: &CleanProfile, catalog: &ScheduledCatalog) -> RunOutcom
         ),
         Ok(()) => {
             let trees = load_index(profile, catalog);
+            crate::history::hooks::before_headless_clean(&trees);
             let summary = {
                 let refs: Vec<&ScanTree> = trees.iter().collect();
                 let view = IndexView {

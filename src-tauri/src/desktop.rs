@@ -36,7 +36,7 @@ use crate::state::AppState;
 use crate::storage::{default_db_path, Storage};
 
 use crate::scheduled::delegate::{app_is_open, AppRequest};
-use crate::{background, commands, diagnostics, i18n, scheduled, service};
+use crate::{background, commands, diagnostics, history, i18n, scheduled, service};
 
 /// Title of the versions without tray: a second launch still looks for their window.
 const LEGACY_WINDOW_TITLE: &str = "ScanCleaner — Analizador y Limpiador de Discos";
@@ -630,6 +630,7 @@ pub fn run() {
             }
             start_background_sync_workers(app.handle().clone());
             scheduled::session::start(app.handle());
+            history::hooks::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -682,6 +683,9 @@ pub fn run() {
             commands::duplicates::cmd_duplicates_execute,
             commands::duplicates::cmd_duplicates_hardlink_preview,
             commands::duplicates::cmd_duplicates_hardlink_execute,
+            commands::history::cmd_history_overview,
+            commands::history::cmd_history_changes,
+            commands::history::cmd_history_growth_map,
             commands::cmd_get_category_breakdown,
             commands::cmd_reload_rules,
             commands::cmd_get_access_denied,

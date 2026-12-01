@@ -1,6 +1,7 @@
 pub mod background;
 pub mod duplicates;
 pub mod gaming;
+pub mod history;
 pub mod language;
 pub mod preinstalled;
 pub mod scheduled;
@@ -1530,6 +1531,7 @@ pub async fn cmd_execute_cleanup(
             .remove(&plan_id)
             .ok_or_else(|| "[[errors.cleanup.planExpired]]".to_string())?
     };
+    crate::history::hooks::before_clean(&app);
 
     // 1. Optimistic UI tree update: hide targeted nodes immediately and subtract from parents!
     let mut hidden_nodes: Vec<(String, NodeId, PathBuf)> = Vec::new();
@@ -1801,6 +1803,7 @@ pub async fn cmd_dev_execute(
             .remove(&plan_id)
             .ok_or_else(|| "[[errors.dev.planExpired]]".to_string())?
     };
+    crate::history::hooks::before_clean(&app);
 
     // Optimistically hide targeted filesystem paths immediately
     let mut hidden: Vec<(String, NodeId, String)> = Vec::new();
