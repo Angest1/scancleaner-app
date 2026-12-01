@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::matcher::{NameMatcher, Needle, Wildcard};
+use super::matcher::{compile_regex, NameMatcher, Needle, RegexProblem, Wildcard};
 use crate::scanner::model::TypeCategory;
 
 /// Longest name or path fragment accepted.
@@ -20,6 +20,8 @@ pub enum NameMode {
     Contains,
     /// The whole name fits a pattern with `*` and `?`.
     Wildcard,
+    /// The name matches a regular expression (case is ignored).
+    Regex,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -129,6 +131,10 @@ pub struct SearchQuery {
     /// `Some(true)`: only files that live in the cloud; `Some(false)`: only the local ones.
     pub cloud: Option<bool>,
     pub compressed: Option<bool>,
+    /// `Some(true)`: only hidden files and folders; `Some(false)`: only the visible ones.
+    pub hidden: Option<bool>,
+    /// The same for the system attribute.
+    pub system: Option<bool>,
     pub kind: KindFilter,
     /// One drive (`C:\`); `None` searches every indexed drive.
     pub drive_root: Option<String>,
@@ -146,6 +152,10 @@ pub enum SearchError {
     SizeRange,
     DateRange,
     RelativeAmount,
+    /// The regular expression does not parse; holds a one-line reason.
+    BadRegex(String),
+    /// The regular expression compiles to more than the limit.
+    RegexTooBig,
 }
 
 impl SearchError {
@@ -159,6 +169,8 @@ impl SearchError {
             Self::SizeRange => "[[errors.search.sizeRange]]".to_string(),
             Self::DateRange => "[[errors.search.dateRange]]".to_string(),
             Self::RelativeAmount => "[[errors.search.relativeAmount]]".to_string(),
+            Self::BadRegex(why) => crate::msg!("errors.search.badRegex", reason = why),
+            Self::RegexTooBig => "[[errors.search.regexTooBig]]".to_string(),
         }
     }
 }
@@ -184,6 +196,8 @@ pub struct CompiledQuery {
     pub path_exclude: Vec<Needle>,
     pub cloud: Option<bool>,
     pub compressed: Option<bool>,
+    pub hidden: Option<bool>,
+    pub system: Option<bool>,
     pub kind: KindFilter,
 }
 
@@ -200,6 +214,8 @@ impl SearchQuery {
             && self.path_exclude.iter().all(|p| p.trim().is_empty())
             && self.cloud.is_none()
             && self.compressed.is_none()
+            && self.hidden.is_none()
+            && self.system.is_none()
             && self.kind == KindFilter::Any
     }
 
@@ -220,6 +236,12 @@ impl SearchQuery {
                     NameMatcher::Contains(Needle::new(text))
                 }
                 NameMode::Wildcard => NameMatcher::Wildcard(Wildcard::new(text)),
+                NameMode::Regex => {
+                    NameMatcher::Regex(compile_regex(text).map_err(|p| match p {
+                        RegexProblem::Invalid(why) => SearchError::BadRegex(why),
+                        RegexProblem::TooBig => SearchError::RegexTooBig,
+                    })?)
+                }
             })
         };
 
@@ -263,6 +285,8 @@ impl SearchQuery {
             path_exclude: fragments(&self.path_exclude)?,
             cloud: self.cloud,
             compressed: self.compressed,
+            hidden: self.hidden,
+            system: self.system,
             kind: self.kind,
         })
     }

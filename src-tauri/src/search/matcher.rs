@@ -181,10 +181,49 @@ fn same_char(lowered: char, actual: char) -> bool {
     }
 }
 
+/// Compiled size the regex of a name may reach, and the memory its lazy automaton may use.
+const REGEX_SIZE_LIMIT: usize = 1 << 20;
+
+/// Why a regular expression was not accepted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RegexProblem {
+    /// Does not parse; the text says what is wrong.
+    Invalid(String),
+    /// Parses but is too big to compile within the limit.
+    TooBig,
+}
+
+/// Compiles a regular expression for names: ignores case, runs in linear time (the engine has no
+/// backtracking, so no pattern can hang the search) and refuses what compiles to too much.
+pub fn compile_regex(pattern: &str) -> Result<regex::bytes::Regex, RegexProblem> {
+    regex::bytes::RegexBuilder::new(pattern)
+        .case_insensitive(true)
+        .size_limit(REGEX_SIZE_LIMIT)
+        .dfa_size_limit(REGEX_SIZE_LIMIT)
+        .build()
+        .map_err(|e| match e {
+            regex::Error::CompiledTooBig(_) => RegexProblem::TooBig,
+            other => RegexProblem::Invalid(short_reason(&other.to_string())),
+        })
+}
+
+/// The last line that says what failed (`error: unclosed group`), without the drawing of the
+/// pattern the library adds above it.
+fn short_reason(full: &str) -> String {
+    let line = full
+        .lines()
+        .rev()
+        .find_map(|l| l.trim().strip_prefix("error:"))
+        .unwrap_or_else(|| full.lines().next().unwrap_or(""))
+        .trim();
+    line.chars().take(120).collect()
+}
+
 #[derive(Debug)]
 pub enum NameMatcher {
     Contains(Needle),
     Wildcard(Wildcard),
+    Regex(regex::bytes::Regex),
 }
 
 impl NameMatcher {
@@ -199,6 +238,7 @@ impl NameMatcher {
         match self {
             Self::Contains(n) => n.is_in_bytes(name),
             Self::Wildcard(w) => w.is_match_bytes(name),
+            Self::Regex(r) => r.is_match(name),
         }
     }
 }
@@ -284,6 +324,45 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_regex_ignores_case_and_matches_anywhere_in_the_name() {
+        let r = compile_regex(r"^report\d+\.(docx|pdf)$").unwrap();
+        assert!(r.is_match(b"REPORT12.PDF"));
+        assert!(!r.is_match(b"report.pdf"));
+        assert!(!r.is_match(b"my report1.pdf"));
+        assert!(compile_regex("log").unwrap().is_match(b"Catalog.txt"));
+        assert!(compile_regex("a\u{f1}o")
+            .unwrap()
+            .is_match("MI A\u{d1}O".as_bytes()));
+    }
+
+    #[test]
+    fn a_bad_regex_says_what_is_wrong_in_one_line() {
+        match compile_regex("(ab") {
+            Err(RegexProblem::Invalid(why)) => {
+                assert!(!why.contains('\n') && !why.is_empty(), "{why}");
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(
+            compile_regex("[z-a]"),
+            Err(RegexProblem::Invalid(_))
+        ));
+        // Lookaround and backreferences are not supported by the engine: refused, not slow.
+        assert!(matches!(
+            compile_regex("(?=a)b"),
+            Err(RegexProblem::Invalid(_))
+        ));
+    }
+
+    #[test]
+    fn a_regex_that_compiles_to_too_much_is_refused() {
+        assert!(matches!(
+            compile_regex(r"(\w{200}){200}"),
+            Err(RegexProblem::TooBig)
+        ));
     }
 
     #[test]

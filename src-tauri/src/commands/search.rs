@@ -105,6 +105,8 @@ pub struct SearchRowDto {
     pub protection_reason: Option<String>,
     pub is_cloud_only: bool,
     pub is_compressed: bool,
+    pub is_hidden: bool,
+    pub is_system: bool,
     /// The item left the index after the search: the row is kept so the list does not shift.
     pub gone: bool,
 }
@@ -238,6 +240,8 @@ fn row_dto(
             protection_reason: None,
             is_cloud_only: false,
             is_compressed: false,
+            is_hidden: false,
+            is_system: false,
             gone: true,
         };
     }
@@ -270,6 +274,8 @@ fn row_dto(
         is_cloud_only: flags.contains(NodeFlags::CLOUD_ONLY)
             || tree.kind_of(node) == NodeKind::CloudPlaceholder,
         is_compressed: flags.contains(NodeFlags::COMPRESSED),
+        is_hidden: flags.contains(NodeFlags::HIDDEN),
+        is_system: flags.contains(NodeFlags::SYSTEM),
         gone: false,
     }
 }
@@ -445,6 +451,63 @@ mod tests {
         // A late one does not take the place of the one that is shown either.
         assert!(!state.finish(session(a)));
         assert!(state.current(c).is_ok());
+    }
+
+    /// What the window does when the user types `f`, `fi`, `fil` without pausing: each keystroke
+    /// starts a search and the engine of the one before has to stop, not just be ignored.
+    #[test]
+    fn typing_fast_stops_the_engine_of_every_search_but_the_last() {
+        use crate::scanner::model::{FileSystemType, NodeFlags, NodeKind, ScanTree};
+        use crate::search::query::{NameFilter, NameMode};
+        use std::sync::mpsc;
+
+        // Enough files that a search is still working when the next key arrives.
+        let mut tree = ScanTree::new("C:\\".into(), 1, FileSystemType::Ntfs);
+        let dir = tree.add_child(0, "d", NodeKind::Dir, 0, 0, 0, NodeFlags::empty());
+        for i in 0..300_000 {
+            let name = format!("file{i}.txt");
+            tree.add_child(dir, &name, NodeKind::File, 1, 1, 1, NodeFlags::empty());
+        }
+        tree.aggregate_bottom_up();
+        let tree = &tree;
+        let state = SearchState::default();
+
+        let outcomes = std::thread::scope(|scope| {
+            let mut running = Vec::new();
+            for text in ["f", "fi", "fil"] {
+                let (id, cancel) = state.begin();
+                let (started_tx, started_rx) = mpsc::channel();
+                running.push(scope.spawn(move || {
+                    let query = SearchQuery {
+                        name: NameFilter {
+                            text: text.to_string(),
+                            mode: NameMode::Contains,
+                        },
+                        ..Default::default()
+                    };
+                    let compiled = query.compile(0).unwrap();
+                    started_tx.send(()).unwrap();
+                    (id, run(&[tree], &query, &compiled, &cancel))
+                }));
+                // The next key arrives once this search has begun.
+                started_rx.recv().unwrap();
+            }
+            running
+                .into_iter()
+                .map(|h| h.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+
+        let (_, last) = outcomes.last().unwrap();
+        assert_eq!(last.as_ref().unwrap().total_matches, 300_000);
+        for (id, result) in &outcomes[..2] {
+            assert!(
+                matches!(result, Err(Cancelled)),
+                "the engine of search {id} was told to stop and did"
+            );
+            assert!(!state.finish(session(*id)), "and it keeps no rows");
+        }
+        assert!(state.finish(session(outcomes[2].0)));
     }
 
     #[test]

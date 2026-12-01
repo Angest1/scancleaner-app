@@ -176,6 +176,16 @@ fn scan_chunk(
                 continue;
             }
         }
+        if let Some(wanted) = q.hidden {
+            if (flags & NodeFlags::HIDDEN.bits() != 0) != wanted {
+                continue;
+            }
+        }
+        if let Some(wanted) = q.system {
+            if (flags & NodeFlags::SYSTEM.bits() != 0) != wanted {
+                continue;
+            }
+        }
         let name = tree.node_name(idx as NodeId);
         if let Some(matcher) = &q.name {
             if !matcher.is_match(name) {

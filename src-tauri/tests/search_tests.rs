@@ -13,7 +13,9 @@ use scancleaner_lib::protection::{
     ProtectedEntry, ProtectionEngine, ProtectionOrigin, ProtectionType,
 };
 use scancleaner_lib::scanner::derived::DerivedBuildContext;
-use scancleaner_lib::scanner::fallback_walk::walk_tree_work_stealing;
+use scancleaner_lib::scanner::fallback_walk::{
+    reconcile_subtree_fallback, reconcile_watcher_path, walk_tree_work_stealing,
+};
 use scancleaner_lib::scanner::model::{
     FileSystemType, NodeFlags, NodeId, NodeKind, ScanTree, TypeCategory,
 };
@@ -871,6 +873,252 @@ fn cancelling_while_it_runs_ends_it_before_it_looks_at_everything() {
         Err(Cancelled) => {}
         Ok(out) => assert_eq!(out.total_matches, 200_000),
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Regular expressions
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn name_regex_ignores_case_and_matches_inside_the_name() {
+    let f = fixture();
+    assert_eq!(
+        f.found(&name_query(r"^report\d?\.docx$", NameMode::Regex)),
+        sorted(&["report.docx", "report2.docx"])
+    );
+    assert_eq!(
+        f.found(&name_query(r"\.(jpg|exe)$", NameMode::Regex)),
+        sorted(&["Photo.JPG", "setup.exe"])
+    );
+    // Anywhere in the name, like "contains".
+    assert_eq!(
+        f.found(&name_query("rt2", NameMode::Regex)),
+        sorted(&["report2.docx"])
+    );
+    // And it combines with the other filters.
+    let q = SearchQuery {
+        min_bytes: Some(3 * MB),
+        ..name_query(r"report|archive", NameMode::Regex)
+    };
+    assert_eq!(f.found(&q), sorted(&["archive.zip", "report2.docx"]));
+}
+
+#[test]
+fn an_invalid_regex_gives_a_clear_translatable_error() {
+    let q = name_query("(unclosed", NameMode::Regex);
+    let err = q.compile(NOW).unwrap_err();
+    assert!(matches!(err, SearchError::BadRegex(_)), "{err:?}");
+    let message = err.message();
+    assert!(
+        message.starts_with("[[errors.search.badRegex|"),
+        "the window translates it: {message}"
+    );
+    // The reason is a single line, not the drawing the library makes of the pattern.
+    assert!(!message.contains('\n'), "{message}");
+    // Lookaround is not supported: it is refused, never slow.
+    assert!(matches!(
+        name_query("(?=a)b", NameMode::Regex).compile(NOW),
+        Err(SearchError::BadRegex(_))
+    ));
+    // The command turns the error into the same message for the window.
+    assert_eq!(String::from(err.clone()), message);
+}
+
+#[test]
+fn a_regex_that_compiles_to_too_much_is_refused_before_searching() {
+    let q = name_query(r"(\w{200}){200}", NameMode::Regex);
+    assert_eq!(q.compile(NOW).unwrap_err(), SearchError::RegexTooBig);
+    assert_eq!(
+        SearchError::RegexTooBig.message(),
+        "[[errors.search.regexTooBig]]"
+    );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hidden and system attributes
+// ---------------------------------------------------------------------------------------------
+
+/// ```text
+/// C:\
+///   Hidden Folder\ (hidden)   inside.txt, vault.bin (hidden)
+///   System Folder\ (system)   driver.sys (system), readme.txt
+///   pagefile.sys (hidden + system)   plain.txt   notes.txt (hidden)
+/// ```
+fn attribute_fixture() -> Fixture {
+    let mut f = Fixture {
+        tree: ScanTree::new("C:\\".into(), 1, FileSystemType::Ntfs),
+    };
+    let dir_with = |f: &mut Fixture, name: &str, flags: NodeFlags| {
+        f.tree.add_child(0, name, NodeKind::Dir, 0, 0, 0, flags)
+    };
+    let hidden_dir = dir_with(&mut f, "Hidden Folder", NodeFlags::HIDDEN);
+    let system_dir = dir_with(&mut f, "System Folder", NodeFlags::SYSTEM);
+    let cat = TypeCategory::Other;
+    f.file(hidden_dir, "inside.txt", 10, NOW, cat);
+    f.file_with(hidden_dir, "vault.bin", 20, NOW, cat, NodeFlags::HIDDEN);
+    f.file_with(system_dir, "driver.sys", 30, NOW, cat, NodeFlags::SYSTEM);
+    f.file(system_dir, "readme.txt", 40, NOW, cat);
+    f.file_with(
+        0,
+        "pagefile.sys",
+        50,
+        NOW,
+        cat,
+        NodeFlags::HIDDEN | NodeFlags::SYSTEM,
+    );
+    f.file(0, "plain.txt", 60, NOW, cat);
+    f.file_with(0, "notes.txt", 70, NOW, cat, NodeFlags::HIDDEN);
+    f
+}
+
+#[test]
+fn hidden_and_system_are_three_state_filters_on_files_and_folders() {
+    let f = attribute_fixture();
+    let q = |hidden: Option<bool>, system: Option<bool>| SearchQuery {
+        hidden,
+        system,
+        ..Default::default()
+    };
+    assert_eq!(
+        f.found(&q(Some(true), None)),
+        sorted(&["Hidden Folder", "notes.txt", "pagefile.sys", "vault.bin"])
+    );
+    assert_eq!(
+        f.found(&q(None, Some(true))),
+        sorted(&["System Folder", "driver.sys", "pagefile.sys"])
+    );
+    // Only visible items: neither hidden nor in the "hidden" list above.
+    assert_eq!(
+        f.found(&q(Some(false), None)),
+        sorted(&[
+            "System Folder",
+            "driver.sys",
+            "inside.txt",
+            "plain.txt",
+            "readme.txt"
+        ])
+    );
+    assert_eq!(
+        f.found(&q(None, Some(false))),
+        sorted(&[
+            "Hidden Folder",
+            "inside.txt",
+            "notes.txt",
+            "plain.txt",
+            "readme.txt",
+            "vault.bin"
+        ])
+    );
+    // Both at once: the intersection.
+    assert_eq!(
+        f.found(&q(Some(true), Some(true))),
+        sorted(&["pagefile.sys"])
+    );
+    assert_eq!(
+        f.found(&q(Some(false), Some(false))),
+        sorted(&["inside.txt", "plain.txt", "readme.txt"])
+    );
+}
+
+#[test]
+fn hidden_and_system_combine_with_the_other_filters() {
+    let f = attribute_fixture();
+    let q = SearchQuery {
+        hidden: Some(true),
+        kind: KindFilter::File,
+        extensions: vec!["txt".into(), "bin".into()],
+        min_bytes: Some(15),
+        ..Default::default()
+    };
+    assert_eq!(f.found(&q), sorted(&["notes.txt", "vault.bin"]));
+    let q = SearchQuery {
+        system: Some(true),
+        name: NameFilter {
+            text: r"\.sys$".into(),
+            mode: NameMode::Regex,
+        },
+        path_exclude: vec!["System Folder".into()],
+        ..Default::default()
+    };
+    assert_eq!(f.found(&q), sorted(&["pagefile.sys"]));
+    // They count as criteria on their own.
+    assert!(!SearchQuery {
+        hidden: Some(true),
+        ..Default::default()
+    }
+    .is_empty());
+}
+
+/// Sets the attributes of a path the way the user does, with the tool Windows ships.
+fn set_attributes(path: &std::path::Path, flags: &[&str]) {
+    let status = std::process::Command::new("attrib")
+        .args(flags)
+        .arg(path)
+        .status()
+        .expect("attrib runs");
+    assert!(status.success());
+}
+
+#[test]
+fn the_walk_and_the_refresh_keep_the_attributes_the_disk_has() {
+    let dir = TempDir::new().unwrap();
+    let root = dir.path().join("vol");
+    fs::create_dir_all(root.join("secret")).unwrap();
+    fs::create_dir_all(root.join("open")).unwrap();
+    fs::write(root.join("secret").join("inside.txt"), b"x").unwrap();
+    fs::write(root.join("open").join("seen.txt"), b"x").unwrap();
+    fs::write(root.join("open").join("hidden.txt"), b"x").unwrap();
+    fs::write(root.join("open").join("system.dat"), b"x").unwrap();
+    set_attributes(&root.join("secret"), &["+h"]);
+    set_attributes(&root.join("open").join("hidden.txt"), &["+h"]);
+    set_attributes(&root.join("open").join("system.dat"), &["+s", "+h"]);
+
+    let ctx = DerivedBuildContext::new(RulesConfig::load(), ProtectionEngine::load_default(), None);
+    let mut tree = walk_tree_work_stealing(
+        root.clone(),
+        0x7171,
+        FileSystemType::Ntfs,
+        None,
+        Arc::new(AtomicBool::new(false)),
+        &ctx,
+        |_| {},
+    );
+    let names = |tree: &ScanTree, q: &SearchQuery| {
+        let mut n: Vec<String> = search_trees(&[tree], q)
+            .rows
+            .iter()
+            .map(|h| tree.node_name(h.node).to_string())
+            .collect();
+        n.sort();
+        n
+    };
+    let hidden = SearchQuery {
+        hidden: Some(true),
+        ..Default::default()
+    };
+    assert_eq!(
+        names(&tree, &hidden),
+        sorted(&["hidden.txt", "secret", "system.dat"])
+    );
+    let system = SearchQuery {
+        system: Some(true),
+        ..Default::default()
+    };
+    assert_eq!(names(&tree, &system), sorted(&["system.dat"]));
+
+    // The user reveals one file and hides another: the refresh of the folder follows.
+    set_attributes(&root.join("open").join("hidden.txt"), &["-h"]);
+    set_attributes(&root.join("open").join("seen.txt"), &["+h"]);
+    reconcile_subtree_fallback(&mut tree, &root.join("open"), &ctx);
+    assert_eq!(
+        names(&tree, &hidden),
+        sorted(&["secret", "seen.txt", "system.dat"])
+    );
+    // The same for a single file touched by the watcher.
+    set_attributes(&root.join("open").join("system.dat"), &["-s", "-h"]);
+    reconcile_watcher_path(&mut tree, &root.join("open").join("system.dat"), &ctx);
+    assert!(names(&tree, &system).is_empty());
+    assert_eq!(names(&tree, &hidden), sorted(&["secret", "seen.txt"]));
 }
 
 // ---------------------------------------------------------------------------------------------
