@@ -6,7 +6,7 @@ Rama de integración: `roadmap/v2`
 |---|---|---|---|---|---|---|
 | 1 | P1-02 Búsqueda y filtros | `phase/p1-02-busqueda` | phase-implementer | completada | `87cf763` | 12 TODO: verificar (ver Registro) |
 | 2 | P1-01 Duplicados | `phase/p1-01-duplicados` | phase-implementer-opus | completada | `c5d331b` | 5 TODO: verificar (ver Registro) |
-| 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | pendiente | | |
+| 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | en curso | | |
 | 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | pendiente | | |
 | 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | pendiente | | |
 | 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | pendiente | | |
