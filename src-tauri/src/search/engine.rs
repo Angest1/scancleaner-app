@@ -24,20 +24,31 @@ pub struct Hit {
     pub node: NodeId,
 }
 
-/// What a node is, besides the number it has today: the number of its parent and its name. The
-/// tree reuses the numbers of the items it drops, so a number alone can later name another file.
-/// A row of a search remembers this and is shown as gone when it no longer holds.
+/// What a node is, besides the number it has today: its name, the names of all its ancestors up
+/// to the root and its file reference when the tree has one. The tree reuses the numbers of the
+/// items it drops, parents included, so a number (or a number and the parent's number) alone can
+/// later name another file. A row of a search remembers this and is shown as gone when it no
+/// longer holds. Only asked for the rows a search keeps, not for every match.
 pub fn node_identity(tree: &ScanTree, node: NodeId) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     let mut eat = |b: u8| {
         h ^= u64::from(b);
         h = h.wrapping_mul(0x0000_0100_0000_01b3);
     };
-    for b in tree.parent[node as usize].to_le_bytes() {
+    let frn = tree.file_ref.get(node as usize).copied().unwrap_or(0);
+    for b in frn.to_le_bytes() {
         eat(b);
     }
-    for b in tree.node_name(node).bytes() {
-        eat(b);
+    let mut cur = node;
+    let mut guard = 0usize;
+    while cur != 0 && cur != NONE_NODE && (cur as usize) < tree.len() && guard < 256 {
+        for b in tree.node_name(cur).bytes() {
+            eat(b);
+        }
+        // Names cannot hold a NUL, so "a/bc" and "ab/c" do not collide.
+        eat(0);
+        cur = tree.parent[cur as usize];
+        guard += 1;
     }
     h
 }

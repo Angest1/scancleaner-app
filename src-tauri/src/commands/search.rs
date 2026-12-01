@@ -4,13 +4,14 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::Instant;
 use tauri::State;
 
 use crate::dev_cleaner::folder_picker::pick_folder_native;
-use crate::protection::ProtectionEngine;
+use crate::protection::{ProtectionEngine, UiProtection};
 use crate::scanner::derived::normalize_volume_key;
 use crate::scanner::model::{NodeFlags, NodeKind, ScanTree};
 use crate::search::export::{write_csv, ExportRow};
@@ -260,13 +261,14 @@ fn gone_row(drive_root: &str, node: u32) -> SearchRowDto {
 }
 
 /// The row of `node`, or a `gone` one if it left the index or its number now names another item.
+/// The path comes back with the row so the protection is asked after the locks are released: it
+/// is only what the flags of the tree say here.
 fn row_dto(
     tree: &ScanTree,
     drive_root: &str,
     node: u32,
     identity: u64,
-    engine: &ProtectionEngine,
-) -> SearchRowDto {
+) -> (SearchRowDto, Option<PathBuf>) {
     let idx = node as usize;
     let gone = idx >= tree.len()
         || tree.flags_of(node).intersects(
@@ -274,21 +276,12 @@ fn row_dto(
         )
         || node_identity(tree, node) != identity;
     if gone {
-        return gone_row(drive_root, node);
+        return (gone_row(drive_root, node), None);
     }
     let flags = tree.flags_of(node);
     let full_path = tree.reconstruct_path(node);
-    // What the user protects or frees after the scan is not in the flags of the tree: the engine
-    // is asked for the item itself. A folder that holds protected items stays protected for
-    // deleting, as in the Explorer.
-    let verdict = engine.is_protected_for_ui(&full_path);
-    let is_protected = verdict.protected || flags.contains(NodeFlags::PROTECTED_DESCENDANT);
-    let reason = if verdict.protected {
-        verdict.reason
-    } else {
-        None
-    };
-    SearchRowDto {
+    let is_protected = flags.contains(NodeFlags::PROTECTED_DESCENDANT);
+    let dto = SearchRowDto {
         drive_root: drive_root.to_string(),
         node_id: node,
         name: tree.node_name(node).to_string(),
@@ -300,14 +293,15 @@ fn row_dto(
         type_cat: format!("{:?}", tree.type_cat_of(node)).to_ascii_lowercase(),
         origin_cat: format!("{:?}", tree.origin_cat_of(node)).to_ascii_lowercase(),
         is_protected,
-        protection_reason: reason,
+        protection_reason: None,
         is_cloud_only: flags.contains(NodeFlags::CLOUD_ONLY)
             || tree.kind_of(node) == NodeKind::CloudPlaceholder,
         is_compressed: flags.contains(NodeFlags::COMPRESSED),
         is_hidden: flags.contains(NodeFlags::HIDDEN),
         is_system: flags.contains(NodeFlags::SYSTEM),
         gone: false,
-    }
+    };
+    (dto, Some(full_path))
 }
 
 /// Builds the rows at positions `at` of the session reading each tree once. A tree the app no
@@ -329,7 +323,7 @@ fn rows_at(
         .iter()
         .map(|s| s.read().map_err(|e| e.to_string()))
         .collect::<Result<_, _>>()?;
-    Ok(at
+    let rows: Vec<(SearchRowDto, Option<PathBuf>)> = at
         .into_iter()
         .filter_map(|i| {
             let hit = session.rows.get(i)?;
@@ -339,8 +333,27 @@ fn rows_at(
                 &session.volumes[v].0,
                 hit.node,
                 session.identity[i],
-                engine,
             ))
+        })
+        .collect();
+    // The locks are released before the protection is asked, once per page and not per row.
+    drop(guards);
+    drop(slots);
+    // What the user protects or frees after the scan is not in the flags of the tree: the engine
+    // is asked for the item itself. A folder that holds protected items stays protected for
+    // deleting, as in the Explorer.
+    let protection: UiProtection = engine.compile_ui();
+    Ok(rows
+        .into_iter()
+        .map(|(mut dto, path)| {
+            if let Some(path) = path {
+                let verdict = protection.check(&path);
+                if verdict.protected {
+                    dto.is_protected = true;
+                    dto.protection_reason = verdict.reason;
+                }
+            }
+            dto
         })
         .collect())
 }
@@ -691,6 +704,67 @@ mod tests {
         assert!(rows[0].gone, "the row does not turn into thesis.docx");
         assert!(rows[0].full_path.is_empty());
         assert!(!rows[1].gone, "the other one is untouched");
+    }
+
+    #[test]
+    fn a_recycled_parent_does_not_make_another_file_the_row() {
+        let (slot, _) = volume_with(&[]);
+        let (cache, data) = {
+            let mut guard = slot.write().unwrap();
+            let cache = guard
+                .tree
+                .add_child(0, "cache", NodeKind::Dir, 0, 0, 0, NodeFlags::empty());
+            let data = guard.tree.add_child(
+                cache,
+                "data.json",
+                NodeKind::File,
+                5,
+                5,
+                1,
+                NodeFlags::empty(),
+            );
+            (cache, data)
+        };
+        let session = searched(&slot, "data.json");
+        assert!(!rows_at(&session, 0..1, &engine()).unwrap()[0].gone);
+
+        let mut guard = slot.write().unwrap();
+        guard.tree.remove_subtree(data);
+        guard.tree.remove_subtree(cache);
+        let thesis = guard
+            .tree
+            .add_child(0, "Thesis", NodeKind::Dir, 0, 0, 0, NodeFlags::empty());
+        let reborn = guard.tree.add_child(
+            thesis,
+            "data.json",
+            NodeKind::File,
+            5,
+            5,
+            1,
+            NodeFlags::empty(),
+        );
+        assert_eq!((thesis, reborn), (cache, data), "both numbers are reused");
+        drop(guard);
+
+        let rows = rows_at(&session, 0..1, &engine()).unwrap();
+        assert!(rows[0].gone, "same name, same numbers, other folder");
+    }
+
+    #[test]
+    fn ten_thousand_rows_resolve_in_reasonable_time() {
+        let names: Vec<String> = (0..10_000).map(|i| format!("f{i}.tmp")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let (slot, _) = volume_with(&refs);
+        let session = searched(&slot, ".tmp");
+        let mut engine = engine();
+        protect(&mut engine, r"C:\d\f1.tmp");
+        let started = Instant::now();
+        let rows = rows_at(&session, 0..10_000, &engine).unwrap();
+        let took = started.elapsed();
+        assert_eq!(rows.len(), 10_000);
+        assert!(rows.iter().any(|r| r.is_protected) && rows.iter().any(|r| !r.is_protected));
+        // Resolving each pattern for each row took seconds (about 4 ms a row).
+        assert!(took.as_secs() < 5, "{took:?}");
     }
 
     #[test]
