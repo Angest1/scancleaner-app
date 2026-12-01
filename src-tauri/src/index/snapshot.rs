@@ -17,7 +17,7 @@ use crate::scanner::model::{
 use super::default_index_dir;
 
 pub const SNAPSHOT_MAGIC: &[u8; 8] = b"SCIDX001";
-pub const SNAPSHOT_VERSION: u32 = 1;
+pub const SNAPSHOT_VERSION: u32 = 2;
 const HEADER_LEN: usize = 64;
 
 #[derive(Debug, Clone)]

@@ -89,10 +89,19 @@ pub struct RawEntry {
     pub is_cloud_only: bool,
     pub is_recall_open: bool,
     pub is_offline: bool,
+    /// Windows attributes as read, for the hidden and system bits.
+    pub attrs: u32,
     pub logical_size: u64,
     pub allocated_size: u64,
     pub last_write_ts: i64,
     pub file_id: u64,
+}
+
+impl RawEntry {
+    /// Hidden and system bits of the entry.
+    pub fn attr_flags(&self) -> NodeFlags {
+        NodeFlags::from_win_attributes(self.attrs)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -237,6 +246,7 @@ pub fn read_dir_nt(dir_path: &Path) -> Result<Vec<RawEntry>, DirReadError> {
                         is_cloud_only,
                         is_recall_open,
                         is_offline,
+                        attrs,
                         logical_size: logical,
                         allocated_size: allocated,
                         last_write_ts: filetime_to_unix_secs(info.LastWriteTime),
@@ -341,6 +351,7 @@ pub fn read_dir_win32(dir_path: &Path) -> Result<Vec<RawEntry>, DirReadError> {
                 is_cloud_only,
                 is_recall_open,
                 is_offline,
+                attrs,
                 logical_size: logical,
                 allocated_size: allocated,
                 last_write_ts: filetime_to_unix_secs(ft),
@@ -438,7 +449,7 @@ fn walk_dir_work_stealing<'scope, F>(
                         0,
                         0,
                         entry.last_write_ts,
-                        NodeFlags::empty(),
+                        entry.attr_flags(),
                         entry.file_id,
                     );
                     tree.stats.symlinks_skipped += 1;
@@ -452,7 +463,7 @@ fn walk_dir_work_stealing<'scope, F>(
                         0,
                         0,
                         entry.last_write_ts,
-                        NodeFlags::empty(),
+                        entry.attr_flags(),
                         entry.file_id,
                     );
                     tree.stats.junctions_skipped += 1;
@@ -469,12 +480,12 @@ fn walk_dir_work_stealing<'scope, F>(
                     0,
                     0,
                     entry.last_write_ts,
-                    NodeFlags::empty(),
+                    entry.attr_flags(),
                     entry.file_id,
                 );
                 subdirs.push((cid, dir_path.join(&entry.name)));
             } else {
-                let mut flags = NodeFlags::empty();
+                let mut flags = entry.attr_flags();
                 if entry.is_compressed {
                     flags |= NodeFlags::COMPRESSED;
                 }
@@ -752,6 +763,7 @@ fn query_single_entry_fast(target_path: &Path, use_nt: bool) -> Option<RawEntry>
                             is_cloud_only,
                             is_recall_open,
                             is_offline,
+                            attrs,
                             logical_size: logical,
                             allocated_size: allocated,
                             last_write_ts: filetime_to_unix_secs(info.LastWriteTime),
@@ -813,6 +825,7 @@ fn query_single_entry_fast(target_path: &Path, use_nt: bool) -> Option<RawEntry>
         is_cloud_only,
         is_recall_open,
         is_offline,
+        attrs,
         logical_size: logical,
         allocated_size: allocated,
         last_write_ts: filetime_to_unix_secs(ft),
@@ -821,7 +834,7 @@ fn query_single_entry_fast(target_path: &Path, use_nt: bool) -> Option<RawEntry>
 }
 
 fn entry_node_flags_and_kind(entry: &RawEntry) -> (NodeFlags, NodeKind) {
-    let mut flags = NodeFlags::empty();
+    let mut flags = entry.attr_flags();
     if entry.is_compressed {
         flags |= NodeFlags::COMPRESSED;
     }
@@ -922,6 +935,7 @@ fn reconcile_path_incremental(
                 if tree.node_name(cid) != entry.name {
                     tree.rename_node(cid, &entry.name);
                 }
+                tree.set_attribute_flags(cid, entry.attrs);
                 if matches!(kind, NodeKind::Symlink | NodeKind::Junction) {
                     return false;
                 }
@@ -1017,6 +1031,7 @@ fn reconcile_path_incremental(
                         tree.rename_node(existing_cid, &entry.name);
                         mutated = true;
                     }
+                    tree.set_attribute_flags(existing_cid, entry.attrs);
                     match kind {
                         NodeKind::Symlink | NodeKind::Junction => {}
                         NodeKind::Dir => {
@@ -1059,7 +1074,7 @@ fn reconcile_path_incremental(
                         0,
                         0,
                         entry.last_write_ts,
-                        NodeFlags::empty(),
+                        entry.attr_flags(),
                         entry.file_id,
                     );
                 }
@@ -1071,7 +1086,7 @@ fn reconcile_path_incremental(
                         0,
                         0,
                         entry.last_write_ts,
-                        NodeFlags::empty(),
+                        entry.attr_flags(),
                         entry.file_id,
                     );
                     tree.stats.total_dirs += 1;

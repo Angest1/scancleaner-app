@@ -178,6 +178,30 @@ bitflags! {
         const PENDING_TRASH       = 1 << 9;
         const OPTIMISTIC_HIDDEN   = 1 << 10;
         const TOMBSTONE           = 1 << 11;
+        /// `FILE_ATTRIBUTE_HIDDEN` of the file or folder.
+        const HIDDEN              = 1 << 12;
+        /// `FILE_ATTRIBUTE_SYSTEM` of the file or folder.
+        const SYSTEM              = 1 << 13;
+    }
+}
+
+impl NodeFlags {
+    /// The bits that mirror an attribute of the file system and nothing else.
+    pub const ATTRIBUTES: NodeFlags = NodeFlags::HIDDEN.union(NodeFlags::SYSTEM);
+
+    /// Hidden and system bits of a Windows `dwFileAttributes` value.
+    #[inline]
+    pub fn from_win_attributes(attrs: u32) -> NodeFlags {
+        const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+        const FILE_ATTRIBUTE_SYSTEM: u32 = 0x4;
+        let mut flags = NodeFlags::empty();
+        if attrs & FILE_ATTRIBUTE_HIDDEN != 0 {
+            flags |= NodeFlags::HIDDEN;
+        }
+        if attrs & FILE_ATTRIBUTE_SYSTEM != 0 {
+            flags |= NodeFlags::SYSTEM;
+        }
+        flags
     }
 }
 
@@ -397,6 +421,14 @@ impl ScanTree {
     #[inline]
     pub fn flags_of(&self, id: NodeId) -> NodeFlags {
         NodeFlags::from_bits_truncate(self.flags[id as usize])
+    }
+
+    /// Keeps the hidden and system bits of a node equal to the attributes just read.
+    #[inline]
+    pub fn set_attribute_flags(&mut self, id: NodeId, attrs: u32) {
+        let slot = &mut self.flags[id as usize];
+        *slot =
+            (*slot & !NodeFlags::ATTRIBUTES.bits()) | NodeFlags::from_win_attributes(attrs).bits();
     }
 
     #[inline]

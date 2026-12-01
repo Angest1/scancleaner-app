@@ -10,12 +10,14 @@ use scancleaner_lib::cleaner::guardrails::SandboxGuard;
 use scancleaner_lib::deletion::fast_delete::{
     delete_tree_parallel_fast, stage_to_same_volume_trash,
 };
-use scancleaner_lib::index::snapshot::{load_volume_snapshot, save_volume_snapshot};
+use scancleaner_lib::index::snapshot::{
+    load_volume_snapshot, load_volume_snapshot_from_bytes, save_volume_snapshot, SNAPSHOT_VERSION,
+};
 use scancleaner_lib::index::usn::{
     apply_usn_events_to_tree, sync_tree_with_usn, FileMetaLookup, FileSizeSnapshot, UsnEvent,
-    UsnJournalInfo, UsnJournalReader, UsnSyncOutcome, USN_REASON_CLOSE, USN_REASON_DATA_EXTEND,
-    USN_REASON_FILE_CREATE, USN_REASON_FILE_DELETE, USN_REASON_RENAME_NEW_NAME,
-    USN_REASON_RENAME_OLD_NAME,
+    UsnJournalInfo, UsnJournalReader, UsnSyncOutcome, USN_REASON_BASIC_INFO_CHANGE,
+    USN_REASON_CLOSE, USN_REASON_DATA_EXTEND, USN_REASON_FILE_CREATE, USN_REASON_FILE_DELETE,
+    USN_REASON_RENAME_NEW_NAME, USN_REASON_RENAME_OLD_NAME,
 };
 use scancleaner_lib::protection::ProtectionEngine;
 use scancleaner_lib::reconcile::queue::{
@@ -1181,4 +1183,182 @@ fn memory_regression_slot_recycling_incremental_diff_and_snapshot_compaction() {
         baseline_len
     );
     assert_eq!(loaded.allocated_size[0], tree.allocated_size[0]);
+}
+
+// ---------------------------------------------------------------------------
+// HIDDEN / SYSTEM ATTRIBUTES in the index (MFT, USN, snapshot)
+// ---------------------------------------------------------------------------
+
+const ATTR_DIR: u32 = 0x10;
+const ATTR_FILE: u32 = 0x20;
+const ATTR_HIDDEN: u32 = 0x2;
+const ATTR_SYSTEM: u32 = 0x4;
+
+/// FRN 5 is the root; each entry is `(frn, parent, name, attributes)`; directories have bit 0x10.
+fn attribute_tree(entries: &[(u64, u64, &str, u32)]) -> scancleaner_lib::scanner::model::ScanTree {
+    let mtime = 133_800_000_000_000_000i64;
+    let mut records = Vec::new();
+    let mut root = MftRecordBuilder::new(true, true, 0);
+    root.add_standard_info(ATTR_DIR, mtime);
+    root.add_file_name(5, 3, ".", 0);
+    records.push((5u64, root.finish()));
+    for &(frn, parent, name, attrs) in entries {
+        let is_dir = attrs & ATTR_DIR != 0;
+        let mut r = MftRecordBuilder::new(true, is_dir, 0);
+        r.add_standard_info(attrs, mtime);
+        r.add_file_name(parent, 1, name, 0);
+        if !is_dir {
+            r.push_non_resident_data(None, 0, 0, 4096, 100, &[0x11, 1, 10]);
+        }
+        records.push((frn, r.finish()));
+    }
+    let parsed: Vec<ParsedMftRecord> = records
+        .iter()
+        .filter_map(|(frn, b)| parse_mft_record_bytes(b, *frn, 512, 4096))
+        .collect();
+    build_tree_from_mft_records(
+        PathBuf::from(r"Z:\"),
+        0xA77B,
+        parsed,
+        false,
+        &default_ctx(),
+        12,
+        ScanEngineMode::MftDirect,
+    )
+}
+
+fn flags_of_name(tree: &scancleaner_lib::scanner::model::ScanTree, name: &str) -> NodeFlags {
+    let id = (1..tree.len() as u32)
+        .find(|&n| tree.node_name(n) == name)
+        .unwrap_or_else(|| panic!("{name} is in the tree"));
+    // Only the attributes: other marks, such as protection, are not what these tests look at.
+    NodeFlags::from_bits_truncate(tree.flags[id as usize]) & NodeFlags::ATTRIBUTES
+}
+
+#[test]
+fn mft_scan_keeps_hidden_and_system_on_files_and_folders() {
+    let tree = attribute_tree(&[
+        (40, 5, "HiddenDir", ATTR_DIR | ATTR_HIDDEN),
+        (41, 5, "SystemDir", ATTR_DIR | ATTR_SYSTEM),
+        (50, 40, "plain.txt", ATTR_FILE),
+        (51, 40, "secret.txt", ATTR_FILE | ATTR_HIDDEN),
+        (52, 5, "pagefile.sys", ATTR_FILE | ATTR_HIDDEN | ATTR_SYSTEM),
+    ]);
+    assert!(flags_of_name(&tree, "HiddenDir").contains(NodeFlags::HIDDEN));
+    assert!(!flags_of_name(&tree, "HiddenDir").contains(NodeFlags::SYSTEM));
+    assert!(flags_of_name(&tree, "SystemDir").contains(NodeFlags::SYSTEM));
+    assert!(!flags_of_name(&tree, "SystemDir").contains(NodeFlags::HIDDEN));
+    assert!(flags_of_name(&tree, "plain.txt").is_empty());
+    assert_eq!(flags_of_name(&tree, "secret.txt"), NodeFlags::HIDDEN);
+    assert_eq!(
+        flags_of_name(&tree, "pagefile.sys"),
+        NodeFlags::HIDDEN | NodeFlags::SYSTEM
+    );
+}
+
+fn usn_event(frn: u64, parent_frn: u64, reason: u32, attrs: u32, name: &str) -> UsnEvent {
+    UsnEvent {
+        usn: 1,
+        frn,
+        parent_frn,
+        reason,
+        file_attributes: attrs,
+        file_name: name.to_string(),
+        timestamp_unix: 1_700_000_000,
+    }
+}
+
+#[test]
+fn usn_events_keep_the_attributes_of_new_and_changed_items() {
+    let ctx = default_ctx();
+    let mut tree = attribute_tree(&[
+        (100, 5, "Folder", ATTR_DIR),
+        (120, 100, "keep.txt", ATTR_FILE),
+    ]);
+    let lookup = MockMetaLookup(HashMap::new());
+    let apply = |tree: &mut scancleaner_lib::scanner::model::ScanTree, ev: UsnEvent| {
+        apply_usn_events_to_tree(tree, &[ev], &lookup, &ctx);
+    };
+
+    // The user hides the file: only the attribute changed.
+    apply(
+        &mut tree,
+        usn_event(
+            120,
+            100,
+            USN_REASON_BASIC_INFO_CHANGE,
+            ATTR_FILE | ATTR_HIDDEN,
+            "keep.txt",
+        ),
+    );
+    assert_eq!(flags_of_name(&tree, "keep.txt"), NodeFlags::HIDDEN);
+    // Then marks it as system and shows it again.
+    apply(
+        &mut tree,
+        usn_event(
+            120,
+            100,
+            USN_REASON_BASIC_INFO_CHANGE,
+            ATTR_FILE | ATTR_SYSTEM,
+            "keep.txt",
+        ),
+    );
+    assert_eq!(flags_of_name(&tree, "keep.txt"), NodeFlags::SYSTEM);
+    // An event that is not about attributes never clears them, whatever it carries.
+    apply(
+        &mut tree,
+        usn_event(120, 100, USN_REASON_DATA_EXTEND, 0, "keep.txt"),
+    );
+    assert_eq!(flags_of_name(&tree, "keep.txt"), NodeFlags::SYSTEM);
+
+    // New items come with the attributes of their record.
+    apply(
+        &mut tree,
+        usn_event(
+            130,
+            100,
+            USN_REASON_FILE_CREATE | USN_REASON_CLOSE,
+            ATTR_FILE | ATTR_HIDDEN,
+            "new.txt",
+        ),
+    );
+    apply(
+        &mut tree,
+        usn_event(
+            131,
+            100,
+            USN_REASON_FILE_CREATE | USN_REASON_CLOSE,
+            ATTR_DIR | ATTR_HIDDEN,
+            "NewDir",
+        ),
+    );
+    assert_eq!(flags_of_name(&tree, "new.txt"), NodeFlags::HIDDEN);
+    assert_eq!(flags_of_name(&tree, "NewDir"), NodeFlags::HIDDEN);
+}
+
+#[test]
+fn snapshots_carry_the_attributes_and_an_older_format_is_discarded_cleanly() {
+    let tree = attribute_tree(&[
+        (40, 5, "HiddenDir", ATTR_DIR | ATTR_HIDDEN),
+        (50, 40, "secret.txt", ATTR_FILE | ATTR_HIDDEN | ATTR_SYSTEM),
+    ]);
+    let dir = TempDir::new().unwrap();
+    let path = save_volume_snapshot(&tree, dir.path()).unwrap();
+
+    let (loaded, meta) = load_volume_snapshot(&path, Some(0xA77B)).unwrap();
+    assert_eq!(meta.version, SNAPSHOT_VERSION);
+    assert!(flags_of_name(&loaded, "HiddenDir").contains(NodeFlags::HIDDEN));
+    assert_eq!(
+        flags_of_name(&loaded, "secret.txt"),
+        NodeFlags::HIDDEN | NodeFlags::SYSTEM
+    );
+
+    // A snapshot written before the attributes existed has the previous version in its header.
+    let mut old = fs::read(&path).unwrap();
+    old[8..12].copy_from_slice(&(SNAPSHOT_VERSION - 1).to_le_bytes());
+    fs::write(&path, &old).unwrap();
+    let err = load_volume_snapshot(&path, Some(0xA77B)).unwrap_err();
+    assert!(err.contains("Incompatible snapshot version"), "{err}");
+    // The same from memory, which is how the index service sends it.
+    assert!(load_volume_snapshot_from_bytes(old, Some(0xA77B)).is_err());
 }
