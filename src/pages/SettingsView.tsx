@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { BackgroundSection } from "../components/background/BackgroundSection";
 import { ScheduledCleanSection } from "../components/scheduled/ScheduledCleanSection";
+import { ExplorerMenuSection } from "../components/settings/ExplorerMenuSection";
 import { HistorySection } from "../components/settings/HistorySection";
 import { LanguageSection } from "../components/settings/LanguageSection";
 import { Badge } from "../components/ui/Badge";
@@ -207,6 +208,11 @@ export function SettingsView({
         value={settings.language}
         saving={saving}
         onChange={(language) => updateSettings({ language })}
+      />
+
+      <ExplorerMenuSection
+        enabled={settings.explorerMenu === true}
+        onChange={(explorerMenu) => updateSettings({ explorerMenu })}
       />
 
       <HistorySection

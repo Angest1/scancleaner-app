@@ -21,6 +21,8 @@ export type BackgroundPrompt =
 export interface BackgroundRequest {
   page: "home" | "dev_cleaner" | "settings" | null;
   prompt: BackgroundPrompt | null;
+  /** Folder to open in the treemap (Explorer's menu). */
+  folder?: string | null;
 }
 
 export type QuitChoice = "wait" | "stop" | "cancel";

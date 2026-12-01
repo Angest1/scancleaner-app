@@ -25,6 +25,8 @@ export interface AppSettings {
   savedSearches: SavedSearch[];
   /** What the disk-usage history records and for how long. */
   history: HistorySettings;
+  /** Explorer context menu; `null` until the installer or the user decides. */
+  explorerMenu: boolean | null;
 }
 
 export interface HistorySettings {

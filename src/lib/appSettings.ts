@@ -15,4 +15,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lowSpace: { general: { enabled: true, percent: 10, gb: 20 }, drives: {} },
   savedSearches: [],
   history: { thresholdMb: 100, maxDepth: 6, dailyDays: 30, weeklyMonths: 6 },
+  explorerMenu: null,
 };
