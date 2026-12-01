@@ -1,6 +1,7 @@
 //! Where the snapshots go, when one may be taken and which ones are kept.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use super::codec;
 use super::{day_of, HistorySettings, Kind, Snapshot};
@@ -82,6 +83,47 @@ pub fn retain(mut all: Vec<Snapshot>, now: i64, cfg: &HistorySettings) -> Vec<Sn
     all
 }
 
+static WRITE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Moves `path` aside (not over an earlier one), so that it is kept whatever is written next.
+fn keep_aside(path: &Path, why: &str, copy: bool) -> Result<(), String> {
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let mut aside = path.with_file_name(format!("{name}.{why}"));
+    if aside.exists() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        aside = path.with_file_name(format!("{name}.{why}-{nanos}"));
+    }
+    let done = if copy {
+        std::fs::copy(path, &aside).map(|_| ())
+    } else {
+        std::fs::rename(path, &aside)
+    };
+    done.map_err(|e| e.to_string())
+}
+
+/// The snapshots of a file about to be written over. Only a missing file is an empty history: if
+/// the file cannot be read now nothing is written, and a file that is not ours, or that lost a
+/// frame, is kept aside first.
+fn existing(path: &Path) -> Result<Vec<Snapshot>, String> {
+    match codec::read(path) {
+        Ok(read) => {
+            if read.damaged {
+                keep_aside(path, "damaged", true)?;
+            }
+            Ok(read.snapshots)
+        }
+        Err(codec::ReadError::Transient(e)) => Err(format!("could not read the history: {e}")),
+        Err(codec::ReadError::Foreign) => {
+            keep_aside(path, "unreadable", false)?;
+            Ok(Vec::new())
+        }
+    }
+}
+
 /// Takes and saves a snapshot if the rules allow it. `Ok(false)`: nothing to take.
 /// A daily one is taken once per local day, and never if the clock went back behind one already
 /// taken; pre-cleanup ones are always taken (up to a daily bound).
@@ -98,7 +140,9 @@ pub fn record(
 ) -> Result<bool, String> {
     let now = clock.now();
     let path = file_for(dir, volume.0, volume.1);
-    let mut all = codec::load(&path);
+    // The daily and the pre-cleanup snapshots come from different threads.
+    let _one = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut all = existing(&path)?;
     let today = day_of(now);
     let allowed = match kind {
         Kind::Daily => !all
@@ -232,5 +276,97 @@ mod tests {
         }
         // Only the last one is within the daily window; the first is more than 200 days old.
         assert_eq!(stored(dir.path()).len(), 2);
+    }
+
+    fn history_file(dir: &Path) -> PathBuf {
+        file_for(dir, "C:\\", 1)
+    }
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut n: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        n.sort();
+        n
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_now_is_not_written_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = Fake(Cell::new(END_OF_JAN));
+        // A folder in place of the file: reading fails with something other than "not found".
+        std::fs::create_dir(history_file(dir.path())).unwrap();
+        let cfg = HistorySettings::default();
+        let tree = sample_tree();
+        let result = record(dir.path(), ("C:\\", 1), Kind::Daily, &cfg, &clock, |now| {
+            Some(capture(&tree, &cfg, None, Kind::Daily, now))
+        });
+        assert!(result.is_err());
+        assert!(history_file(dir.path()).is_dir());
+    }
+
+    #[test]
+    fn a_file_of_another_version_is_kept_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = Fake(Cell::new(END_OF_JAN));
+        let mut foreign = codec::encode_file(&[snap(1, Kind::Daily, &[("a", 1)])]);
+        foreign[7] = 9;
+        std::fs::write(history_file(dir.path()), &foreign).unwrap();
+        assert!(rec(dir.path(), &clock, Kind::Daily));
+        assert_eq!(stored(dir.path()).len(), 1);
+        let aside = history_file(dir.path()).with_extension("schist.unreadable");
+        assert_eq!(std::fs::read(aside).unwrap(), foreign);
+    }
+
+    #[test]
+    fn a_damaged_frame_keeps_the_rest_and_the_original() {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = Fake(Cell::new(END_OF_JAN));
+        let all: Vec<Snapshot> = (1..=3)
+            .map(|d| snap(END_OF_JAN - (4 - d) * DAY, Kind::Daily, &[("a", 1)]))
+            .collect();
+        let first = codec::encode_file(&all[..1]).len();
+        let mut bytes = codec::encode_file(&all);
+        bytes[first + 12 + 3] ^= 0xFF;
+        std::fs::write(history_file(dir.path()), &bytes).unwrap();
+        assert!(rec(dir.path(), &clock, Kind::Daily));
+        let days: Vec<i64> = stored(dir.path()).iter().map(|s| s.taken_at).collect();
+        assert_eq!(days, [all[0].taken_at, all[2].taken_at, END_OF_JAN]);
+        let aside = history_file(dir.path()).with_extension("schist.damaged");
+        assert_eq!(std::fs::read(aside).unwrap(), bytes);
+    }
+
+    #[test]
+    fn snapshots_from_several_threads_are_all_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = HistorySettings::default();
+        let tree = sample_tree();
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    record(
+                        dir.path(),
+                        ("C:\\", 1),
+                        Kind::PreClean,
+                        &cfg,
+                        &SyncClock,
+                        |now| Some(capture(&tree, &cfg, None, Kind::PreClean, now)),
+                    )
+                    .unwrap();
+                });
+            }
+        });
+        assert_eq!(stored(dir.path()).len(), 8);
+        // No temporary files are left.
+        assert_eq!(names(dir.path()).len(), 1);
+    }
+
+    struct SyncClock;
+    impl Clock for SyncClock {
+        fn now(&self) -> i64 {
+            END_OF_JAN
+        }
     }
 }

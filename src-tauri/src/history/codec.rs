@@ -4,6 +4,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::{Kind, Snapshot};
 
@@ -109,36 +110,74 @@ pub fn encode_file(snapshots: &[Snapshot]) -> Vec<u8> {
     out
 }
 
-pub fn decode_file(bytes: &[u8]) -> Vec<Snapshot> {
-    let mut out = Vec::new();
-    let Some(body) = bytes.strip_prefix(MAGIC) else {
-        return out;
-    };
-    let mut r = Reader(body);
-    while let (Some(raw_len), Some(packed_len), Some(crc)) = (r.u32(), r.u32(), r.u32()) {
-        let (raw_len, packed_len) = (raw_len as usize, packed_len as usize);
-        let Some(packed) = r.take(packed_len) else {
-            break;
-        };
-        if raw_len > MAX_RAW || crc32fast::hash(packed) != crc {
-            break;
-        }
-        match lz4_flex::block::decompress(packed, raw_len)
-            .ok()
-            .and_then(|raw| decode(&raw))
-        {
-            Some(s) => out.push(s),
-            None => break,
-        }
-    }
-    out
+/// What a history file holds.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Read {
+    pub snapshots: Vec<Snapshot>,
+    /// Some frame could not be read (and was skipped if the frames after it could be found).
+    pub damaged: bool,
 }
 
-pub fn load(path: &Path) -> Vec<Snapshot> {
-    if fs::metadata(path).map_or(true, |m| m.len() > MAX_FILE) {
-        return Vec::new();
+#[derive(Debug, PartialEq, Eq)]
+pub enum ReadError {
+    /// The file could not be read now (locked, no permission): it may be fine later.
+    Transient(String),
+    /// It is not a history file of this version, or it is too big to be one.
+    Foreign,
+}
+
+pub fn decode_file(bytes: &[u8]) -> Result<Read, ReadError> {
+    if bytes.is_empty() {
+        return Ok(Read::default());
     }
-    fs::read(path).map(|b| decode_file(&b)).unwrap_or_default()
+    let Some(body) = bytes.strip_prefix(MAGIC) else {
+        return Err(ReadError::Foreign);
+    };
+    let mut out = Read::default();
+    let mut r = Reader(body);
+    while !r.0.is_empty() {
+        let (Some(raw_len), Some(packed_len), Some(crc)) = (r.u32(), r.u32(), r.u32()) else {
+            out.damaged = true;
+            break;
+        };
+        let (raw_len, packed_len) = (raw_len as usize, packed_len as usize);
+        // The frame is skipped by its length when its contents are bad; if the length itself is
+        // not believable the frames after it cannot be found.
+        let Some(packed) = r.take(packed_len).filter(|_| raw_len <= MAX_RAW) else {
+            out.damaged = true;
+            break;
+        };
+        let snapshot = (crc32fast::hash(packed) == crc)
+            .then(|| lz4_flex::block::decompress(packed, raw_len).ok())
+            .flatten()
+            .and_then(|raw| decode(&raw));
+        match snapshot {
+            Some(s) => out.snapshots.push(s),
+            None => out.damaged = true,
+        }
+    }
+    Ok(out)
+}
+
+/// A file that is not there is an empty history; any other failure to read it is an error, so
+/// that nothing is written over a file that may be fine.
+pub fn read(path: &Path) -> Result<Read, ReadError> {
+    match fs::metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Read::default()),
+        Err(e) => return Err(ReadError::Transient(e.to_string())),
+        Ok(m) if m.len() > MAX_FILE => return Err(ReadError::Foreign),
+        Ok(_) => {}
+    }
+    match fs::read(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Read::default()),
+        Err(e) => Err(ReadError::Transient(e.to_string())),
+        Ok(bytes) => decode_file(&bytes),
+    }
+}
+
+/// For showing: whatever can be read, nothing if the file cannot be.
+pub fn load(path: &Path) -> Vec<Snapshot> {
+    read(path).map(|r| r.snapshots).unwrap_or_default()
 }
 
 /// Writes a temporary file next to the final one and renames it over.
@@ -146,7 +185,12 @@ pub fn save(path: &Path, snapshots: &[Snapshot]) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let temp = path.with_extension(format!(
+        "{}-{}.tmp",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
     fs::write(&temp, encode_file(snapshots)).map_err(|e| e.to_string())?;
     fs::rename(&temp, path).map_err(|e| {
         let _ = fs::remove_file(&temp);
@@ -176,34 +220,68 @@ pub(crate) mod tests {
             snap(100, Kind::Daily, &[("a", 1), ("a\\b", 2)]),
             snap(200, Kind::PreClean, &[]),
         ];
-        assert_eq!(decode_file(&encode_file(&all)), all);
+        assert_eq!(decode_file(&encode_file(&all)).unwrap().snapshots, all);
     }
 
-    #[test]
-    fn a_damaged_frame_keeps_the_ones_before() {
-        let all = vec![
+    fn three() -> Vec<Snapshot> {
+        vec![
             snap(1, Kind::Daily, &[("a", 1)]),
             snap(2, Kind::Daily, &[("b", 2)]),
             snap(3, Kind::Daily, &[("c", 3)]),
-        ];
-        let mut bytes = encode_file(&all);
-        let last = bytes.len() - 2;
-        bytes[last] ^= 0xFF;
-        assert_eq!(decode_file(&bytes), all[..2]);
+        ]
     }
 
     #[test]
-    fn unreadable_files_are_an_empty_history() {
-        assert!(decode_file(b"").is_empty());
-        assert!(decode_file(b"not a history file at all").is_empty());
+    fn a_damaged_frame_in_the_middle_loses_only_itself() {
+        let all = three();
+        let first = encode_file(&all[..1]).len();
+        let mut bytes = encode_file(&all);
+        // One byte inside the payload of the second frame.
+        bytes[first + 12 + 3] ^= 0xFF;
+        let read = decode_file(&bytes).unwrap();
+        assert!(read.damaged);
+        assert_eq!(read.snapshots, [all[0].clone(), all[2].clone()]);
+    }
+
+    #[test]
+    fn a_frame_with_an_impossible_length_keeps_the_ones_before() {
+        let all = three();
+        let first = encode_file(&all[..1]).len();
+        let mut bytes = encode_file(&all);
+        bytes[first + 4..first + 8].copy_from_slice(&u32::MAX.to_le_bytes());
+        let read = decode_file(&bytes).unwrap();
+        assert!(read.damaged);
+        assert_eq!(read.snapshots, all[..1]);
+    }
+
+    #[test]
+    fn another_version_or_garbage_is_foreign_and_nothing_is_an_empty_history() {
+        assert_eq!(decode_file(b""), Ok(Read::default()));
+        assert_eq!(
+            decode_file(b"not a history file at all"),
+            Err(ReadError::Foreign)
+        );
         let mut other_version = encode_file(&[snap(1, Kind::Daily, &[])]);
         other_version[7] = 9;
-        assert!(decode_file(&other_version).is_empty());
+        assert_eq!(decode_file(&other_version), Err(ReadError::Foreign));
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("h.schist");
         fs::write(&path, [0xFFu8; 64]).unwrap();
+        assert_eq!(read(&path), Err(ReadError::Foreign));
         assert!(load(&path).is_empty());
-        assert!(load(&dir.path().join("missing.schist")).is_empty());
+        assert_eq!(
+            read(&dir.path().join("missing.schist")),
+            Ok(Read::default())
+        );
+    }
+
+    #[test]
+    fn a_failure_that_is_not_a_missing_file_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        // A folder where the file should be cannot be read as a file.
+        let path = dir.path().join("h.schist");
+        fs::create_dir(&path).unwrap();
+        assert!(matches!(read(&path), Err(ReadError::Transient(_))));
     }
 
     #[test]
