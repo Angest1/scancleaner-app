@@ -515,6 +515,7 @@ pub async fn cmd_duplicates_hardlink_execute(
     if !confirmed {
         return Err("[[errors.duplicates.linkNeedsConfirmation]]".into());
     }
+    crate::history::hooks::before_clean(&app);
     let touched: Vec<PathBuf> = items.iter().map(|i| i.target.path.clone()).collect();
     let id = plan_id.clone();
     let outcomes = tauri::async_runtime::spawn_blocking(move || {

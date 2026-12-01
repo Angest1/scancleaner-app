@@ -23,6 +23,15 @@ export interface AppSettings {
   lowSpace: LowSpaceSettings;
   /** Only the search commands change them. */
   savedSearches: SavedSearch[];
+  /** What the disk-usage history records and for how long. */
+  history: HistorySettings;
+}
+
+export interface HistorySettings {
+  thresholdMb: number;
+  maxDepth: number;
+  dailyDays: number;
+  weeklyMonths: number;
 }
 
 export interface ElevationStatus {

@@ -14,6 +14,7 @@ import { Card } from "../components/ui/Card";
 import { Collapse } from "../components/ui/Collapse";
 import { EmptyState } from "../components/ui/Feedback";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
+import { useGrowthMap, useRequestedFolder } from "../hooks/useExplorerGrowth";
 import { useThrottledValue } from "../hooks/useThrottledValue";
 import { colorForCategory, formatBytes } from "../lib/format";
 import i18n from "../lib/i18n";
@@ -79,7 +80,7 @@ export function ExplorerView({
   const [rankingKind, setRankingKind] = useState<"dirs" | "files">("dirs");
   const [topEntries, setTopEntries] = useState<TopEntryDto[]>([]);
   const [breakdown, setBreakdown] = useState<CategoryBreakdown | null>(null);
-  const [colorBy, setColorBy] = useState<"type" | "origin">("type");
+  const [colorBy, setColorBy] = useState<"type" | "origin" | "growth">("type");
   const [tab, setTab] = useState<"ranking" | "categories" | "system">("ranking");
   const [deniedPaths, setDeniedPaths] = useState<string[]>([]);
   const [showDenied, setShowDenied] = useState(false);
@@ -87,6 +88,8 @@ export function ExplorerView({
 
   const syncRevision = useThrottledValue(liveRevision, SYNC_REFRESH_MS);
   const activeRoot = scanSummary?.rootPath ?? null;
+  const growth = useGrowthMap(activeRoot, colorBy === "growth", syncRevision);
+  useRequestedFolder(activeRoot, setNodeId, onSelectDrive);
   const currentPathRef = useRef<string | undefined>(undefined);
   currentPathRef.current = treemapLayout?.fullPath;
   const shownKeyRef = useRef("");
@@ -275,6 +278,7 @@ export function ExplorerView({
               options={[
                 { value: "type", label: t("explorer.type") },
                 { value: "origin", label: t("explorer.origin") },
+                { value: "growth", label: t("explorer.growth") },
               ]}
             />
           </div>
@@ -284,13 +288,14 @@ export function ExplorerView({
           nativeRects={treemapLayout?.rects ?? []}
           loading={loadingTreemap}
           colorBy={colorBy}
+          growth={growth}
           onViewportChange={handleViewportChange}
           onDrillDown={(id) => setNodeId(id)}
           onOpenExplorer={handleOpenExplorer}
           onSendToCleanup={(n: TreemapNodeDto) => onQueueCleanup(n.fullPath, n.originCat)}
           onProtectPath={(n: TreemapNodeDto) => handleProtectPath(n.fullPath, n.kind === "dir")}
         />
-        <TreemapLegend />
+        <TreemapLegend growth={colorBy === "growth" ? (growth ? "on" : "empty") : "off"} />
       </Card>
 
       {/* Bottom analysis tabs */}

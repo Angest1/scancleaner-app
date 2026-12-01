@@ -159,6 +159,50 @@
       "video": "Videos"
     }
   },
+  "changes": {
+    "approximate": "The history does not go back that far: comparing with the oldest snapshot ({date}).",
+    "categories": "By category",
+    "chart": {
+      "cleanup": "Before a cleanup",
+      "daily": "Daily snapshot",
+      "label": "Used space of {drive} over time",
+      "point": "{date}: {size}",
+      "title": "Used space over time"
+    },
+    "col": {
+      "before": "Before",
+      "change": "Change",
+      "folder": "Folder",
+      "now": "Now"
+    },
+    "compareWith": "Compare with",
+    "date": "Date",
+    "dateOption": "A date",
+    "drive": "Drive",
+    "empty": {
+      "description": "ScanCleaner saves a light snapshot of each drive once a day while it is open. Come back tomorrow to see what grew.",
+      "title": "Not enough history yet"
+    },
+    "gone": "Gone",
+    "goneHint": "Not in the newer snapshot: deleted, renamed or just under the size threshold.",
+    "grew": "Grew the most",
+    "loadError": "Could not read the history.",
+    "new": "New",
+    "newHint": "Not in the earlier snapshot: new, renamed or just over the size threshold.",
+    "noneGrew": "No folder grew.",
+    "noneShrank": "No folder shrank.",
+    "open": "Show {path} in the treemap",
+    "range": "From {from} to {to}",
+    "shrank": "Shrank the most",
+    "since": {
+      "days30": "30 days ago",
+      "days7": "7 days ago",
+      "yesterday": "Yesterday"
+    },
+    "subtitle": "What grew since the last time you looked.",
+    "title": "Changes",
+    "usedDelta": "Used space"
+  },
   "charts": {
     "empty": "Not enough data for a chart."
   },
@@ -760,6 +804,8 @@
     "categories": "Categories",
     "colorBy": "Color by",
     "colorTreemapBy": "Color treemap by",
+    "growth": "Growth",
+    "growthNeedsHistory": "Growth colors need a saved history of this drive; none is available yet.",
     "currentPath": "Current path",
     "deniedPaths_one": "Paths without access during the scan (showing up to {count})",
     "deniedPaths_other": "Paths without access during the scan (showing up to {count})",
@@ -1515,6 +1561,7 @@
     "analysis": "Analysis",
     "apps": "Apps",
     "appsShort": "Apps",
+    "changes": "Changes",
     "cleaner": "Safe Cleanup",
     "cleanerShort": "Cleanup",
     "cleanup": "Cleanup",
@@ -2254,6 +2301,16 @@
   },
   "settings": {
     "footer": "100% local · Zero telemetry · Local logs in <code>{path}</code>",
+    "history": {
+      "daily": "Keep every snapshot",
+      "days": "days",
+      "depth": "Folder depth",
+      "hint": "ScanCleaner saves a light snapshot of each drive once a day (drive totals, categories and folder sizes, never files) to show what grew.",
+      "months": "months",
+      "threshold": "Record folders over",
+      "title": "Space history",
+      "weekly": "then one a week for"
+    },
     "language": {
       "hint": "Changes the window, the tray and the notifications right away.",
       "system": "System language",
@@ -2435,6 +2492,10 @@
     "label": "Disk space block map",
     "legend": {
       "cloud": "Cloud only",
+      "grew": "Grew (▲)",
+      "growthScale": "A stronger shade means a larger change",
+      "shrank": "Shrank (▼)",
+      "steady": "No change or no data",
       "corner": "Protected path",
       "label": "Map legend",
       "note": "More light squares mean a larger folder. It illustrates size: these are not physical disk sectors, and the shades are only texture.",

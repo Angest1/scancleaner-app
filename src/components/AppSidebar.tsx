@@ -13,6 +13,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
 } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -51,6 +52,7 @@ const NAV_GROUPS: {
     items: [
       { id: "protected", label: "nav.protected", icon: ShieldCheck },
       { id: "history", label: "nav.history", icon: History },
+      { id: "changes", label: "nav.changes", icon: TrendingUp },
       { id: "settings", label: "nav.settings", icon: Settings },
     ],
   },

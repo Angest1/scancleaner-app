@@ -12,6 +12,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { useRef } from "react";
@@ -35,6 +36,7 @@ export type NavPage =
   | "preinstalled"
   | "protected"
   | "history"
+  | "changes"
   | "settings";
 
 const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
@@ -48,6 +50,7 @@ const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
   { id: "preinstalled", label: "nav.preinstalledShort", icon: PackageMinus },
   { id: "protected", label: "nav.protectedShort", icon: ShieldCheck },
   { id: "history", label: "nav.history", icon: History },
+  { id: "changes", label: "nav.changes", icon: TrendingUp },
   { id: "settings", label: "nav.settings", icon: Settings },
 ];
 

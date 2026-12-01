@@ -22,6 +22,8 @@ src-tauri/src/startup.rs             argumentos de arranque
 src-tauri/src/commands/mod.rs        comandos expuestos a la UI
 src-tauri/src/commands/scheduled.rs  comandos de limpieza programada e historial
 src-tauri/src/commands/preinstalled.rs  comandos de apps preinstaladas
+src-tauri/src/history/               historial de espacio: carpeta `history` junto al índice, archivos `.schist` (frames LZ4+CRC por snapshot), reloj inyectable (`Clock`), retención y diff; `hooks.rs` toma el snapshot (diario cada 10 min desde `desktop.rs`, pre-limpieza antes de `cmd_execute_cleanup`, `cmd_dev_execute` y las limpiezas programadas) y nunca falla ni modifica la limpieza
+src-tauri/src/commands/history.rs    comandos de solo lectura de la vista Cambios
 src-tauri/src/commands/gaming.rs     comandos del apartado Gaming
 src-tauri/src/commands/search.rs     comandos de la búsqueda (`cmd_search_*`) y su sesión (`SearchState`)
 src-tauri/src/search/                motor de búsqueda sobre el índice, exportación CSV y búsquedas guardadas

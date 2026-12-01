@@ -183,6 +183,7 @@ fn run_in_app(
     set_syncing(app, true);
     let state = app.state::<AppState>();
     let slots = state.all_available_volume_slots();
+    crate::history::hooks::before_clean_slots(&slots);
     let view = SlotView(slots.clone());
     let progress_app = app.clone();
     let on_progress = move |done: usize, total: usize| {

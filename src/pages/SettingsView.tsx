@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { BackgroundSection } from "../components/background/BackgroundSection";
 import { ScheduledCleanSection } from "../components/scheduled/ScheduledCleanSection";
+import { HistorySection } from "../components/settings/HistorySection";
 import { LanguageSection } from "../components/settings/LanguageSection";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -206,6 +207,11 @@ export function SettingsView({
         value={settings.language}
         saving={saving}
         onChange={(language) => updateSettings({ language })}
+      />
+
+      <HistorySection
+        value={settings.history}
+        onChange={(history) => updateSettings({ history })}
       />
 
       <ScheduledCleanSection drives={drives} />
