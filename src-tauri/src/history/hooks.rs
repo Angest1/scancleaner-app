@@ -54,7 +54,7 @@ fn default_dir() -> PathBuf {
 }
 
 /// Snapshots of trees the caller owns (the headless scheduled run).
-fn snapshot_trees_in(dir: &Path, trees: &[ScanTree], kind: Kind) {
+fn snapshot_trees_in<'a>(dir: &Path, trees: impl Iterator<Item = &'a ScanTree>, kind: Kind) {
     let cfg = AppSettings::load().history;
     for tree in trees {
         let root = tree.root_path.to_string_lossy().into_owned();
@@ -170,14 +170,16 @@ pub fn start(app: &AppHandle) {
         });
 }
 
-/// The headless scheduled run takes only the pre-cleanup snapshot: it cannot tell whether the index
-/// it loaded is current, so the daily one is left for the open app.
-pub fn before_headless_clean(trees: &[ScanTree]) {
-    headless_in(&default_dir(), trees);
+/// The headless scheduled run: the pre-cleanup snapshot of every tree, and the daily one only of
+/// the trees that were brought up to date (`up_to_date`, in the order of `trees`).
+pub fn before_headless_clean(trees: &[ScanTree], up_to_date: &[bool]) {
+    headless_in(&default_dir(), trees, up_to_date);
 }
 
-fn headless_in(dir: &Path, trees: &[ScanTree]) {
-    snapshot_trees_in(dir, trees, Kind::PreClean);
+fn headless_in(dir: &Path, trees: &[ScanTree], up_to_date: &[bool]) {
+    let current = trees.iter().zip(up_to_date).filter(|(_, ok)| **ok);
+    snapshot_trees_in(dir, current.map(|(t, _)| t), Kind::Daily);
+    snapshot_trees_in(dir, trees.iter(), Kind::PreClean);
 }
 
 #[cfg(test)]
@@ -254,10 +256,13 @@ mod tests {
     }
 
     #[test]
-    fn headless_takes_only_the_pre_cleanup_snapshot() {
+    fn headless_takes_the_daily_snapshot_only_of_trees_that_are_up_to_date() {
         let dir = tempfile::tempdir().unwrap();
-        headless_in(dir.path(), &[tree()]);
+        headless_in(dir.path(), &[tree()], &[false]);
         assert_eq!(stored(dir.path()), [Kind::PreClean]);
+        let dir = tempfile::tempdir().unwrap();
+        headless_in(dir.path(), &[tree()], &[true]);
+        assert_eq!(stored(dir.path()), [Kind::Daily, Kind::PreClean]);
     }
 
     #[test]
