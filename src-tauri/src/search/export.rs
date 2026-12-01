@@ -22,7 +22,7 @@ const HEADER: &str = "path,name,type,size_on_disk_bytes,size_bytes,modified_utc,
 
 /// A cell is quoted when it needs it. One that a spreadsheet could take for a formula gets a
 /// quote in front, so that opening the file never runs anything.
-fn cell(text: &str) -> String {
+pub(crate) fn cell(text: &str) -> String {
     let mut s = text.to_string();
     if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
         s.insert(0, '\'');

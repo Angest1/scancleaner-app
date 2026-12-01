@@ -432,6 +432,65 @@
     "total": "Total: {size} ({percent})",
     "used": "Used:"
   },
+  "duplicates": {
+    "title": "Duplicates",
+    "subtitle": "Finds files with the same content, whatever their name. At least one copy of each group always stays.",
+    "scope": "Where to look",
+    "addFolder": "Add folder",
+    "removeFolder": "Remove {path}",
+    "minSize": "Minimum size",
+    "scan": "Find duplicates",
+    "stop": "Stop",
+    "stage": {
+      "index": "Grouping files by size",
+      "partial": "Comparing parts of the files",
+      "full": "Comparing the whole content"
+    },
+    "verifying": "Checking that the copies are still identical",
+    "none": "No duplicates",
+    "noneHint": "There are no files with the same content in what you chose.",
+    "summary_one": "{count} group · {size} in repeated copies.",
+    "summary_other": "{count} groups · {size} in repeated copies.",
+    "truncated": "Showing the {shown} that waste the most.",
+    "unreadable_one": "{count} file could not be read.",
+    "unreadable_other": "{count} files could not be read.",
+    "export": "Export to CSV",
+    "exported": "Exported to {path}",
+    "copies_one": "{count} copy",
+    "copies_other": "{count} copies",
+    "each": "{size} each",
+    "wasted": "{size} wasted",
+    "select": "Select {path}",
+    "lastCopy": "At least one copy of the group has to stay.",
+    "links_one": "{count} name",
+    "links_other": "{count} names",
+    "linksHint": "This file has other names on the disk (hard links). Deleting only this one frees no space.",
+    "keep": {
+      "title": "Keep:",
+      "newest": "The newest",
+      "oldest": "The oldest",
+      "shortest": "The shortest path",
+      "folder": "Those in a folder…"
+    },
+    "selected_one": "{count} copy selected · {size}",
+    "selected_other": "{count} copies selected · {size}",
+    "delete": "Delete selected",
+    "hardlink": {
+      "action": "Replace with hard links",
+      "hint": "Advanced: the copies become names of one single file.",
+      "title": "Replace with hard links",
+      "warning": "Editing one copy will change all of them. They will also share dates and permissions, and the replaced copies do not go to the Recycle Bin.",
+      "summary_one": "{count} copy will become another name of the one that stays · {size}",
+      "summary_other": "{count} copies will become other names of the ones that stay · {size}",
+      "understood": "I understand that editing one copy will change all of them",
+      "confirm": "Replace",
+      "running": "Replacing…",
+      "done_one": "{count} copy replaced · {size}",
+      "done_other": "{count} copies replaced · {size}",
+      "refused_one": "{count} copy was left as it was",
+      "refused_other": "{count} copies were left as they were"
+    }
+  },
   "elevation": {
     "adminUser": "Administrator ({username})",
     "elevated": "Running with elevated privileges",
@@ -504,6 +563,22 @@
       "scan": "Error running the Dev scan: {e}",
       "timeout": "Timed out ({seconds}s) running '{program}'.",
       "toolNotFound": "Tool '{prog}' not found in PATH."
+    },
+    "duplicates": {
+      "changed": "The file changed since the search, or is no longer identical.",
+      "expired": "The results are out of date. Search again.",
+      "keeperGone": "The copy that had to stay no longer exists or changed.",
+      "lastCopy": "At least one copy of each group has to stay.",
+      "linkNeedsConfirmation": "Replacing with hard links has to be confirmed.",
+      "noRoots": "Choose at least one drive or folder.",
+      "notIndexed": "{path} is not analyzed. Analyze its drive first.",
+      "notNtfs": "Hard links only work on NTFS drives.",
+      "notReadable": "It is a link or a cloud file that is not on this computer.",
+      "nothing": "No copy is selected.",
+      "otherVolume": "There is no copy to keep on the same drive.",
+      "special": "It is a system, read-only or encrypted file, or has additional data streams.",
+      "systemPlace": "It belongs to Windows or to a program.",
+      "throughLink": "Its path crosses a link."
     },
     "elevated": {
       "createTask": "Could not create the elevated task.",
@@ -1410,10 +1485,12 @@
   "labels": {
     "log": {
       "cleanup": "Cleanup",
-      "dev": "Dev: {category}"
+      "dev": "Dev: {category}",
+      "duplicate": "Duplicates"
     },
     "mode": {
       "emptyRecycleBin": "Empty the Recycle Bin",
+      "hardlink": "Hard link",
       "officialCommand": "Official command",
       "permanent": "Permanent deletion",
       "recycleBin": "Recycle Bin",
@@ -1425,6 +1502,7 @@
       "deleted": "Deleted",
       "deletedPermanent": "Permanently deleted",
       "failed": "Failed",
+      "linked": "Hard linked",
       "recycled": "In the Recycle Bin",
       "skipped": "Skipped"
     }
@@ -1445,6 +1523,7 @@
     "dev": "Dev Cleanup",
     "devShort": "Dev",
     "drive": "Drive: {activeDriveRoot}",
+    "duplicates": "Duplicates",
     "expandSidebar": "Expand sidebar",
     "explorer": "Explorer",
     "gaming": "Gaming",

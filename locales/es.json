@@ -432,6 +432,65 @@
     "total": "Total: {size} ({percent})",
     "used": "Usado:"
   },
+  "duplicates": {
+    "title": "Duplicados",
+    "subtitle": "Busca archivos con el mismo contenido, se llamen como se llamen. De cada grupo siempre queda al menos una copia.",
+    "scope": "Dónde buscar",
+    "addFolder": "Añadir carpeta",
+    "removeFolder": "Quitar {path}",
+    "minSize": "Tamaño mínimo",
+    "scan": "Buscar duplicados",
+    "stop": "Detener",
+    "stage": {
+      "index": "Agrupando los archivos por tamaño",
+      "partial": "Comparando partes de los archivos",
+      "full": "Comparando el contenido completo"
+    },
+    "verifying": "Comprobando que las copias siguen siendo idénticas",
+    "none": "Sin duplicados",
+    "noneHint": "No hay archivos con el mismo contenido en lo que elegiste.",
+    "summary_one": "{count} grupo · {size} en copias repetidas.",
+    "summary_other": "{count} grupos · {size} en copias repetidas.",
+    "truncated": "Se muestran los {shown} que más desperdician.",
+    "unreadable_one": "No se pudo leer {count} archivo.",
+    "unreadable_other": "No se pudieron leer {count} archivos.",
+    "export": "Exportar a CSV",
+    "exported": "Exportado en {path}",
+    "copies_one": "{count} copia",
+    "copies_other": "{count} copias",
+    "each": "{size} cada una",
+    "wasted": "{size} desperdiciados",
+    "select": "Seleccionar {path}",
+    "lastCopy": "Tiene que quedar al menos una copia del grupo.",
+    "links_one": "{count} nombre",
+    "links_other": "{count} nombres",
+    "linksHint": "Este archivo tiene otros nombres en el disco (hardlinks). Eliminar solo este no libera espacio.",
+    "keep": {
+      "title": "Conservar:",
+      "newest": "La más nueva",
+      "oldest": "La más antigua",
+      "shortest": "La ruta más corta",
+      "folder": "Las de una carpeta…"
+    },
+    "selected_one": "{count} copia seleccionada · {size}",
+    "selected_other": "{count} copias seleccionadas · {size}",
+    "delete": "Eliminar seleccionadas",
+    "hardlink": {
+      "action": "Reemplazar por hardlinks",
+      "hint": "Avanzado: las copias pasan a ser nombres de un solo archivo.",
+      "title": "Reemplazar por hardlinks",
+      "warning": "Editar una copia modificará todas. También compartirán fechas y permisos, y las copias reemplazadas no van a la Papelera.",
+      "summary_one": "{count} copia pasará a ser otro nombre de la que se conserva · {size}",
+      "summary_other": "{count} copias pasarán a ser otros nombres de las que se conservan · {size}",
+      "understood": "Entiendo que editar una copia modificará todas",
+      "confirm": "Reemplazar",
+      "running": "Reemplazando…",
+      "done_one": "{count} copia reemplazada · {size}",
+      "done_other": "{count} copias reemplazadas · {size}",
+      "refused_one": "{count} copia quedó como estaba",
+      "refused_other": "{count} copias quedaron como estaban"
+    }
+  },
   "elevation": {
     "adminUser": "Administrador ({username})",
     "elevated": "Ejecutando con privilegios elevados",
@@ -504,6 +563,22 @@
       "scan": "Error ejecutando escaneo Dev: {e}",
       "timeout": "Tiempo de espera agotado ({seconds}s) ejecutando '{program}'.",
       "toolNotFound": "Herramienta '{prog}' no encontrada en PATH."
+    },
+    "duplicates": {
+      "changed": "El archivo cambió desde la búsqueda o ya no es idéntico.",
+      "expired": "Los resultados están desactualizados. Vuelve a buscar.",
+      "keeperGone": "La copia que debía conservarse ya no existe o cambió.",
+      "lastCopy": "Tiene que quedar al menos una copia de cada grupo.",
+      "linkNeedsConfirmation": "Hay que confirmar el reemplazo por hardlinks.",
+      "noRoots": "Elige al menos una unidad o carpeta.",
+      "notIndexed": "{path} no está analizada. Analiza primero su unidad.",
+      "notNtfs": "Los hardlinks solo funcionan en unidades NTFS.",
+      "notReadable": "Es un enlace o un archivo en la nube que no está en este equipo.",
+      "nothing": "No hay ninguna copia seleccionada.",
+      "otherVolume": "No hay ninguna copia para conservar en la misma unidad.",
+      "special": "Es un archivo de sistema, de solo lectura o cifrado, o tiene flujos de datos adicionales.",
+      "systemPlace": "Pertenece a Windows o a un programa.",
+      "throughLink": "Su ruta atraviesa un enlace."
     },
     "elevated": {
       "createTask": "No se pudo crear la tarea elevada.",
@@ -1410,10 +1485,12 @@
   "labels": {
     "log": {
       "cleanup": "Limpieza",
-      "dev": "Dev: {category}"
+      "dev": "Dev: {category}",
+      "duplicate": "Duplicados"
     },
     "mode": {
       "emptyRecycleBin": "Vaciar la Papelera",
+      "hardlink": "Hardlink",
       "officialCommand": "Comando oficial",
       "permanent": "Borrado permanente",
       "recycleBin": "Papelera",
@@ -1425,6 +1502,7 @@
       "deleted": "Eliminado",
       "deletedPermanent": "Eliminado de forma permanente",
       "failed": "Falló",
+      "linked": "Convertido en hardlink",
       "recycled": "En la Papelera",
       "skipped": "Omitido"
     }
@@ -1445,6 +1523,7 @@
     "dev": "Limpieza Dev",
     "devShort": "Dev",
     "drive": "Unidad: {activeDriveRoot}",
+    "duplicates": "Duplicados",
     "expandSidebar": "Expandir barra lateral",
     "explorer": "Explorador",
     "gaming": "Gaming",

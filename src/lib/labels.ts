@@ -7,6 +7,7 @@ const STATUS: Record<string, string> = {
   deleted_permanent: "labels.status.deletedPermanent",
   recycled: "labels.status.recycled",
   completed: "labels.status.completed",
+  linked: "labels.status.linked",
   failed: "labels.status.failed",
   blocked: "labels.status.blocked",
   skipped: "labels.status.skipped",
@@ -21,6 +22,7 @@ const MODE: Record<string, string> = {
   empty_recycle_bin: "labels.mode.emptyRecycleBin",
   "comando-oficial": "labels.mode.officialCommand",
   regla: "labels.mode.rule",
+  hardlink: "labels.mode.hardlink",
 };
 
 const LOG_CATEGORY: Record<string, string> = {
@@ -31,6 +33,8 @@ const LOG_CATEGORY: Record<string, string> = {
   dev_artifact: "categories.origin.devArtifact",
   large_old_file: "cleaner.group.large",
   cleanup: "labels.log.cleanup",
+  duplicate: "labels.log.duplicate",
+  duplicate_hardlink: "labels.log.duplicate",
 };
 
 const RULE_CATEGORY: Record<string, string> = {

@@ -622,6 +622,7 @@ pub fn run() {
         .manage(scheduled_state)
         .manage(background_state)
         .manage(commands::search::SearchState::default())
+        .manage(commands::duplicates::DuplicatesState::default())
         .setup(move |app| {
             background::start(app.handle(), start_in_tray);
             if !start_in_tray || !background::tray::available(app.handle()) {
@@ -673,6 +674,14 @@ pub fn run() {
             commands::search::cmd_search_saved_list,
             commands::search::cmd_search_saved_save,
             commands::search::cmd_search_saved_delete,
+            commands::duplicates::cmd_duplicates_scan,
+            commands::duplicates::cmd_duplicates_cancel,
+            commands::duplicates::cmd_duplicates_result,
+            commands::duplicates::cmd_duplicates_export,
+            commands::duplicates::cmd_duplicates_preview,
+            commands::duplicates::cmd_duplicates_execute,
+            commands::duplicates::cmd_duplicates_hardlink_preview,
+            commands::duplicates::cmd_duplicates_hardlink_execute,
             commands::cmd_get_category_breakdown,
             commands::cmd_reload_rules,
             commands::cmd_get_access_denied,

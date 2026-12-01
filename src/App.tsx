@@ -20,12 +20,12 @@ import { AppsView } from "./pages/AppsView";
 import { CleanerView } from "./pages/CleanerView";
 import { DevCleanerView } from "./pages/DevCleanerView";
 import { ExplorerView } from "./pages/ExplorerView";
-import { GamingView } from "./pages/GamingView";
 import { HistoryView } from "./pages/HistoryView";
 import { HomeView } from "./pages/HomeView";
 import { PreinstalledAppsView } from "./pages/PreinstalledAppsView";
 import { ProtectedPathsView } from "./pages/ProtectedPathsView";
 import { SettingsView } from "./pages/SettingsView";
+import { ToolPages } from "./pages/ToolPages";
 
 export function App() {
   // Paints everything again when the language changes.
@@ -351,7 +351,7 @@ export function App() {
                     />
                   )}
 
-                  {page === "gaming" && <GamingView onToast={showToast} />}
+                  <ToolPages page={page} drives={boot.drives} onToast={showToast} />
 
                   {page === "protected" && <ProtectedPathsView />}
 

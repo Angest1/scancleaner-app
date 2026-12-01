@@ -126,6 +126,19 @@ Con un solo hilo (`RAYON_NUM_THREADS=1`, 11 pasadas) las mismas consultas tardan
 
 ---
 
+## Duplicados (P1-01)
+
+Una pasada de `cargo test --release --test duplicates_tests -- --ignored --nocapture` (8 hilos lógicos, `%TEMP%` en `C:\`, sin elevación): 2 000 archivos de 4 MB del mismo tamaño (7,8 GB), de los que 400 forman 200 parejas idénticas; los otros 1 600 solo los distingue el hash parcial.
+
+| Caso | Tiempo |
+|---|---:|
+| Sin caché (hash parcial de 2 000 archivos y completo de 400, 1,6 GB) | **21,6 s** |
+| Con la caché de hashes | **3,2 s** |
+
+Es una sola medición, con los archivos recién creados (Defender los inspecciona al abrirlos y parte del contenido puede estar en la caché del sistema) y con prioridad normal. `TODO: verificar` en un disco real con la prioridad baja de I/O de la app.
+
+---
+
 ## Notas honestas sobre metas dependientes del entorno
 
 1. **Escaneo MFT en vivo (`\\.\C:`):** En este entorno sin elevación (`Elevated=False`) y sin servicio instalado, el escaneo real de `C:\`, `D:\` y `E:\` ejecutó la ruta de respaldo `FallbackWorkStealing`. Cuando la app corre elevada o con el servicio opcional de indexación instalado desde **Ajustes**, `scan_directory_with_options` selecciona `MftDirect` / `MftService` automáticamente (con el parser medido en **5.46 millones de registros/s** en 8 hilos).

@@ -1,6 +1,7 @@
 import {
   AppWindow,
   Code2,
+  CopyCheck,
   FolderTree,
   Gamepad2,
   History,
@@ -28,6 +29,7 @@ export type NavPage =
   | "explorer"
   | "cleaner"
   | "dev_cleaner"
+  | "duplicates"
   | "gaming"
   | "apps"
   | "preinstalled"
@@ -40,6 +42,7 @@ const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
   { id: "explorer", label: "nav.explorer", icon: FolderTree },
   { id: "cleaner", label: "nav.cleanerShort", icon: Sparkles },
   { id: "dev_cleaner", label: "nav.devShort", icon: Code2 },
+  { id: "duplicates", label: "nav.duplicates", icon: CopyCheck },
   { id: "gaming", label: "nav.gaming", icon: Gamepad2 },
   { id: "apps", label: "nav.appsShort", icon: AppWindow },
   { id: "preinstalled", label: "nav.preinstalledShort", icon: PackageMinus },

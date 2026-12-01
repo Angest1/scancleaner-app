@@ -30,6 +30,8 @@ src/lib/format.ts                    tamaños, fechas y porcentajes en el idioma
 src/components/settings/             idioma (Ajustes)
 src/components/search/               búsqueda global (`Ctrl+F`): barra, filtros, lista virtualizada, acciones y guardadas
 src/hooks/useSearch.ts               debounce de 150 ms, descarta respuestas viejas y pide filas por página
+src/components/duplicates/           alcance, grupos virtualizados y diálogo de hardlinks
+src/hooks/useDuplicates.tsx          escaneo de duplicados, en un proveedor alrededor de `App`
 src/lib/searchModel.ts               consulta vacía, tamaños, fechas y `dropNested`
 src/test/setup.ts                    las pruebas corren en español
 src/components/ui/                   primitivos
