@@ -1426,10 +1426,20 @@ mod ui_protection_tests {
                 ProtectionType::CarpetaRecursiva,
                 false,
             ),
-            user("u-file", r"C:\Data\keep.txt", ProtectionType::Archivo, false),
+            user(
+                "u-file",
+                r"C:\Data\keep.txt",
+                ProtectionType::Archivo,
+                false,
+            ),
             user("u-glob", r"**\.git", ProtectionType::Glob, false),
             user("u-all", r"Secrets", ProtectionType::CarpetaRecursiva, true),
-            user("u-env", r"%TEMP%\mine", ProtectionType::CarpetaRecursiva, false),
+            user(
+                "u-env",
+                r"%TEMP%\mine",
+                ProtectionType::CarpetaRecursiva,
+                false,
+            ),
         ];
         let paths = [
             r"C:\Users\Test\Docs",
@@ -1468,6 +1478,10 @@ mod ui_protection_tests {
             .filter(|p| engine.compile_ui().check(Path::new(p)).protected)
             .count();
         assert!(protected > 5 && protected < paths.len());
-        assert!(engine.compile_ui().check(Path::new(r"D:\other\file.txt")).entry.is_none());
+        assert!(engine
+            .compile_ui()
+            .check(Path::new(r"D:\other\file.txt"))
+            .entry
+            .is_none());
     }
 }

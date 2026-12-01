@@ -377,6 +377,52 @@ pub async fn cmd_search_page(
     .map_err(|e| e.to_string())?
 }
 
+/// The positions of the rows of the search whose path is one of `paths`.
+fn positions_of_paths(session: &Session, paths: &[String]) -> Result<Vec<usize>, String> {
+    let wanted: HashSet<&str> = paths.iter().take(MAX_ROWS).map(String::as_str).collect();
+    let slots: Vec<Slot> = session
+        .volumes
+        .iter()
+        .map(|(_, w)| {
+            w.upgrade()
+                .ok_or_else(|| "[[errors.search.expired]]".to_string())
+        })
+        .collect::<Result<_, _>>()?;
+    let guards: Vec<_> = slots
+        .iter()
+        .map(|s| s.read().map_err(|e| e.to_string()))
+        .collect::<Result<_, _>>()?;
+    Ok(session
+        .rows
+        .iter()
+        .enumerate()
+        .filter(|(_, h)| {
+            let path = guards[h.volume as usize].tree.reconstruct_path(h.node);
+            wanted.contains(path.to_string_lossy().as_ref())
+        })
+        .map(|(i, _)| i)
+        .collect())
+}
+
+/// Revalidates a selection after a refresh without reading the list again: of the rows of the
+/// search, only those whose path is in `paths`, as they are now. A path that is no longer a row
+/// (or whose row is gone) is left out.
+#[tauri::command]
+pub async fn cmd_search_revalidate(
+    search_id: u64,
+    paths: Vec<String>,
+    search: State<'_, SearchState>,
+) -> Result<Vec<SearchRowDto>, String> {
+    let session = search.current(search_id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let at = positions_of_paths(&session, &paths)?;
+        let rows = rows_at(&session, at, &ProtectionEngine::load_default())?;
+        Ok(rows.into_iter().filter(|r| !r.gone).collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// The rows to export, as they are now: all of the search or only `selection`. A reference that
 /// is not a row of this search is ignored, so the file never holds anything the user did not see.
 fn export_rows(
@@ -711,9 +757,10 @@ mod tests {
         let (slot, _) = volume_with(&[]);
         let (cache, data) = {
             let mut guard = slot.write().unwrap();
-            let cache = guard
-                .tree
-                .add_child(0, "cache", NodeKind::Dir, 0, 0, 0, NodeFlags::empty());
+            let cache =
+                guard
+                    .tree
+                    .add_child(0, "cache", NodeKind::Dir, 0, 0, 0, NodeFlags::empty());
             let data = guard.tree.add_child(
                 cache,
                 "data.json",
@@ -765,6 +812,17 @@ mod tests {
         assert!(rows.iter().any(|r| r.is_protected) && rows.iter().any(|r| !r.is_protected));
         // Resolving each pattern for each row took seconds (about 4 ms a row).
         assert!(took.as_secs() < 5, "{took:?}");
+    }
+
+    #[test]
+    fn revalidating_returns_only_the_rows_asked_for_by_path() {
+        let (slot, _) = volume_with(&["a.tmp", "b.tmp", "c.tmp"]);
+        let session = searched(&slot, ".tmp");
+        let paths = vec![r"C:\d\b.tmp".to_string(), r"C:\d\nope.tmp".to_string()];
+        let at = positions_of_paths(&session, &paths).unwrap();
+        let rows = rows_at(&session, at, &engine()).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].name, "b.tmp");
     }
 
     #[test]

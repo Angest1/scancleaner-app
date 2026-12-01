@@ -222,6 +222,24 @@ export function useSearch({ enabled, syncRevision }: UseSearchOptions) {
     return shownId.current === id ? all : null;
   }, [summary]);
 
+  /**
+   * Of the rows of the search on screen, those whose path is in `paths`, as they are now. `null`
+   * if the results were replaced while asking, which includes the engine having already swapped
+   * the search for a newer one the window has not shown yet: the next result checks again.
+   */
+  const revalidate = useCallback(async (paths: string[]): Promise<SearchRow[] | null> => {
+    const id = shownId.current;
+    if (id === null) return [];
+    let rows: SearchRow[];
+    try {
+      rows = await api.searchRevalidate(id, paths);
+    } catch (err) {
+      if (shownId.current !== id || String(err).includes("errors.search.expired")) return null;
+      throw err;
+    }
+    return shownId.current === id ? rows : null;
+  }, []);
+
   const rerun = useCallback(() => setNonce((n) => n + 1), []);
 
   return {
@@ -236,6 +254,7 @@ export function useSearch({ enabled, syncRevision }: UseSearchOptions) {
     rowAt,
     ensureRange,
     fetchAll,
+    revalidate,
     rerun,
   };
 }

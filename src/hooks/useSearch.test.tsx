@@ -5,10 +5,14 @@ import type { SearchQuery, SearchRow, SearchSummary } from "../lib/ipc";
 import { SEARCH_DEBOUNCE_MS, SEARCH_REFRESH_MS, emptyQuery } from "../lib/searchModel";
 import { PAGE_SIZE, useSearch } from "./useSearch";
 
-const { searchRun, searchPage } = vi.hoisted(() => ({ searchRun: vi.fn(), searchPage: vi.fn() }));
+const { searchRun, searchPage, searchRevalidate } = vi.hoisted(() => ({
+  searchRun: vi.fn(),
+  searchPage: vi.fn(),
+  searchRevalidate: vi.fn(),
+}));
 vi.mock("../lib/ipc", async (importOriginal) => {
   const real = await importOriginal<typeof import("../lib/ipc")>();
-  return { ...real, api: { ...real.api, searchRun, searchPage } };
+  return { ...real, api: { ...real.api, searchRun, searchPage, searchRevalidate } };
 });
 
 const named = (text: string): SearchQuery => ({
@@ -306,5 +310,29 @@ describe("useSearch", () => {
     expect(result.current.summary?.searchId).toBe(2);
     await act(async () => gate.resolve([row("old.txt")]));
     expect(await reading).toBeNull();
+  });
+  it("revalidating asks for the paths, not for the pages of the list", async () => {
+    searchRun.mockImplementation(async () => summary(1, 40_000));
+    searchPage.mockResolvedValue([row("a.txt")]);
+    searchRevalidate.mockResolvedValue([row("a.txt")]);
+    const { result } = render();
+    act(() => result.current.setQuery(named("a")));
+    await advance(SEARCH_DEBOUNCE_MS + 10);
+    searchPage.mockClear();
+    const rows = await result.current.revalidate(["C:a.txt"]);
+    expect(rows).toEqual([row("a.txt")]);
+    expect(searchRevalidate).toHaveBeenCalledWith(1, ["C:a.txt"]);
+    expect(searchPage).not.toHaveBeenCalled();
+  });
+
+  it("revalidating gives nothing back, and no error, if the engine already swapped the search", async () => {
+    searchRun.mockImplementation(async () => summary(1, 10));
+    searchPage.mockResolvedValue([row("a.txt")]);
+    searchRevalidate.mockRejectedValue("[[errors.search.expired]]");
+    const { result } = render();
+    act(() => result.current.setQuery(named("a")));
+    await advance(SEARCH_DEBOUNCE_MS + 10);
+    expect(await result.current.revalidate(["C:a.txt"])).toBeNull();
+    expect(result.current.error).toBeNull();
   });
 });

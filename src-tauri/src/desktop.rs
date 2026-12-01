@@ -668,6 +668,7 @@ pub fn run() {
             commands::cmd_search_volume,
             commands::search::cmd_search_run,
             commands::search::cmd_search_page,
+            commands::search::cmd_search_revalidate,
             commands::search::cmd_search_export,
             commands::search::cmd_search_saved_list,
             commands::search::cmd_search_saved_save,

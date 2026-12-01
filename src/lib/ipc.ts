@@ -241,6 +241,8 @@ export const api = {
   searchPage: (searchId: number, offset: number, limit: number) =>
     invoke<SearchRow[]>("cmd_search_page", { searchId, offset, limit }),
   /** The path of the file written, or `null` if the user cancelled the folder dialog. */
+  searchRevalidate: (searchId: number, paths: string[]) =>
+    invoke<SearchRow[]>("cmd_search_revalidate", { searchId, paths }),
   searchExport: (searchId: number, selection: SearchRowRef[] | null) =>
     invoke<string | null>("cmd_search_export", { searchId, selection }),
   searchSavedList: () => invoke<SavedSearch[]>("cmd_search_saved_list"),

@@ -72,7 +72,7 @@ export function SearchHost({
   const selection = useSearchSelection({
     searchId: search.searchId,
     generation: search.generation,
-    fetchAll: search.fetchAll,
+    revalidate: search.revalidate,
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Goes up when a saved query is loaded, so the boxes of the filters read it again.

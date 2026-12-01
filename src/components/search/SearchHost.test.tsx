@@ -7,6 +7,7 @@ import { SearchHost } from "./SearchHost";
 const api = vi.hoisted(() => ({
   searchRun: vi.fn(),
   searchPage: vi.fn(),
+  searchRevalidate: vi.fn(),
   searchExport: vi.fn(),
   protectionAdd: vi.fn(),
   openInExplorer: vi.fn(),
@@ -64,6 +65,9 @@ function engineHolds(rows: SearchRow[]) {
   api.searchRun.mockImplementation(async () => summary(++id, rows.length));
   api.searchPage.mockImplementation(async (_id: number, offset: number, limit: number) =>
     rows.slice(offset, offset + limit),
+  );
+  api.searchRevalidate.mockImplementation(async (_id: number, paths: string[]) =>
+    rows.filter((r) => paths.includes(r.fullPath)),
   );
 }
 
