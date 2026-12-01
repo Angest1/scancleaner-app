@@ -5,7 +5,7 @@ Rama de integración: `roadmap/v2`
 | Orden | Fase | Rama | Agente | Estado | Commit de merge | Notas / TODO: verificar |
 |---|---|---|---|---|---|---|
 | 1 | P1-02 Búsqueda y filtros | `phase/p1-02-busqueda` | phase-implementer | completada | `87cf763` | 12 TODO: verificar (ver Registro) |
-| 2 | P1-01 Duplicados | `phase/p1-01-duplicados` | phase-implementer-opus | en revisión | | |
+| 2 | P1-01 Duplicados | `phase/p1-01-duplicados` | phase-implementer-opus | completada | `c5d331b` | 5 TODO: verificar (ver Registro) |
 | 3 | P1-03 Historial | `phase/p1-03-historial` | phase-implementer | pendiente | | |
 | 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | pendiente | | |
 | 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | pendiente | | |
@@ -41,3 +41,11 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 
 ### 2026-12-01 — Cambio de ritmo pedido por el usuario
 - Tope de 1 hora por fase; si no cabe, parar y preguntar. Revisión corta (solo bloqueantes, por lectura) en todas las fases, confirmado por el usuario. Sin optimizaciones, benchmarks ni inyección de fallos que la fase no exija.
+
+### 2026-12-01 — P1-01 Duplicados: completada (merge `c5d331b`)
+- CI en la rama: las 11 comprobaciones pasan (Vitest 141; `cargo test` 359 correctos, 0 fallos, 5 ignorados). Tras el merge: build, Vitest y `cargo test` en verde.
+- Revisión corta: 1 bloqueante (TOCTOU al reemplazar por hardlink), corregido en `13935c4` y confirmado.
+- Decisión técnica: caché de hashes en archivo propio (`duplicate-hashes.bin`), no dentro del snapshot.
+- Métrica: 2 000 archivos de 4 MB (200 parejas), 21,6 s sin caché y 3,2 s con caché, con prioridad normal.
+- TODO: verificar (5): app real (UI, Papelera, progreso); OneDrive real; dos volúmenes reales; ReFS/exFAT; prioridad baja en disco real.
+- No bloqueantes pendientes: antes del hash parcial solo hay chequeo léxico de protección; ventana entre verificar y el pipeline; la copia enlazada adopta ACL, propietario y Zone.Identifier de la conservada; un cierre abrupto puede dejar `.scancleaner-link-*.tmp`; caché sin purga a 1 M de entradas; test entre volúmenes simulado y solo sobre `plan`; microventanas residuales en el rename y al retirar el temporal.
