@@ -46,7 +46,7 @@ struct Row {
 }
 
 /// A `uint64` of WMI comes as text. The unlimited maximum is `0xFFFF...` or `-1`: `None`.
-pub fn parse_max(raw: &str) -> Result<Option<u64>, ()> {
+fn parse_max(raw: &str) -> Result<Option<u64>, ()> {
     let raw = raw.trim();
     if raw == "-1" {
         return Ok(None);

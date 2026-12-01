@@ -98,10 +98,16 @@ pub fn is_system_folder(dir: &Path) -> bool {
             return true;
         }
     }
-    ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData"]
-        .iter()
-        .filter_map(|v| std::env::var_os(v))
-        .any(|v| inside(&norm, &lexical(Path::new(&v))))
+    [
+        "SystemRoot",
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramW6432",
+        "ProgramData",
+    ]
+    .iter()
+    .filter_map(std::env::var_os)
+    .any(|v| inside(&norm, &lexical(Path::new(&v))))
 }
 
 fn is_drive_root(dir: &Path) -> bool {
@@ -115,10 +121,8 @@ fn is_ntfs(dir: &Path) -> bool {
     };
     let wide: Vec<u16> = root.encode_utf16().chain(Some(0)).collect();
     let mut fs = [0u16; 32];
-    unsafe {
-        GetVolumeInformationW(PCWSTR(wide.as_ptr()), None, None, None, None, Some(&mut fs))
-    }
-    .is_ok()
+    unsafe { GetVolumeInformationW(PCWSTR(wide.as_ptr()), None, None, None, None, Some(&mut fs)) }
+        .is_ok()
         && String::from_utf16_lossy(&fs)
             .trim_end_matches('\0')
             .eq_ignore_ascii_case("NTFS")
@@ -221,7 +225,10 @@ pub fn run(
 ) -> RunOutcome {
     let exe = system32_exe(root, "compact.exe");
     if !exe.is_file() {
-        return RunOutcome::Failed(crate::msg!("errors.nativeTools.toolMissing", tool = exe.display()));
+        return RunOutcome::Failed(crate::msg!(
+            "errors.nativeTools.toolMissing",
+            tool = exe.display()
+        ));
     }
     let spawned = Command::new(&exe)
         .args(compact_args(dir))
@@ -281,7 +288,10 @@ mod tests {
     }
 
     fn work() -> tempfile::TempDir {
-        tempfile::Builder::new().prefix("sc compress ").tempdir().unwrap()
+        tempfile::Builder::new()
+            .prefix("sc compress ")
+            .tempdir()
+            .unwrap()
     }
 
     #[test]
@@ -302,8 +312,14 @@ mod tests {
         let protected = parent.join("keep");
         fs::create_dir_all(&protected).unwrap();
         let engine = engine_with_user_entry(tmp.path(), &protected);
-        assert!(matches!(validate(&protected, &engine), Err(Refusal::Protected(_))));
-        assert!(matches!(validate(&parent, &engine), Err(Refusal::Protected(_))));
+        assert!(matches!(
+            validate(&protected, &engine),
+            Err(Refusal::Protected(_))
+        ));
+        assert!(matches!(
+            validate(&parent, &engine),
+            Err(Refusal::Protected(_))
+        ));
     }
 
     #[test]
@@ -322,8 +338,14 @@ mod tests {
         assert!(is_drive_root(Path::new(r"C:\")));
         assert!(is_drive_root(Path::new("D:")));
         assert!(!is_drive_root(Path::new(r"C:\Users")));
-        assert_eq!(validate(Path::new(r"C:\"), &engine()), Err(Refusal::DriveRoot));
-        assert_eq!(validate(Path::new(r"C:\Windows"), &engine()), Err(Refusal::SystemFolder));
+        assert_eq!(
+            validate(Path::new(r"C:\"), &engine()),
+            Err(Refusal::DriveRoot)
+        );
+        assert_eq!(
+            validate(Path::new(r"C:\Windows"), &engine()),
+            Err(Refusal::SystemFolder)
+        );
     }
 
     #[test]
@@ -331,8 +353,14 @@ mod tests {
         let tmp = work();
         let file = tmp.path().join("f.txt");
         fs::write(&file, b"x").unwrap();
-        assert_eq!(validate(Path::new("relative"), &engine()), Err(Refusal::NotAbsolute));
-        assert_eq!(validate(&tmp.path().join("nope"), &engine()), Err(Refusal::Missing));
+        assert_eq!(
+            validate(Path::new("relative"), &engine()),
+            Err(Refusal::NotAbsolute)
+        );
+        assert_eq!(
+            validate(&tmp.path().join("nope"), &engine()),
+            Err(Refusal::Missing)
+        );
         assert_eq!(validate(&file, &engine()), Err(Refusal::NotDirectory));
     }
 
@@ -352,8 +380,14 @@ mod tests {
             .output()
             .unwrap();
         assert!(made.status.success(), "mklink /J failed");
-        assert!(matches!(validate(&dir, &engine()), Err(Refusal::ReparsePoint(_))));
-        assert!(matches!(validate(&link, &engine()), Err(Refusal::ReparsePoint(_))));
+        assert!(matches!(
+            validate(&dir, &engine()),
+            Err(Refusal::ReparsePoint(_))
+        ));
+        assert!(matches!(
+            validate(&link, &engine()),
+            Err(Refusal::ReparsePoint(_))
+        ));
     }
 
     #[test]
@@ -377,7 +411,10 @@ mod tests {
     #[test]
     fn arguments_are_a_list_and_the_folder_has_no_trailing_backslash() {
         let args = compact_args(Path::new(r"C:\My Folder\"));
-        let args: Vec<String> = args.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        let args: Vec<String> = args
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
         assert_eq!(args, ["/C", r"/S:C:\My Folder", "/I", "/Q", "/EXE:LZX"]);
     }
 

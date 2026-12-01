@@ -9,6 +9,7 @@ import { TreemapCanvas } from "../components/TreemapCanvas";
 import { TreemapLegend } from "../components/TreemapLegend";
 import { HorizontalBarChart } from "../components/charts/HorizontalBarChart";
 import { DriveSwitcherCard } from "../components/explorer/DriveSwitcherCard";
+import { CompressFolderModal } from "../components/tools/CompressFolderModal";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Collapse } from "../components/ui/Collapse";
@@ -75,6 +76,7 @@ export function ExplorerView({
 }: ExplorerViewProps) {
   const { t } = useTranslation();
   const [nodeId, setNodeId] = useState(0);
+  const [compressPath, setCompressPath] = useState<string | null>(null);
   const [treemapLayout, setTreemapLayout] = useState<TreemapLayoutDto | null>(null);
   const [loadingTreemap, setLoadingTreemap] = useState(true);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
@@ -299,6 +301,7 @@ export function ExplorerView({
           onOpenExplorer={handleOpenExplorer}
           onSendToCleanup={(n: TreemapNodeDto) => onQueueCleanup(n.fullPath, n.originCat)}
           onProtectPath={(n: TreemapNodeDto) => handleProtectPath(n.fullPath, n.kind === "dir")}
+          onCompressFolder={(n: TreemapNodeDto) => setCompressPath(n.fullPath)}
         />
         <TreemapLegend growth={colorBy === "growth" ? (growth ? "on" : "empty") : "off"} />
       </Card>
@@ -381,6 +384,9 @@ export function ExplorerView({
           )}
         </div>
       </Card>
+      {compressPath && (
+        <CompressFolderModal path={compressPath} onClose={() => setCompressPath(null)} />
+      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
+  Wrench,
 } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -53,6 +54,7 @@ const NAV_GROUPS: {
       { id: "protected", label: "nav.protected", icon: ShieldCheck },
       { id: "history", label: "nav.history", icon: History },
       { id: "changes", label: "nav.changes", icon: TrendingUp },
+      { id: "windows_tools", label: "nav.windowsTools", icon: Wrench },
       { id: "settings", label: "nav.settings", icon: Settings },
     ],
   },

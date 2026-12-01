@@ -3,6 +3,7 @@ import type { DriveInfo } from "../lib/ipc";
 import { ChangesView } from "./ChangesView";
 import { DuplicatesView } from "./DuplicatesView";
 import { GamingView } from "./GamingView";
+import { WindowsToolsView } from "./WindowsToolsView";
 
 interface ToolPagesProps {
   page: NavPage;
@@ -14,6 +15,7 @@ interface ToolPagesProps {
 export function ToolPages({ page, drives, onToast }: ToolPagesProps) {
   if (page === "gaming") return <GamingView onToast={onToast} />;
   if (page === "duplicates") return <DuplicatesView drives={drives} onToast={onToast} />;
+  if (page === "windows_tools") return <WindowsToolsView onToast={onToast} />;
   if (page === "changes") return <ChangesView drives={drives} />;
   return null;
 }

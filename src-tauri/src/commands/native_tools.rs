@@ -12,9 +12,7 @@ use super::begin_cleaning;
 use crate::elevation::is_elevated;
 use crate::native_tools::compress::{self, RunOutcome};
 use crate::native_tools::shadow::{self, ShadowStorageStatus};
-use crate::native_tools::{
-    self, windows_old_path, CompactOsStatus, NativeTool, WindowsOldStatus,
-};
+use crate::native_tools::{self, windows_old_path, CompactOsStatus, NativeTool, WindowsOldStatus};
 use crate::protection::ProtectionEngine;
 use crate::reconcile::queue::{
     ReconcileOrigin, ReconcilePriority, ReconcileRequest, ReconciliationQueue,
@@ -82,7 +80,13 @@ fn index_allocated(state: &AppState, path: &Path) -> Option<u64> {
     let vol = volume_root_of_path(path)?;
     let slot = state.get_volume_slot(Some(&vol))?;
     let guard = slot.read().ok()?;
-    if !guard.available || !guard.tree.root_path.to_string_lossy().eq_ignore_ascii_case(&vol) {
+    if !guard.available
+        || !guard
+            .tree
+            .root_path
+            .to_string_lossy()
+            .eq_ignore_ascii_case(&vol)
+    {
         return None;
     }
     let node = guard.tree.find_node_by_path(path)?;
@@ -121,7 +125,10 @@ pub fn cmd_native_tool_open(tool: NativeTool) -> Result<(), String> {
 }
 
 fn not_indexed(path: &Path) -> String {
-    crate::msg!("errors.nativeTools.compress.notIndexed", path = path.display())
+    crate::msg!(
+        "errors.nativeTools.compress.notIndexed",
+        path = path.display()
+    )
 }
 
 #[tauri::command]
@@ -184,7 +191,10 @@ fn wait_for_index(state: &AppState) -> bool {
     // The queue takes the request after its own debounce: give it the time to do so.
     std::thread::sleep(Duration::from_millis(400));
     while Instant::now() < deadline {
-        let pending = state.reconcile_queue.lock().map_or(1, |q| q.pending_count());
+        let pending = state
+            .reconcile_queue
+            .lock()
+            .map_or(1, |q| q.pending_count());
         let syncing = state.sync_status.lock().map_or(true, |s| s.syncing);
         if pending == 0 && !syncing {
             return true;
@@ -244,16 +254,21 @@ pub async fn cmd_compress_execute(
         let path = path.clone();
         let cancel = cancel.clone();
         tauri::async_runtime::spawn_blocking(move || {
-            compress::run(&native_tools::system_root(), &dir, &cancel, &mut |elapsed| {
-                let _ = app.emit(
-                    "native-compress-progress",
-                    CompressProgress {
-                        path: path.clone(),
-                        phase: "compressing",
-                        elapsed_ms: elapsed.as_millis() as u64,
-                    },
-                );
-            })
+            compress::run(
+                &native_tools::system_root(),
+                &dir,
+                &cancel,
+                &mut |elapsed| {
+                    let _ = app.emit(
+                        "native-compress-progress",
+                        CompressProgress {
+                            path: path.clone(),
+                            phase: "compressing",
+                            elapsed_ms: elapsed.as_millis() as u64,
+                        },
+                    );
+                },
+            )
         })
         .await
         .map_err(|e| e.to_string())?

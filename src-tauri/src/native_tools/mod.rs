@@ -212,10 +212,16 @@ mod tests {
 
     #[test]
     fn tool_text_is_trimmed_and_bounded() {
-        assert_eq!(clean_text("  \r\n a  b \r\n\r\n c \r\n").as_deref(), Some("a  b c"));
+        assert_eq!(
+            clean_text("  \r\n a  b \r\n\r\n c \r\n").as_deref(),
+            Some("a  b c")
+        );
         assert_eq!(clean_text(" \r\n "), None);
         let long = "x".repeat(2_000);
-        assert_eq!(clean_text(&long).map(|t| t.chars().count()), Some(TEXT_MAX_CHARS));
+        assert_eq!(
+            clean_text(&long).map(|t| t.chars().count()),
+            Some(TEXT_MAX_CHARS)
+        );
     }
 
     #[test]
