@@ -11,7 +11,7 @@ Rama de integración: `roadmap/v2`
 | 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | completada | `0228b9c` | 6 TODO: verificar (ver Registro) |
 | 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | completada | `cfff816` | 7 TODO: verificar (ver Registro) |
 | 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | completada | `252ce22` | 3 TODO: verificar (ver Registro) |
-| 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | bloqueada (pregunta al usuario) | | |
+| 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | completada | `4581aed` | 4 TODO: verificar (ver Registro) |
 | 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | pendiente | | |
 | 10 | P2-02 Descargas viejas | `phase/p2-02-descargas` | phase-implementer | pendiente | | |
 | 11 | P2-04 Vista previa | `phase/p2-04-vista-previa` | phase-implementer | pendiente | | |
@@ -89,3 +89,11 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 - TODO: verificar (3): Firefox; vista y limpieza real con varios perfiles; limpieza programada real con el navegador abierto.
 - No bloqueantes pendientes: la programada descarta carpetas no ASCII sin avisar; si falla la lista de procesos, el motor existente la toma como «cerrado» (previo); procesos leídos una vez por plan en la ejecución manual (previo); no se comprobó que cada test nuevo falle sin su arreglo.
 - Hallazgo fuera de alcance (código anterior, por lectura, sin reproducir): `expand_env_vars` corrompe caracteres no ASCII y la protección lo usa con rutas que contienen `%`; propuesto al usuario como tarea aparte.
+
+### 2026-12-01 — P1-05 Integración con el Explorador: completada (merge `4581aed`)
+- CI en la rama: las 11 comprobaciones pasan (Vitest 151). Tras el merge: build, Vitest y `cargo test` en verde (494 correctos, 0 fallos, 5 ignorados).
+- Decisión del usuario: menú apagado por defecto en el portable; el instalador NSIS lo activa.
+- Menú moderno de Windows 11: solo documentado (`docs/EXPLORER_MENU.md`, de memoria, sin consultar Microsoft Learn); inviable con el empaquetado actual (sin identidad de paquete).
+- Revisión corta: 0 bloqueantes.
+- TODO: verificar (4): menús en Windows 10/11; instalador y desinstalador reales; `%V` largo; `Drive` en el menú moderno.
+- No bloqueantes pendientes: petición a una unidad sin índice puede repetir el escaneo o resolverse sobre un árbol parcial; segundo clic durante el arranque pierde la carpeta; unidad de red mapeada pasa la validación; con la app elevada solo se enfoca; `install_verb` con `settings.json` ilegible escribe valores por defecto; arrancar otra copia se apropia de las entradas; `std::env::args()` entra en pánico con UTF-16 inválido (previo).
