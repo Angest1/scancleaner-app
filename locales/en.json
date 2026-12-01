@@ -597,6 +597,41 @@
       "refused_other": "{count} copies were left as they were"
     }
   },
+  "empties": {
+    "title": "Empty items",
+    "subtitle": "Finds empty folders, empty files and broken links and shortcuts in your folders and project roots. Nothing is chosen for you and everything is checked again before it goes to the Recycle Bin.",
+    "markers": "Empty files to keep (names separated by commas)",
+    "markersDefault": ".gitkeep, .keep, __init__.py, .nomedia",
+    "scan": "Look for empty items",
+    "scanning": "Looking...",
+    "none": "Nothing empty or broken",
+    "noneHint": "There are no empty folders, empty files or broken links in your folders.",
+    "summary": "Empty: {empty} · Broken: {broken} · Destination unavailable: {unavailable}.",
+    "truncated": "Showing the first {shown}.",
+    "skipped_one": "{count} folder is not in the index and was skipped.",
+    "skipped_other": "{count} folders are not in the index and were skipped.",
+    "selected_one": "{count} selected",
+    "selected_other": "{count} selected",
+    "delete": "Send to Recycle Bin",
+    "select": "Select {path}",
+    "pointsTo": "Points to {target}",
+    "changed": "It changed since the search: it is no longer empty or broken.",
+    "notDeletable": "This item can only be listed, not deleted.",
+    "kind": {
+      "folder": "Folder",
+      "file": "File",
+      "link": "Link",
+      "shortcut": "Shortcut"
+    },
+    "state": {
+      "broken": "Broken",
+      "unavailable": "Destination unavailable"
+    },
+    "hint": {
+      "link": "Symbolic links and junctions are only listed for now.",
+      "unavailable": "Its destination is on a drive that is not available, so it is not known to be broken."
+    }
+  },
   "elevation": {
     "adminUser": "Administrator ({username})",
     "elevated": "Running with elevated privileges",
@@ -685,6 +720,11 @@
       "special": "It is a system, read-only or encrypted file, or has additional data streams.",
       "systemPlace": "It belongs to Windows or to a program.",
       "throughLink": "Its path crosses a link."
+    },
+    "empties": {
+      "notIndexed": "None of the folders is in the index. Wait for the index to finish.",
+      "expired": "The results are out of date. Search again.",
+      "nothing": "Nothing to delete."
     },
     "elevated": {
       "createTask": "Could not create the elevated task.",
@@ -1677,6 +1717,7 @@
     "devShort": "Dev",
     "drive": "Drive: {activeDriveRoot}",
     "duplicates": "Duplicates",
+    "empties": "Empty items",
     "expandSidebar": "Expand sidebar",
     "explorer": "Explorer",
     "gaming": "Gaming",
