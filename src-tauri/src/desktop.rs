@@ -539,6 +539,7 @@ pub fn run() {
     background::tray_owner::release_if_main_thread_panics();
     let mut open_run = None;
     let mut open_page = None;
+    let mut open_folder = None;
     let startup = match mode {
         StartupMode::App(app_args) => app_args,
         StartupMode::ScheduledClean {
@@ -572,6 +573,21 @@ pub fn run() {
             }
             open_page = Some("dev_cleaner".to_string());
             Default::default()
+        }
+        StartupMode::Explore { folder } => {
+            open_folder = folder.filter(|f| std::path::Path::new(f).is_dir());
+            if let Some(folder) = &open_folder {
+                if app_is_open() && instance::send_folder(folder) {
+                    return;
+                }
+            }
+            Default::default()
+        }
+        StartupMode::InstallExplorerMenu => {
+            std::process::exit(background::explorer_menu::install_verb())
+        }
+        StartupMode::RemoveExplorerMenu => {
+            std::process::exit(background::explorer_menu::remove_verb())
         }
         // Handled above.
         StartupMode::ElevatedClean { .. }
@@ -616,6 +632,7 @@ pub fn run() {
     let start_in_tray = startup.background;
     let background_state = Background::default();
     background_state.lifecycle.set_page(open_page);
+    background_state.lifecycle.set_folder(open_folder);
     let scheduled_state = scheduled::session::ScheduledState::default();
     if let Ok(mut pending) = scheduled_state.pending_open.lock() {
         *pending = open_run;

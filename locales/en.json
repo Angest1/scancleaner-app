@@ -707,6 +707,7 @@
       "exe": "Could not resolve the current executable: {e}",
       "rejected": "UAC elevation canceled or rejected: {e}"
     },
+    "explorerMenu": "Could not change the Explorer menu: {e}",
     "filePicker": "Error opening the file picker: {e}",
     "gaming": {
       "exportFailed": "Could not save the file: {e}",
@@ -978,6 +979,11 @@
     "type": "Type",
     "up": "Up",
     "upOneLevel": "Go up one level"
+  },
+  "explorerMenu": {
+    "hint": "Adds \"Analyze with ScanCleaner\" to the menu of folders and drives in File Explorer. In Windows 11 it is under \"Show more options\".",
+    "title": "Explorer integration",
+    "verb": "Analyze with ScanCleaner"
   },
   "export": {
     "csv": "Export CSV",

@@ -54,6 +54,13 @@ pub enum StartupMode {
     QuickClean {
         token: String,
     },
+    /// "Analyze with ScanCleaner" of Explorer; `None` if the folder cannot be opened.
+    Explore {
+        folder: Option<String>,
+    },
+    /// Used by the installer and the uninstaller.
+    InstallExplorerMenu,
+    RemoveExplorerMenu,
     Invalid,
 }
 
@@ -69,6 +76,11 @@ const REGISTER_TASK_VERB: &str = "--register-elevated-task";
 const DELETE_TASK_VERB: &str = "--delete-elevated-task";
 const REMOVE_TASKS_VERB: &str = "--remove-scheduled-tasks";
 const RESTORE_POINT_VERB: &str = "--create-restore-point";
+pub const EXPLORE_VERB: &str = "--explore";
+const INSTALL_MENU_VERB: &str = "--install-explorer-menu";
+const REMOVE_MENU_VERB: &str = "--remove-explorer-menu";
+/// Bytes. Escaped for the pipe between instances it still fits in one frame.
+pub const MAX_FOLDER: usize = 1900;
 const MAX_HEX_ARG: usize = 24 * 1024;
 
 /// Lowercase slug: safe in a task name, a command line and a file name.
@@ -166,6 +178,11 @@ pub fn parse_startup_args(args: &[String]) -> StartupMode {
         }
         [REMOVE_TASKS_VERB] => StartupMode::RemoveScheduledTasks,
         [RESTORE_POINT_VERB] => StartupMode::CreateRestorePoint,
+        [EXPLORE_VERB, raw] if !raw.starts_with('-') => StartupMode::Explore {
+            folder: folder_argument(raw),
+        },
+        [INSTALL_MENU_VERB] => StartupMode::InstallExplorerMenu,
+        [REMOVE_MENU_VERB] => StartupMode::RemoveExplorerMenu,
         [uri] if uri.starts_with("scancleaner:") => parse_uri(uri),
         // `--service` belongs to the separate index service binary, never to the app.
         other
@@ -180,6 +197,9 @@ pub fn parse_startup_args(args: &[String]) -> StartupMode {
                     DELETE_TASK_VERB,
                     REMOVE_TASKS_VERB,
                     RESTORE_POINT_VERB,
+                    EXPLORE_VERB,
+                    INSTALL_MENU_VERB,
+                    REMOVE_MENU_VERB,
                 ]
                 .contains(a)
                     || a.starts_with("scancleaner:")
@@ -211,6 +231,31 @@ pub fn normalize_drive_arg(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     let letter = trimmed.chars().next().filter(char::is_ascii_alphabetic)?;
     matches!(&trimmed[1..], ":" | ":\\").then(|| format!("{}:\\", letter.to_ascii_uppercase()))
+}
+
+/// The folder as Explorer passes it: `"C:\"` is read back as `C:"`, because `\"` is a quote.
+fn folder_argument(raw: &str) -> Option<String> {
+    match raw.strip_suffix('"') {
+        Some(start) => check_folder(&format!("{start}\\")),
+        None => check_folder(raw),
+    }
+}
+
+/// Accepts only a plain `X:\...` path and returns it without the last separator. Network, device
+/// and relative paths, streams and `..` are discarded. Does not touch the disk.
+pub fn check_folder(raw: &str) -> Option<String> {
+    let mut chars = raw.chars();
+    let letter = chars.next().filter(char::is_ascii_alphabetic)?;
+    let rest = chars.as_str().strip_prefix(":\\")?;
+    let invalid = |c: char| c.is_control() || "<>:\"/|?*".contains(c);
+    if raw.len() > MAX_FOLDER || rest.contains(invalid) {
+        return None;
+    }
+    let rest = rest.strip_suffix('\\').unwrap_or(rest);
+    if !rest.is_empty() && rest.split('\\').any(|p| matches!(p, "" | "." | "..")) {
+        return None;
+    }
+    Some(format!("{}:\\{rest}", letter.to_ascii_uppercase()))
 }
 
 /// Parameters used to relaunch elevated. Only a validated drive letter crosses the boundary.
@@ -388,6 +433,76 @@ mod tests {
             parse(&[&format!("scancleaner://quick-clean/{token}")]),
             StartupMode::QuickClean { token }
         );
+    }
+
+    #[test]
+    fn the_folder_of_explorer_is_a_plain_local_path() {
+        for (raw, folder) in [
+            (r#"c:""#, r"C:\"),
+            (r"C:\", r"C:\"),
+            (r"D:\Mis cosas\ñandú\", r"D:\Mis cosas\ñandú"),
+        ] {
+            assert_eq!(
+                parse(&["--explore", raw]),
+                StartupMode::Explore {
+                    folder: Some(folder.to_string())
+                }
+            );
+        }
+        for bad in [
+            "",
+            "C:",
+            "C:a",
+            r"a\b",
+            r"\a",
+            r"\\servidor\carpeta",
+            r"\\.\C:\",
+            r"\\?\C:\a",
+            r"\\.\PhysicalDrive0",
+            "C:/a",
+            r"C:\a\..\b",
+            r"C:\a\.",
+            r"C:\a\\b",
+            r"C:\a:flujo",
+            r#"C:\a" --uninstall-service"#,
+            "C:\\a\n",
+            "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+        ] {
+            let folder = None;
+            assert_eq!(
+                parse(&["--explore", bad]),
+                StartupMode::Explore { folder },
+                "{bad}"
+            );
+        }
+        let longest = format!(r"C:\{}", "a".repeat(MAX_FOLDER - 3));
+        assert_eq!(check_folder(&longest), Some(longest.clone()));
+        assert_eq!(check_folder(&format!("{longest}a")), None);
+        // Only the command line has the quote of a drive.
+        assert_eq!(check_folder(r#"C:""#), None);
+    }
+
+    #[test]
+    fn explorer_verbs_never_mix_with_others() {
+        assert_eq!(
+            parse(&["--install-explorer-menu"]),
+            StartupMode::InstallExplorerMenu
+        );
+        assert_eq!(
+            parse(&["--remove-explorer-menu"]),
+            StartupMode::RemoveExplorerMenu
+        );
+        for bad in [
+            vec!["--explore"],
+            vec!["--explore", "--install-service"],
+            vec!["--explore", r"C:\a", r"C:\b"],
+            vec!["--explore", r"C:\a", "--relaunch"],
+            vec!["--relaunch", "--explore", r"C:\a"],
+            vec!["--install-explorer-menu", r"C:\a"],
+            vec!["--remove-explorer-menu", "--relaunch"],
+        ] {
+            assert_eq!(parse(&bad), StartupMode::Invalid, "{bad:?}");
+        }
     }
 
     #[test]

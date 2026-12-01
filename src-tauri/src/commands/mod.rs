@@ -26,7 +26,7 @@ use crate::apps::{
     list_installed_apps, open_windows_apps_settings, trigger_native_uninstall, AppSource,
     InstalledApp,
 };
-use crate::background::{autostart, Background};
+use crate::background::{autostart, explorer_menu, Background};
 use crate::categorizer::{classify_tree, user_rules_path, CategoryBreakdown, RulesConfig};
 use crate::cleaner::detectors::{discover_cleanup_candidates_from_trees, CleanupCandidatesReport};
 use crate::cleaner::executor::{
@@ -2128,6 +2128,8 @@ pub fn cmd_save_app_settings(
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         autostart::apply(&autostart::HkcuRun, settings.start_with_windows_tray, &exe)?;
     }
+    let prev_menu = state.settings.read().ok().and_then(|g| g.explorer_menu);
+    explorer_menu::on_save(prev_menu, settings.explorer_menu)?;
     settings.save()?;
     if let Ok(mut g) = state.settings.write() {
         *g = settings.clone();

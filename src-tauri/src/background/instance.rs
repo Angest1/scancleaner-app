@@ -133,6 +133,14 @@ pub fn send(req: &AppRequest) -> bool {
     matches!(send_to_app(req), Ok(AppResponse::Ok))
 }
 
+/// An elevated instance serves no pipe: it can only show its window, without the folder.
+pub fn send_folder(folder: &str) -> bool {
+    signal_elevated_instance()
+        || send(&AppRequest::OpenFolder {
+            folder: folder.to_string(),
+        })
+}
+
 pub fn explain_unresponsive() {
     let text = wide(&crate::t!("app.unresponsive"));
     let title = wide("ScanCleaner");

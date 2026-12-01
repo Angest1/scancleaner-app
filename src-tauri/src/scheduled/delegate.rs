@@ -53,7 +53,7 @@ pub fn app_is_open() -> bool {
     }
 }
 
-/// Closed set of requests. None carries paths, commands or rules.
+/// Closed set of requests. None carries commands or rules; the only path is one to look at.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AppRequest {
@@ -72,6 +72,10 @@ pub enum AppRequest {
     /// Show one of [`crate::startup::OPEN_PAGES`].
     OpenPage {
         page: String,
+    },
+    /// Show a folder, checked again by [`crate::startup::check_folder`]. Nothing is done to it.
+    OpenFolder {
+        folder: String,
     },
     /// A toast of this very process was confirmed; the token is single use.
     QuickClean {
@@ -342,6 +346,47 @@ mod tests {
         assert!(RunLock::acquire(&name).is_some());
     }
 
+    /// Through a real pipe of its own, with the frames of the app.
+    #[test]
+    fn a_folder_crosses_the_pipe_as_it_is() {
+        use crate::startup::{check_folder, MAX_FOLDER};
+        let long = format!(r"C:\{}", vec!["carpeta larga"; 60].join("\\"));
+        let longest = format!(r"C:\{}a", r"a\".repeat((MAX_FOLDER - 4) / 2));
+        let name = format!(
+            r"\\.\pipe\ScanCleanerTest_{}",
+            uuid::Uuid::new_v4().simple()
+        );
+        let sid = user_sid().unwrap();
+        for folder in [
+            r"C:\",
+            r"D:\Mis cosas\a & b",
+            r"E:\Ñandú 日本語 😀",
+            &long,
+            &longest,
+        ] {
+            assert_eq!(check_folder(folder).as_deref(), Some(folder));
+            let stop = StopSignal::new().unwrap();
+            let sddl = format!("D:P(D;;GA;;;NU)(A;;0x{PIPE_CLIENT_ACCESS:08x};;;{sid})");
+            let server = create_server_instance(&name, &sddl, true, 1, &stop).unwrap();
+            let sent = AppRequest::OpenFolder {
+                folder: folder.to_string(),
+            };
+            let (to, request) = (name.clone(), sent.clone());
+            let client = std::thread::spawn(move || {
+                let stream = connect_client(&to, CONNECT_TIMEOUT).unwrap();
+                write_frame(&stream, &request, Instant::now() + IO_TIMEOUT).unwrap();
+                read_frame(&stream, Instant::now() + IO_TIMEOUT).unwrap()
+            });
+            server.accept().unwrap();
+            let deadline = Instant::now() + IO_TIMEOUT;
+            let raw = read_frame(&server, deadline).unwrap();
+            assert_eq!(serde_json::from_slice::<AppRequest>(&raw).unwrap(), sent);
+            write_frame(&server, &AppResponse::Ok, deadline).unwrap();
+            server.wait_peer_close(deadline);
+            client.join().unwrap();
+        }
+    }
+
     #[test]
     fn requests_with_anything_extra_are_rejected() {
         let ok = r#"{"op":"run_profile","profile_id":"p"}"#;
@@ -349,6 +394,7 @@ mod tests {
         for bad in [
             r#"{"op":"quick_clean","token":"t","profile_id":"p"}"#,
             r#"{"op":"run_profile","profile_id":"p","path":"C:\\x"}"#,
+            r#"{"op":"open_folder","folder":"C:\\x","clean":true}"#,
             r#"{"op":"delete","path":"C:\\x"}"#,
         ] {
             assert!(serde_json::from_str::<AppRequest>(bad).is_err(), "{bad}");
