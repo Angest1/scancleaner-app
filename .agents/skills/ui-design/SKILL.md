@@ -109,7 +109,8 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 - `DESIGN.md` dice que no hay sidebar fijo, pero `AppSidebar.tsx` se muestra a partir de `xl`. Pregunta cuál manda antes de tocar el layout.
 - La CSP no admite etiquetas `<style>` inyectadas: evita librerías CSS-in-JS.
 - La raíz mide 13px: `h-11` son 36px. Los tamaños en pantalla ancha (`2xl:`) del sidebar van en píxeles.
-- Los colores de `TreemapLegend` repiten los de `treemapRenderer`: cambian juntos.
+- Los colores de `TreemapLegend` repiten los de `treemapRenderer`: cambian juntos. El modo Crecimiento (`growthColors.ts`) añade una flecha y el delta con signo en cada mosaico: el color nunca va solo.
+- La vista Cambios (`ChangesView`) pide abrir una carpeta con `requestExplorerFolder` (evento `scancleaner:page` en `useBackgroundRequests`); `App.tsx` e `ipc.ts` están en el límite de 400 líneas: las llamadas del historial viven en `ipcHistory.ts`.
 - `@starting-style` no vence a un `transform` en línea: una barra con `style={{ transform }}` no crecía. Usa `sc-bar-grow`.
 - Un relleno `both`/`forwards` con `transform` deja atrapado a cualquier `position: fixed` de dentro.
 - No mezcles una transición de entrada (`@starting-style`) y `sc-stagger` en el mismo elemento: la transición gana a la animación y parpadea.
