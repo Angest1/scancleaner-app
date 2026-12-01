@@ -76,13 +76,13 @@ fn app() -> Value {
         "carpetasApp": ["%LOCALAPPDATA%\\Demo"],
         "limpiadores": [{
             "id": "demo-cache",
-            "nombre": "[[community.demo-cache.name]]",
+            "nombre": key("demo-cache", "name"),
             "rutas": ["%LOCALAPPDATA%\\Demo\\Cache"],
             "nivel": "revisar",
             "procesos": ["Demo.exe"],
-            "queSePierde": "[[community.demo-cache.loses]]",
+            "queSePierde": key("demo-cache", "loses"),
             "evidencia": {
-                "texto": "[[community.demo-cache.evidence]]",
+                "texto": key("demo-cache", "evidence"),
                 "fecha": "2026-12-01",
                 "builds": ["19045.6466"]
             }
@@ -295,11 +295,14 @@ fn a_cleaner_does_not_appear_if_the_app_is_not_installed() {
     let file = parse(&app()).unwrap();
     fake.file("Local/Demo/Cache/a.bin");
     // The folder of the app is there: installed.
-    assert_eq!(active_rules(&[file.clone()], &fake, &spec()).len(), 1);
+    assert_eq!(
+        active_rules(std::slice::from_ref(&file), &fake, &spec()).len(),
+        1
+    );
 
     let empty = Fake::new();
     assert!(!file.is_installed(&empty));
-    assert!(active_rules(&[file.clone()], &empty, &spec()).is_empty());
+    assert!(active_rules(std::slice::from_ref(&file), &empty, &spec()).is_empty());
 
     // Only an «Uninstall» entry: installed, but with no folder there is nothing to clean.
     let mut listed = Fake::new();
