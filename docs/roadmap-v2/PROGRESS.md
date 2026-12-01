@@ -10,7 +10,7 @@ Rama de integración: `roadmap/v2`
 | 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | completada | `8e6655e` | 4 TODO: verificar (ver Registro) |
 | 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | completada | `0228b9c` | 6 TODO: verificar (ver Registro) |
 | 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | completada | `cfff816` | 7 TODO: verificar (ver Registro) |
-| 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | bloqueada (pregunta al usuario) | | |
+| 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | en curso | | Usuario: la regla nueva cubre todos los perfiles; lo antiguo no se toca |
 | 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | pendiente | | |
 | 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | pendiente | | |
 | 10 | P2-02 Descargas viejas | `phase/p2-02-descargas` | phase-implementer | pendiente | | |
