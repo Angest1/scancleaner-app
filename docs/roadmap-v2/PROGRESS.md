@@ -10,7 +10,7 @@ Rama de integración: `roadmap/v2`
 | 4 | P1-04 Exportar y CLI | `phase/p1-04-cli` | phase-implementer | completada | `8e6655e` | 4 TODO: verificar (ver Registro) |
 | 5 | P1-07 Herramientas nativas | `phase/p1-07-herramientas-nativas` | phase-implementer | completada | `0228b9c` | 6 TODO: verificar (ver Registro) |
 | 6 | P1-06 Catálogo comunitario | `phase/p1-06-catalogo-comunitario` | phase-implementer | completada | `cfff816` | 7 TODO: verificar (ver Registro) |
-| 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | en revisión (ronda 1) | | Usuario: la regla nueva cubre todos los perfiles; lo antiguo no se toca |
+| 7 | P2-03 Navegadores | `phase/p2-03-navegadores` | phase-implementer | completada | `252ce22` | 3 TODO: verificar (ver Registro) |
 | 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | pendiente | | |
 | 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | pendiente | | |
 | 10 | P2-02 Descargas viejas | `phase/p2-02-descargas` | phase-implementer | pendiente | | |
@@ -80,3 +80,12 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 - Incidencia: el implementador hizo `git commit --amend` de su propio commit local (`4ad2f2e` → `bef125f`) para retirar un script temporal. Sin push; no se deshace para no reescribir otra vez.
 - TODO: verificar (7): rutas de Spotify, Slack, Zoom y Teams (4); limpieza real de Discord; licencia de winapp2.ini; vista probada en la app.
 - No bloqueantes pendientes: `carpetasApp` sin vínculo con id o detección; ids `regla:índice` pueden desplazarse; ventana mínima entre `recheck_plan` y ejecución (preexistente); interruptor de Papelera visible sin efecto; `PROMOTABLE` duplicado en Rust y script, sin CODEOWNERS; el test de junction de carpeta de app pasa también sin el arreglo; `src/lib/ipc.ts` en 401 líneas (desde P1-02).
+
+### 2026-12-01 — P2-03 Navegadores: completada (merge `252ce22`)
+- CI en la rama: las 11 comprobaciones pasan (Vitest 148). Tras el merge: build, Vitest y `cargo test` en verde (479 correctos, 0 fallos, 5 ignorados).
+- Decisión del usuario: la regla nueva cubre todos los perfiles en su vista; la limpieza antigua de navegadores no se toca (Default aparece en ambas).
+- Rutas verificadas por existencia: Chrome, Edge y Brave (Default). Firefox deshabilitado (no instalado aquí).
+- Revisión corta: 2 bloqueantes (reglas programadas que desaparecen; rutas con usuario no ASCII), corregidos en `339015a` y confirmados. El mismo arreglo se aplicó al catálogo comunitario (P1-06).
+- TODO: verificar (3): Firefox; vista y limpieza real con varios perfiles; limpieza programada real con el navegador abierto.
+- No bloqueantes pendientes: la programada descarta carpetas no ASCII sin avisar; si falla la lista de procesos, el motor existente la toma como «cerrado» (previo); procesos leídos una vez por plan en la ejecución manual (previo); no se comprobó que cada test nuevo falle sin su arreglo.
+- Hallazgo fuera de alcance (código anterior, por lectura, sin reproducir): `expand_env_vars` corrompe caracteres no ASCII y la protección lo usa con rutas que contienen `%`; propuesto al usuario como tarea aparte.
