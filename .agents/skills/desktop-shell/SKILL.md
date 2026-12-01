@@ -41,13 +41,14 @@ src-tauri/src/background/exit.rs     secuencia de salida y cierre de sesión
 src-tauri/src/background/tray.rs     ícono y menú; lo que dicen, en tray_model.rs
 src-tauri/src/background/tray_owner.rs  borra el ícono al salir y los huérfanos al arrancar
 src-tauri/src/background/autostart.rs  inicio con Windows
+src-tauri/src/background/explorer_menu.rs  menú clásico del Explorador (docs/EXPLORER_MENU.md)
 src-tauri/src/background/alerts.rs   alertas de espacio
 src-tauri/src/commands/background.rs comandos de segundo plano
 src/lib/restoreWindow.ts             contenido de una ventana recreada
 src/hooks/useBackgroundRequests.ts   páginas y preguntas que pide la bandeja
 scripts/gen-tray-icons.mjs           genera src-tauri/icons/tray/
 docs/BACKGROUND_MODE.md              modos, salida y cómo desactivarlo
-src-tauri/windows-hooks.nsh          quita las tareas programadas y el inicio con Windows al desinstalar
+src-tauri/windows-hooks.nsh          pone el menú del Explorador al instalar; lo quita, con las tareas programadas y el inicio con Windows, al desinstalar
 src-tauri/src/apps/mod.rs            apps instaladas y desinstalación nativa
 src-tauri/src/state.rs               estado compartido
 src-tauri/src/index/snapshot.rs      snapshots con magic, versión y CRC32
@@ -89,6 +90,7 @@ package.json                         scripts y packageManager
 - Al salir no se pregunta nada después de `Lifecycle::leave`, y cada paso de `exit.rs` tiene plazo: también corre al apagar Windows.
 - `process::exit` se salta la limpieza de Tauri, incluido el ícono: todo camino de salida con ícono pasa antes por `tray_owner::release`. Ocultarlo (`set_visible(false)`) no lo borra.
 - `StartupApproved` solo se lee. La app no reactiva lo que el usuario desactivó.
+- Menú del Explorador: solo sus tres claves `ScanCleaner` de HKCU, sin borrado recursivo; toda prueba usa `UserRegistry` simulado. La carpeta (`--explore`, `open_folder`) pasa por `startup::check_folder` en ambos lados y solo navega o escanea.
 - El pipe entre instancias solo admite al mismo usuario y mensajes acotados; una app elevada no lo sirve.
 
 ## Control coverage
