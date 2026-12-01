@@ -877,7 +877,6 @@
         "cloud": "The folder contains cloud files that are not downloaded ({path}); compressing would download them.",
         "encrypted": "The folder contains an encrypted file ({path}), so it is not compressed.",
         "unreadable": "The folder could not be read: {e}",
-        "notIndexed": "{path} is not in the index yet. Scan the drive first.",
         "exitCode": "The tool ended with code {code}."
       }
     }
@@ -2650,23 +2649,23 @@
       "title": "Compress folder",
       "confirm": "Compress",
       "checking": "Checking the folder on the disk...",
-      "summary_one": "{count} file, {size} allocated now (from the index). The files are compressed in place with LZX.",
-      "summary_other": "{count} files, {size} allocated now (from the index). The files are compressed in place with LZX.",
+      "summary_one": "{count} file, {size} on the disk now. The files are compressed in place with LZX.",
+      "summary_other": "{count} files, {size} on the disk now. The files are compressed in place with LZX.",
       "tradeoff": "Compressed files take more CPU to read, and the savings vary by file type. You can cancel while it runs; what was compressed stays compressed.",
       "understood": "I understand the trade-off and want to compress this folder",
       "running": "Compressing... {time}",
-      "indexing": "Updating the index...",
-      "measure": "Measure again",
-      "before": "Allocated before",
-      "after": "Allocated after",
-      "afterPending": "Waiting for the index to update",
+      "before": "On the disk before",
+      "after": "On the disk after",
       "status": {
         "completed": "Compression finished.",
         "cancelled": "Compression cancelled.",
         "failed": "Compression failed.",
         "partial": "Compression finished with some files left as they were."
       },
-      "restore": "Show"
+      "restore": "Show",
+      "measuring": "Measuring the real size...",
+      "sizeUnavailable": "not available",
+      "indexNote": "The rest of the app may show less size than the real one for this folder."
     }
   }
 }

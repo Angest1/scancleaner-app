@@ -25,12 +25,13 @@ export interface CompressPreview {
   path: string;
   files: number;
   logicalBytes: number;
-  allocatedBytes: number;
+  /** Real size on the disk; `null`: it could not be measured. */
+  allocatedBytes: number | null;
 }
 
 export interface CompressProgress {
   path: string;
-  phase: "compressing" | "indexing";
+  phase: "compressing" | "measuring";
   elapsedMs: number;
 }
 
@@ -38,8 +39,8 @@ export interface CompressResult {
   path: string;
   status: "completed" | "partial" | "cancelled" | "failed";
   detail: string | null;
-  beforeBytes: number;
-  /** `null` while the index has not caught up. */
+  /** Real sizes on the disk; `null`: it could not be measured. */
+  beforeBytes: number | null;
   afterBytes: number | null;
 }
 
@@ -50,5 +51,4 @@ export const nativeToolsApi = {
   compressExecute: (path: string) =>
     invoke<CompressResult>("cmd_compress_execute", { path, confirmed: true }),
   compressCancel: () => invoke<void>("cmd_compress_cancel"),
-  compressMeasure: (path: string) => invoke<number | null>("cmd_compress_measure", { path }),
 };

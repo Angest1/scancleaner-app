@@ -10,7 +10,6 @@ vi.mock("../../lib/ipcNativeTools", () => ({
     compressPreview: vi.fn(),
     compressExecute: vi.fn(),
     compressCancel: vi.fn(),
-    compressMeasure: vi.fn(),
   },
 }));
 

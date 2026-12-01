@@ -685,7 +685,6 @@ pub fn run() {
             commands::native_tools::cmd_compress_preview,
             commands::native_tools::cmd_compress_execute,
             commands::native_tools::cmd_compress_cancel,
-            commands::native_tools::cmd_compress_measure,
             commands::duplicates::cmd_duplicates_scan,
             commands::duplicates::cmd_duplicates_cancel,
             commands::duplicates::cmd_duplicates_result,

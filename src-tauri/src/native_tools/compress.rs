@@ -10,10 +10,10 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use windows::core::PCWSTR;
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, SetLastError, HANDLE, WIN32_ERROR};
 use windows::Win32::Storage::FileSystem::{
-    GetVolumeInformationW, FILE_ATTRIBUTE_ENCRYPTED, FILE_ATTRIBUTE_OFFLINE,
-    FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
+    GetCompressedFileSizeW, GetVolumeInformationW, FILE_ATTRIBUTE_ENCRYPTED,
+    FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
     FILE_ATTRIBUTE_REPARSE_POINT,
 };
 use windows::Win32::System::JobObjects::{
@@ -38,6 +38,8 @@ pub struct Candidate {
     pub dir: PathBuf,
     pub files: u64,
     pub logical_bytes: u64,
+    /// What the files take on the disk now (`GetCompressedFileSizeW`); `None` if any could not be read.
+    pub allocated_bytes: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -179,6 +181,7 @@ pub fn validate(dir: &Path, engine: &ProtectionEngine) -> Result<Candidate, Refu
     // The whole tree is walked anyway: each entry is checked, however deep it is.
     let ui = engine.compile_ui();
     let (mut files, mut logical_bytes) = (0u64, 0u64);
+    let mut allocated_bytes = Some(0u64);
     let mut pending = vec![dir.to_path_buf()];
     while let Some(current) = pending.pop() {
         let entries = std::fs::read_dir(&current)
@@ -198,6 +201,9 @@ pub fn validate(dir: &Path, engine: &ProtectionEngine) -> Result<Candidate, Refu
             } else {
                 files += 1;
                 logical_bytes += meta.len();
+                allocated_bytes = allocated_bytes
+                    .zip(compressed_size(&path))
+                    .map(|(sum, size)| sum + size);
             }
         }
     }
@@ -205,7 +211,63 @@ pub fn validate(dir: &Path, engine: &ProtectionEngine) -> Result<Candidate, Refu
         dir: dir.to_path_buf(),
         files,
         logical_bytes,
+        allocated_bytes,
     })
+}
+
+/// Bytes a file takes on the disk, as Windows says (also for compressed and WOF files). An error
+/// is `None`, never 0: `INVALID_FILE_SIZE` is also a valid low half, so `GetLastError` decides.
+fn compressed_size(path: &Path) -> Option<u64> {
+    let s = path.as_os_str().to_string_lossy();
+    let extended = if s.starts_with(r"\\?\") {
+        s.into_owned()
+    } else {
+        format!(r"\\?\{s}")
+    };
+    let wide: Vec<u16> = extended.encode_utf16().chain(Some(0)).collect();
+    let mut high = 0u32;
+    unsafe {
+        SetLastError(WIN32_ERROR(0));
+        let low = GetCompressedFileSizeW(PCWSTR(wide.as_ptr()), Some(&mut high));
+        if low == u32::MAX && GetLastError() != WIN32_ERROR(0) {
+            return None;
+        }
+        Some((u64::from(high) << 32) | u64::from(low))
+    }
+}
+
+/// The real allocated size of every file under `dir`, measured on the disk. It opens no content,
+/// follows no reparse point folder and brings no cloud file down. Files that Windows compressed
+/// (WOF) are reparse points and are measured. A hard link counts once per name.
+/// `None`: it could not be measured, or `cancel` was set. Not 0.
+pub fn measure_real(dir: &Path, cancel: &AtomicBool) -> Option<u64> {
+    let cloud = FILE_ATTRIBUTE_OFFLINE.0
+        | FILE_ATTRIBUTE_RECALL_ON_OPEN.0
+        | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS.0;
+    let mut total = 0u64;
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(current) = pending.pop() {
+        for entry in std::fs::read_dir(&current).ok()? {
+            if cancel.load(Ordering::Relaxed) {
+                return None;
+            }
+            let path = entry.ok()?.path();
+            let meta = std::fs::symlink_metadata(&path).ok()?;
+            let attributes = meta.file_attributes();
+            if attributes & cloud != 0 {
+                return None;
+            }
+            if meta.is_dir() {
+                if attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+                    return None;
+                }
+                pending.push(path);
+            } else {
+                total += compressed_size(&path)?;
+            }
+        }
+    }
+    Some(total)
 }
 
 /// One argument per item, no shell. `/S:` takes the folder without a trailing backslash.
@@ -348,6 +410,12 @@ mod tests {
         fs::write(dir.join("sub").join("b.txt"), b"123").unwrap();
         let c = validate(&dir, &engine()).unwrap();
         assert_eq!((c.files, c.logical_bytes), (2, 8));
+        // Tiny files can live in the MFT and take 0 clusters: only that it was read matters.
+        assert!(c.allocated_bytes.is_some());
+        assert_eq!(
+            c.allocated_bytes,
+            measure_real(&dir, &AtomicBool::new(false))
+        );
     }
 
     #[test]
@@ -474,6 +542,21 @@ mod tests {
             Err(Refusal::Encrypted(_))
         ));
         assert_eq!(check_attributes(p, 0x20), Ok(()));
+    }
+
+    #[test]
+    fn a_size_that_cannot_be_read_is_none_not_zero() {
+        let tmp = work();
+        assert_eq!(compressed_size(&tmp.path().join("nope.bin")), None);
+        assert_eq!(
+            measure_real(&tmp.path().join("nope"), &AtomicBool::new(false)),
+            None
+        );
+        let empty = tmp.path().join("empty");
+        fs::create_dir_all(&empty).unwrap();
+        assert_eq!(measure_real(&empty, &AtomicBool::new(false)), Some(0));
+        fs::write(empty.join("a.txt"), b"x").unwrap();
+        assert_eq!(measure_real(&empty, &AtomicBool::new(true)), None);
     }
 
     #[test]

@@ -877,7 +877,6 @@
         "cloud": "La carpeta contiene archivos en la nube sin descargar ({path}); comprimir los descargaría.",
         "encrypted": "La carpeta contiene un archivo cifrado ({path}), así que no se comprime.",
         "unreadable": "No se pudo leer la carpeta: {e}",
-        "notIndexed": "{path} aún no está en el índice. Analiza antes la unidad.",
         "exitCode": "La herramienta terminó con el código {code}."
       }
     }
@@ -2650,23 +2649,23 @@
       "title": "Comprimir carpeta",
       "confirm": "Comprimir",
       "checking": "Comprobando la carpeta en el disco...",
-      "summary_one": "{count} archivo, {size} asignados ahora (según el índice). Los archivos se comprimen en su sitio con LZX.",
-      "summary_other": "{count} archivos, {size} asignados ahora (según el índice). Los archivos se comprimen en su sitio con LZX.",
+      "summary_one": "{count} archivo, {size} en el disco ahora. Los archivos se comprimen en su sitio con LZX.",
+      "summary_other": "{count} archivos, {size} en el disco ahora. Los archivos se comprimen en su sitio con LZX.",
       "tradeoff": "Los archivos comprimidos gastan más CPU al leerse y el ahorro varía según el tipo de archivo. Puedes cancelar mientras se ejecuta; lo ya comprimido se queda comprimido.",
       "understood": "Entiendo el compromiso y quiero comprimir esta carpeta",
       "running": "Comprimiendo... {time}",
-      "indexing": "Actualizando el índice...",
-      "measure": "Medir de nuevo",
-      "before": "Asignado antes",
-      "after": "Asignado después",
-      "afterPending": "Esperando a que se actualice el índice",
+      "before": "En el disco antes",
+      "after": "En el disco después",
       "status": {
         "completed": "Compresión terminada.",
         "cancelled": "Compresión cancelada.",
         "failed": "La compresión falló.",
         "partial": "La compresión terminó dejando algunos archivos como estaban."
       },
-      "restore": "Mostrar"
+      "restore": "Mostrar",
+      "measuring": "Midiendo el tamaño real...",
+      "sizeUnavailable": "no disponible",
+      "indexNote": "El resto de la app puede mostrar menos tamaño del real en esta carpeta."
     }
   }
 }

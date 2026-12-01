@@ -20,9 +20,6 @@ use crate::reconcile::queue::{
 use crate::scanner::derived::volume_root_of_path;
 use crate::state::AppState;
 
-/// How long the result waits for the index to take in the new sizes.
-const INDEX_WAIT: Duration = Duration::from_secs(30);
-
 #[derive(Default)]
 pub struct NativeToolsState {
     job: Mutex<Option<Arc<AtomicBool>>>,
@@ -51,8 +48,8 @@ pub struct CompressPreview {
     pub path: String,
     pub files: u64,
     pub logical_bytes: u64,
-    /// Allocated size of the folder in the index.
-    pub allocated_bytes: u64,
+    /// Real allocated size on the disk; `None`: it could not be measured.
+    pub allocated_bytes: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -70,8 +67,8 @@ pub struct CompressResult {
     /// `completed`, `partial`, `cancelled` or `failed`.
     pub status: &'static str,
     pub detail: Option<String>,
-    pub before_bytes: u64,
-    /// Allocated size in the index after the reconciliation; `None` while it has not caught up.
+    /// Real allocated sizes (`GetCompressedFileSizeW`); `None`: it could not be measured.
+    pub before_bytes: Option<u64>,
     pub after_bytes: Option<u64>,
 }
 
@@ -124,34 +121,20 @@ pub fn cmd_native_tool_open(tool: NativeTool) -> Result<(), String> {
     native_tools::open_tool(tool)
 }
 
-fn not_indexed(path: &Path) -> String {
-    crate::msg!(
-        "errors.nativeTools.compress.notIndexed",
-        path = path.display()
-    )
-}
-
 #[tauri::command]
-pub async fn cmd_compress_preview(
-    path: String,
-    state: State<'_, AppState>,
-) -> Result<CompressPreview, String> {
+pub async fn cmd_compress_preview(path: String) -> Result<CompressPreview, String> {
     let dir = PathBuf::from(&path);
-    let found = {
-        let dir = dir.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            compress::validate(&dir, &ProtectionEngine::load_default())
-        })
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|r| r.message())?
-    };
-    let allocated_bytes = index_allocated(&state, &dir).ok_or_else(|| not_indexed(&dir))?;
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        compress::validate(&dir, &ProtectionEngine::load_default())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|r| r.message())?;
     Ok(CompressPreview {
         path,
         files: found.files,
         logical_bytes: found.logical_bytes,
-        allocated_bytes,
+        allocated_bytes: found.allocated_bytes,
     })
 }
 
@@ -160,15 +143,6 @@ pub fn cmd_compress_cancel(tools: State<'_, NativeToolsState>) {
     if let Some(flag) = tools.job.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         flag.store(true, Ordering::Relaxed);
     }
-}
-
-/// The size in the index now, for when the result came without it.
-#[tauri::command]
-pub fn cmd_compress_measure(path: String, state: State<'_, AppState>) -> Option<u64> {
-    // While the reconciliation is pending the index still holds the old size.
-    index_idle(&state)
-        .then(|| index_allocated(&state, Path::new(&path)))
-        .flatten()
 }
 
 fn enqueue_reconcile(queue: &Mutex<ReconciliationQueue>, dir: &Path) {
@@ -186,30 +160,6 @@ fn enqueue_reconcile(queue: &Mutex<ReconciliationQueue>, dir: &Path) {
             Instant::now(),
         );
     }
-}
-
-/// Nothing waits in the queue and nothing is syncing: the index has taken in what happened.
-fn index_idle(state: &AppState) -> bool {
-    let pending = state
-        .reconcile_queue
-        .lock()
-        .map_or(1, |q| q.pending_count());
-    let syncing = state.sync_status.lock().map_or(true, |s| s.syncing);
-    pending == 0 && !syncing
-}
-
-/// Waits until the queue is empty and nothing is syncing, or the time is up.
-fn wait_for_index(state: &AppState) -> bool {
-    let deadline = Instant::now() + INDEX_WAIT;
-    // The queue takes the request after its own debounce: give it the time to do so.
-    std::thread::sleep(Duration::from_millis(400));
-    while Instant::now() < deadline {
-        if index_idle(state) {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    false
 }
 
 #[tauri::command]
@@ -234,66 +184,40 @@ pub async fn cmd_compress_execute(
     }
     let _job = JobGuard(&tools);
     let dir = PathBuf::from(&path);
-    let before_bytes = index_allocated(&state, &dir).ok_or_else(|| not_indexed(&dir))?;
-    // The engine checks again, on the disk as it is now, whatever the preview said.
-    let checked = {
-        let dir = dir.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            compress::validate(&dir, &ProtectionEngine::load_default())
-        })
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|r| r.message())?
-    };
-    let emit = |phase: &'static str, elapsed: Duration| {
-        let _ = app.emit(
-            "native-compress-progress",
-            CompressProgress {
-                path: path.clone(),
-                phase,
-                elapsed_ms: elapsed.as_millis() as u64,
-            },
-        );
-    };
-    emit("compressing", Duration::ZERO);
-    let outcome = {
-        let dir = checked.dir.clone();
+    let emit = {
         let app = app.clone();
         let path = path.clone();
-        let cancel = cancel.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            compress::run(
-                &native_tools::system_root(),
-                &dir,
-                &cancel,
-                &mut |elapsed| {
-                    let _ = app.emit(
-                        "native-compress-progress",
-                        CompressProgress {
-                            path: path.clone(),
-                            phase: "compressing",
-                            elapsed_ms: elapsed.as_millis() as u64,
-                        },
-                    );
+        move |phase: &'static str, elapsed: Duration| {
+            let _ = app.emit(
+                "native-compress-progress",
+                CompressProgress {
+                    path: path.clone(),
+                    phase,
+                    elapsed_ms: elapsed.as_millis() as u64,
                 },
-            )
-        })
-        .await
-        .map_err(|e| e.to_string())?
+            );
+        }
     };
-    // Finished, cancelled or failed: part of the folder may have changed.
-    enqueue_reconcile(&state.reconcile_queue, &dir);
-    emit("indexing", Duration::ZERO);
-    let caught_up = {
-        let app_state = app.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            use tauri::Manager;
-            wait_for_index(&app_state.state::<AppState>())
-        })
-        .await
-        .map_err(|e| e.to_string())?
-    };
-    let after_bytes = caught_up.then(|| index_allocated(&state, &dir)).flatten();
+    // Everything runs off the async threads. The engine checks again, on the disk as it is now,
+    // whatever the preview said; the "before" is that same walk.
+    let (checked, outcome, after_bytes) = tauri::async_runtime::spawn_blocking(move || {
+        let checked =
+            compress::validate(&dir, &ProtectionEngine::load_default()).map_err(|r| r.message())?;
+        emit("compressing", Duration::ZERO);
+        let outcome = compress::run(
+            &native_tools::system_root(),
+            &checked.dir,
+            &cancel,
+            &mut |t| emit("compressing", t),
+        );
+        // Finished, cancelled or failed, part of the folder may have changed: measure what is there.
+        emit("measuring", Duration::ZERO);
+        let after = compress::measure_real(&checked.dir, &AtomicBool::new(false));
+        Ok::<_, String>((checked, outcome, after))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    enqueue_reconcile(&state.reconcile_queue, &checked.dir);
     let (status, detail) = match outcome {
         RunOutcome::Completed => ("completed", None),
         RunOutcome::Cancelled => ("cancelled", None),
@@ -310,7 +234,7 @@ pub async fn cmd_compress_execute(
         path,
         status,
         detail,
-        before_bytes,
+        before_bytes: checked.allocated_bytes,
         after_bytes,
     })
 }

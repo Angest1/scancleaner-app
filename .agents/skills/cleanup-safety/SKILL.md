@@ -126,3 +126,4 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 
 - Solo lee y abre herramientas (System32 por ruta absoluta); nunca borra shadow copies, puntos de restauración ni Windows.old.
 - `compress.rs::validate` revalida en disco (protección completa, NTFS, sin reparse/cloud/EFS, no Windows/Program Files/ProgramData/raíz) en la vista previa y otra vez antes de `compact.exe`; después encola `OfficialCommand` para la carpeta.
+- «Antes/después» de comprimir se miden con `GetCompressedFileSizeW` (`measure_real`, un error es `None`, nunca 0): el índice da 0 para archivos WOF (TODO: verificar), así que no se usa para eso.

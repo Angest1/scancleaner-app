@@ -32,7 +32,6 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<CompressProgress | null>(null);
   const [understood, setUnderstood] = useState(false);
-  const [after, setAfter] = useState<number | null>(null);
   // Closing while it runs hides the window but not the job: it stays reachable, with Cancel.
   const [minimized, setMinimized] = useState(false);
 
@@ -79,17 +78,12 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
       .compressExecute(path)
       .then((r) => {
         setResult(r);
-        setAfter(r.afterBytes);
         setStage("done");
       })
       .catch((e) => {
         setError(tx(e));
         setStage("refused");
       });
-  };
-
-  const measure = () => {
-    void nativeToolsApi.compressMeasure(path).then((bytes) => bytes !== null && setAfter(bytes));
   };
 
   const running = stage === "running";
@@ -101,8 +95,8 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
         style={{ boxShadow: "var(--shadow-floating)" }}
       >
         <span>
-          {progress?.phase === "indexing"
-            ? t("nativeTools.compress.indexing")
+          {progress?.phase === "measuring"
+            ? t("nativeTools.compress.measuring")
             : t("nativeTools.compress.running", { time: formatSeconds(progress?.elapsedMs ?? 0) })}
         </span>
         <Button size="sm" onClick={() => setMinimized(false)}>
@@ -114,7 +108,10 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
       </output>
     );
   }
-  const before = result?.beforeBytes ?? preview?.allocatedBytes ?? 0;
+  const size = (bytes: number | null | undefined) =>
+    bytes === null || bytes === undefined
+      ? t("nativeTools.compress.sizeUnavailable")
+      : formatBytes(bytes);
   return (
     <Modal
       title={t("nativeTools.compress.title")}
@@ -146,9 +143,10 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
             <p className="m-0">
               {t("nativeTools.compress.summary", {
                 count: preview.files,
-                size: formatBytes(preview.allocatedBytes),
+                size: size(preview.allocatedBytes),
               })}
             </p>
+            <p className="m-0">{t("nativeTools.compress.indexNote")}</p>
             <AlertBanner tone="warning">{t("nativeTools.compress.tradeoff")}</AlertBanner>
             <CheckRow
               label={t("nativeTools.compress.understood")}
@@ -161,8 +159,8 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
           <div className="flex flex-col gap-2" aria-live="polite">
             <ScanProgressBar progress={null} />
             <span>
-              {progress?.phase === "indexing"
-                ? t("nativeTools.compress.indexing")
+              {progress?.phase === "measuring"
+                ? t("nativeTools.compress.measuring")
                 : t("nativeTools.compress.running", {
                     time: formatSeconds(progress?.elapsedMs ?? 0),
                   })}
@@ -171,26 +169,15 @@ export function CompressFolderModal({ path, onClose }: CompressFolderModalProps)
         )}
         {stage === "done" && result && (
           <>
-            <AlertBanner
-              tone={result.status === "completed" ? "success" : "warning"}
-              action={
-                after === null ? (
-                  <Button size="sm" onClick={measure}>
-                    {t("nativeTools.compress.measure")}
-                  </Button>
-                ) : undefined
-              }
-            >
+            <AlertBanner tone={result.status === "completed" ? "success" : "warning"}>
               {t(`nativeTools.compress.status.${result.status}`)}
               {result.detail ? ` ${tx(result.detail)}` : ""}
             </AlertBanner>
             <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               <dt>{t("nativeTools.compress.before")}</dt>
-              <dd className="m-0 text-fg-primary">{formatBytes(before)}</dd>
+              <dd className="m-0 text-fg-primary">{size(result.beforeBytes)}</dd>
               <dt>{t("nativeTools.compress.after")}</dt>
-              <dd className="m-0 text-fg-primary">
-                {after === null ? t("nativeTools.compress.afterPending") : formatBytes(after)}
-              </dd>
+              <dd className="m-0 text-fg-primary">{size(result.afterBytes)}</dd>
             </dl>
           </>
         )}

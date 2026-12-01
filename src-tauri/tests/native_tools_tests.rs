@@ -1,21 +1,14 @@
-//! The compress-folder job against the real disk, and what the index says afterwards.
+//! The compress-folder job against the real disk, measured with `GetCompressedFileSizeW`.
 
 use std::fs;
 use std::sync::atomic::AtomicBool;
-use std::sync::Arc;
 
-use scancleaner_lib::categorizer::RulesConfig;
-use scancleaner_lib::native_tools::compress::{run, validate, RunOutcome};
+use scancleaner_lib::native_tools::compress::{measure_real, run, validate, RunOutcome};
 use scancleaner_lib::native_tools::system_root;
 use scancleaner_lib::protection::ProtectionEngine;
-use scancleaner_lib::scanner::derived::DerivedBuildContext;
-use scancleaner_lib::scanner::fallback_walk::{
-    reconcile_subtree_fallback, walk_tree_work_stealing,
-};
-use scancleaner_lib::scanner::model::FileSystemType;
 
 #[test]
-fn after_a_real_lzx_compression_the_reconciled_index_allocates_less() {
+fn a_real_lzx_compression_lowers_the_measured_allocated_size() {
     let tmp = tempfile::Builder::new()
         .prefix("sc compress index ")
         .tempdir()
@@ -31,43 +24,23 @@ fn after_a_real_lzx_compression_the_reconciled_index_allocates_less() {
         ProtectionEngine::load_with_user_file(std::path::Path::new(r"Z:\no-such\protection.json"));
     validate(&dir, &engine).expect("the folder is a valid candidate");
 
-    let catalog = scancleaner_lib::dev_cleaner::schema::DevRulesCatalog::load_embedded().ok();
-    let ctx = DerivedBuildContext::new(
-        RulesConfig::load(),
-        ProtectionEngine::load_default(),
-        catalog.as_ref(),
-    );
-    let mut tree = walk_tree_work_stealing(
-        tmp.path().to_path_buf(),
-        0x5151,
-        FileSystemType::Ntfs,
-        None,
-        Arc::new(AtomicBool::new(false)),
-        &ctx,
-        |_| {},
-    );
-    let node = tree
-        .find_node_by_path(&dir)
-        .expect("folder is in the index");
-    let before = tree.allocated_size[node as usize];
+    let measure = || measure_real(&dir, &AtomicBool::new(false));
+    let before = measure().expect("the folder can be measured");
     assert!(
-        before >= 8 * 256_000 / 2,
-        "the index sees the data: {before}"
+        before >= 8 * 256_000,
+        "uncompressed data takes its size: {before}"
     );
 
     let outcome = run(&system_root(), &dir, &AtomicBool::new(false), &mut |_| {});
     assert_eq!(outcome, RunOutcome::Completed);
 
-    reconcile_subtree_fallback(&mut tree, &dir, &ctx);
-    let node = tree
-        .find_node_by_path(&dir)
-        .expect("folder is still indexed");
-    let after = tree.allocated_size[node as usize];
-    // The direction is right, but the figure is not exact: for the files that Windows compresses
-    // with WOF the index sees 0 (here 0 against ~32 KB by `GetCompressedFileSizeW`), as the TODO
-    // in `read_dir_nt` guessed. TODO: verificar y decidir cómo medir el "después" real.
+    // The real size on the disk (what the dialog shows) drops, and it is not 0.
+    let after = measure().expect("the compressed folder can be measured");
     assert!(
-        after < before,
-        "the index must reflect the compression: before={before} after={after}"
+        after > 0 && after < before,
+        "before={before} after={after}: nothing was compressed"
     );
+    // TODO: verificar y decidir cómo mide el índice los archivos WOF: tras reconciliar da 0 para
+    // estos archivos (el escáner usa AllocationSize del flujo principal), así que el resto de la
+    // app puede mostrar menos tamaño del real. Aquí no se toca el índice.
 }
