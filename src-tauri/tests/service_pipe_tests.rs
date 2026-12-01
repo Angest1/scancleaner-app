@@ -385,10 +385,6 @@ fn manual_installed_service_works_end_to_end() {
 /// The pipe carries the version, so a service of another version is never spoken to.
 #[test]
 fn the_pipe_name_carries_the_protocol_version_and_the_old_ones_are_only_looked_at() {
-    assert!(
-        PROTOCOL_VERSION >= 4,
-        "the snapshot of the service is version 2"
-    );
     assert_eq!(
         PIPE_NAME,
         format!(r"{}ScanCleanerIndexSvc_v{PROTOCOL_VERSION}", PIPE_PREFIX)

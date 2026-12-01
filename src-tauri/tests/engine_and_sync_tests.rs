@@ -1354,7 +1354,8 @@ fn an_attribute_change_counts_as_applied_even_when_it_comes_with_a_rename() {
         ATTR_FILE | ATTR_HIDDEN,
         "keep.txt",
     );
-    let (applied, _) = apply_usn_events_to_tree(&mut tree, &[hide.clone()], &lookup, &ctx);
+    let (applied, _) =
+        apply_usn_events_to_tree(&mut tree, std::slice::from_ref(&hide), &lookup, &ctx);
     assert_eq!(applied, 1);
     // The same record again changes nothing.
     let (applied, _) = apply_usn_events_to_tree(&mut tree, &[hide], &lookup, &ctx);

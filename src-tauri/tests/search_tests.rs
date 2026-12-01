@@ -2,7 +2,7 @@
 //! what happens with protected paths. Trees are built by hand or from a temporary folder.
 
 use std::fs;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use scancleaner_lib::categorizer::RulesConfig;
@@ -879,38 +879,10 @@ fn a_cancelled_search_stops_and_a_new_one_is_not_affected() {
     );
 }
 
-#[test]
-fn cancelling_while_it_runs_ends_it_before_it_looks_at_everything() {
-    let mut f = Fixture {
-        tree: ScanTree::new("C:\\".into(), 1, FileSystemType::Ntfs),
-    };
-    let dir = f.dir(0, "d");
-    for i in 0..200_000 {
-        f.file(
-            dir,
-            &format!("file{i}.txt"),
-            1,
-            NOW,
-            TypeCategory::Documents,
-        );
-    }
-    f.tree.aggregate_bottom_up();
-    let q = name_query("file", NameMode::Contains);
-    let compiled = q.compile(NOW).unwrap();
-    let cancel = Arc::new(AtomicBool::new(false));
-    let flag = cancel.clone();
-    let tree = &f.tree;
-    let result = std::thread::scope(|s| {
-        // The flag is raised from another thread while the search is already looking.
-        s.spawn(move || flag.store(true, Ordering::Relaxed));
-        // Either it saw the flag or it finished first: both are valid, never a partial answer.
-        run(&[tree], &q, &compiled, &cancel)
-    });
-    match result {
-        Err(Cancelled) => {}
-        Ok(out) => assert_eq!(out.total_matches, 200_000),
-    }
-}
+// Cancelling in the middle of a run is checked, strictly, where the typing happens
+// (`typing_fast_stops_the_engine_of_every_search_but_the_last` in `commands/search.rs`) and, for
+// each step after the scan, in the unit tests of `search/engine.rs`. A test here that accepted
+// both outcomes would not prove anything.
 
 // ---------------------------------------------------------------------------------------------
 // Regular expressions

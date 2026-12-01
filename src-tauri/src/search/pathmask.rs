@@ -8,12 +8,17 @@
 //! Only for fragments that are ASCII, where comparing bytes ignoring case is exact. Anything else
 //! (or a tree whose parents do not make sense) answers `None` and the caller builds the path.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::engine::Cancelled;
 use super::matcher::Needle;
 use crate::scanner::model::{NodeKind, ScanTree, NONE_NODE};
 
 const NO_SLOT: u32 = u32::MAX;
 /// Depth past which a tree is not trusted.
 const MAX_DEPTH: usize = 512;
+/// Folders worked out between two looks at the cancel flag.
+const CANCEL_EVERY: usize = 16_384;
 
 pub struct PathMasks {
     needles: Vec<Vec<u8>>,
@@ -43,15 +48,21 @@ fn is_folder(kind: NodeKind) -> bool {
 }
 
 impl PathMasks {
-    /// `None` when this way cannot give the exact answer.
-    pub fn build(tree: &ScanTree, include: &[Needle], exclude: &[Needle]) -> Option<Self> {
+    /// `Ok(None)` when this way cannot give the exact answer. Building walks every folder of the
+    /// tree, so it looks at `cancel` now and then.
+    pub fn build(
+        tree: &ScanTree,
+        include: &[Needle],
+        exclude: &[Needle],
+        cancel: &AtomicBool,
+    ) -> Result<Option<Self>, Cancelled> {
         let all: Vec<&Needle> = include.iter().chain(exclude).collect();
         if all.len() > 64
             || all
                 .iter()
                 .any(|n| !n.is_ascii() || n.lower_bytes().is_empty())
         {
-            return None;
+            return Ok(None);
         }
         let needles: Vec<Vec<u8>> = all.iter().map(|n| n.lower_bytes().to_vec()).collect();
         let bits = |from: usize, count: usize| (from..from + count).fold(0u64, |m, i| m | 1 << i);
@@ -68,11 +79,16 @@ impl PathMasks {
         me.add_root(tree);
         let mut work = Work::default();
         for node in 1..tree.len() {
-            if is_folder(NodeKind::from_u8(tree.kind[node])) && me.slot[node] == NO_SLOT {
-                me.resolve(tree, node as u32, &mut work)?;
+            if node % CANCEL_EVERY == 0 && cancel.load(Ordering::Relaxed) {
+                return Err(Cancelled);
+            }
+            let unresolved =
+                is_folder(NodeKind::from_u8(tree.kind[node])) && me.slot[node] == NO_SLOT;
+            if unresolved && me.resolve(tree, node as u32, &mut work).is_none() {
+                return Ok(None);
             }
         }
-        Some(me)
+        Ok(Some(me))
     }
 
     fn mask_of(&self, text: &[u8]) -> u64 {

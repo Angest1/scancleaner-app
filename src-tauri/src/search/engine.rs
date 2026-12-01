@@ -79,7 +79,7 @@ pub fn run(
 
     let mut outcome = Outcome::default();
     for (tree, hits) in trees.iter().zip(&per_tree) {
-        let t = totals(tree, hits);
+        let t = totals(tree, hits, cancel)?;
         outcome.total_matches += hits.len() as u64;
         outcome.file_matches += t.files;
         outcome.folder_matches += t.folders;
@@ -100,7 +100,7 @@ pub fn run(
         return Err(Cancelled);
     }
     outcome.truncated = rows.len() > MAX_ROWS;
-    sort_rows(trees, &mut rows, query.sort);
+    sort_rows(trees, &mut rows, query.sort, cancel)?;
     rows.truncate(MAX_ROWS);
     outcome.rows = rows;
     Ok(outcome)
@@ -114,7 +114,7 @@ fn scan_tree(
     let len = tree.len();
     let wants_path = !q.path_include.is_empty() || !q.path_exclude.is_empty();
     let masks = if wants_path {
-        PathMasks::build(tree, &q.path_include, &q.path_exclude)
+        PathMasks::build(tree, &q.path_include, &q.path_exclude, cancel)?
     } else {
         None
     };
@@ -294,7 +294,7 @@ struct Totals {
 
 /// Counts the matches of one tree and adds up their size without counting twice what sits inside
 /// a folder that matched too.
-fn totals(tree: &ScanTree, hits: &[NodeId]) -> Totals {
+fn totals(tree: &ScanTree, hits: &[NodeId], cancel: &AtomicBool) -> Result<Totals, Cancelled> {
     let folders = hits
         .iter()
         .filter(|&&n| is_folder(NodeKind::from_u8(tree.kind[n as usize])))
@@ -309,17 +309,34 @@ fn totals(tree: &ScanTree, hits: &[NodeId]) -> Totals {
         for &n in hits {
             matched[n as usize] = true;
         }
-        hits.par_iter()
-            .filter(|&&n| !has_matched_ancestor(tree, &matched, n))
-            .map(|&n| tree.allocated_size[n as usize])
-            .fold(|| 0u64, |a, b| a.saturating_add(b))
-            .reduce(|| 0, |a, b| a.saturating_add(b))
+        // In chunks, so a search that was replaced stops between them.
+        let parts: Vec<Option<u64>> = hits
+            .par_chunks(CHUNK)
+            .map(|chunk| {
+                if cancel.load(AtomicOrdering::Relaxed) {
+                    return None;
+                }
+                Some(
+                    chunk
+                        .iter()
+                        .filter(|&&n| !has_matched_ancestor(tree, &matched, n))
+                        .fold(0u64, |s, &n| {
+                            s.saturating_add(tree.allocated_size[n as usize])
+                        }),
+                )
+            })
+            .collect();
+        let mut bytes = 0u64;
+        for part in parts {
+            bytes = bytes.saturating_add(part.ok_or(Cancelled)?);
+        }
+        bytes
     };
-    Totals {
+    Ok(Totals {
         files,
         folders,
         bytes,
-    }
+    })
 }
 
 fn has_matched_ancestor(tree: &ScanTree, matched: &[bool], node: NodeId) -> bool {
@@ -341,7 +358,12 @@ fn tie(a: &Hit, b: &Hit) -> Ordering {
 
 /// Puts the first `MAX_ROWS` rows in order. Past that many matches the rest are not ordered:
 /// they are only separated from the rows that stay.
-fn sort_rows(trees: &[&ScanTree], rows: &mut Vec<Hit>, sort: SortSpec) {
+fn sort_rows(
+    trees: &[&ScanTree],
+    rows: &mut Vec<Hit>,
+    sort: SortSpec,
+    cancel: &AtomicBool,
+) -> Result<(), Cancelled> {
     let desc = sort.descending;
     let flip = move |o: Ordering| if desc { o.reverse() } else { o };
     match sort.key {
@@ -356,6 +378,7 @@ fn sort_rows(trees: &[&ScanTree], rows: &mut Vec<Hit>, sort: SortSpec) {
             };
             let mut keyed: Vec<(u64, Hit)> = rows.par_iter().map(|h| (key(h), *h)).collect();
             let cmp = |a: &(u64, Hit), b: &(u64, Hit)| flip(a.0.cmp(&b.0)).then(tie(&a.1, &b.1));
+            check(cancel)?;
             order(&mut keyed, cmp);
             *rows = keyed.into_iter().map(|(_, h)| h).collect();
         }
@@ -370,13 +393,14 @@ fn sort_rows(trees: &[&ScanTree], rows: &mut Vec<Hit>, sort: SortSpec) {
                         .then_with(|| cmp_names_ci(name(&a.1), name(&b.1)));
                 flip(by_name).then(tie(&a.1, &b.1))
             };
+            check(cancel)?;
             order(&mut keyed, cmp);
             *rows = keyed.into_iter().map(|(_, h)| h).collect();
         }
         SortKey::Path => {
             // By folder, then by name: the folders are ordered once by their path and every row
             // only carries the position of its folder, so no path is built per row.
-            let ranks = folder_ranks(trees, rows);
+            let ranks = folder_ranks(trees, rows, cancel)?;
             let name = |h: &Hit| trees[h.volume as usize].node_name(h.node);
             let mut keyed: Vec<(u128, Hit)> = rows
                 .par_iter()
@@ -396,15 +420,29 @@ fn sort_rows(trees: &[&ScanTree], rows: &mut Vec<Hit>, sort: SortSpec) {
                         .then_with(|| cmp_names_ci(name(&a.1), name(&b.1)));
                 flip(by_path).then(tie(&a.1, &b.1))
             };
+            check(cancel)?;
             order(&mut keyed, cmp);
             *rows = keyed.into_iter().map(|(_, h)| h).collect();
         }
+    }
+    Ok(())
+}
+
+fn check(cancel: &AtomicBool) -> Result<(), Cancelled> {
+    if cancel.load(AtomicOrdering::Relaxed) {
+        Err(Cancelled)
+    } else {
+        Ok(())
     }
 }
 
 /// For each tree, the position of every folder that holds a row once the folders are put in the
 /// order of their paths (ignoring case). Folders that hold no row stay at 0.
-fn folder_ranks(trees: &[&ScanTree], rows: &[Hit]) -> Vec<Vec<u32>> {
+fn folder_ranks(
+    trees: &[&ScanTree],
+    rows: &[Hit],
+    cancel: &AtomicBool,
+) -> Result<Vec<Vec<u32>>, Cancelled> {
     // Which folders hold a row: marked in parallel, then read in order.
     let marks: Vec<Vec<AtomicBool>> = trees
         .iter()
@@ -427,19 +465,21 @@ fn folder_ranks(trees: &[&ScanTree], rows: &[Hit]) -> Vec<Vec<u32>> {
                 .map(move |(folder, _)| (volume as u16, folder as NodeId))
         })
         .collect();
+    check(cancel)?;
     let mut paths: Vec<(String, (u16, NodeId))> = folders
         .par_iter()
         .map_init(PathBuilder::default, |b, &(volume, folder)| {
+            check(cancel)?;
             let path = b.build(trees[volume as usize], folder);
-            (path.to_ascii_lowercase(), (volume, folder))
+            Ok((path.to_ascii_lowercase(), (volume, folder)))
         })
-        .collect();
+        .collect::<Result<_, Cancelled>>()?;
     paths.par_sort_unstable();
     let mut ranks: Vec<Vec<u32>> = trees.iter().map(|t| vec![0; t.len()]).collect();
     for (rank, (_, (volume, folder))) in paths.iter().enumerate() {
         ranks[*volume as usize][*folder as usize] = rank as u32;
     }
-    ranks
+    Ok(ranks)
 }
 
 /// Keeps the `MAX_ROWS` first by `cmp` and sorts them.
@@ -449,4 +489,92 @@ fn order<T: Send>(items: &mut Vec<T>, cmp: impl Fn(&T, &T) -> Ordering + Sync) {
         items.truncate(MAX_ROWS);
     }
     items.par_sort_unstable_by(cmp);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scanner::model::FileSystemType;
+    use crate::search::matcher::Needle;
+
+    /// More nodes than one chunk, with folders that match and folders that hold matches.
+    fn tree() -> ScanTree {
+        let mut tree = ScanTree::new("C:\\".into(), 1, FileSystemType::Ntfs);
+        for d in 0..40 {
+            let dir = tree.add_child(
+                0,
+                &format!("dir{d}"),
+                NodeKind::Dir,
+                0,
+                0,
+                0,
+                NodeFlags::empty(),
+            );
+            for f in 0..600 {
+                tree.add_child(
+                    dir,
+                    &format!("f{f}.txt"),
+                    NodeKind::File,
+                    1,
+                    1,
+                    1,
+                    NodeFlags::empty(),
+                );
+            }
+        }
+        tree.aggregate_bottom_up();
+        tree
+    }
+
+    fn every_node(tree: &ScanTree) -> Vec<NodeId> {
+        (1..tree.len() as NodeId).collect()
+    }
+
+    /// A search that was replaced stops in each of the steps after the scan too, not only in it.
+    #[test]
+    fn every_step_after_the_scan_stops_when_the_search_was_replaced() {
+        let tree = tree();
+        assert!(tree.len() > CHUNK);
+        let hits = every_node(&tree);
+        let raised = AtomicBool::new(true);
+        let calm = AtomicBool::new(false);
+
+        // The sum of sizes only walks the ancestors when folders matched too.
+        assert!(totals(&tree, &hits, &calm).is_ok());
+        assert_eq!(totals(&tree, &hits, &raised).err(), Some(Cancelled));
+
+        let rows: Vec<Hit> = hits.iter().map(|&node| Hit { volume: 0, node }).collect();
+        for key in [
+            SortKey::Name,
+            SortKey::Size,
+            SortKey::Modified,
+            SortKey::Path,
+        ] {
+            let sort = SortSpec {
+                key,
+                descending: false,
+            };
+            let mut again = rows.clone();
+            assert_eq!(
+                sort_rows(&[&tree], &mut again, sort, &raised),
+                Err(Cancelled),
+                "{key:?}"
+            );
+            let mut again = rows.clone();
+            assert_eq!(
+                sort_rows(&[&tree], &mut again, sort, &calm),
+                Ok(()),
+                "{key:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn building_the_path_masks_stops_when_the_search_was_replaced() {
+        let tree = tree();
+        let include = [Needle::new("dir1")];
+        assert!(PathMasks::build(&tree, &include, &[], &AtomicBool::new(false)).is_ok());
+        let cancelled = PathMasks::build(&tree, &include, &[], &AtomicBool::new(true));
+        assert!(matches!(cancelled, Err(Cancelled)));
+    }
 }
