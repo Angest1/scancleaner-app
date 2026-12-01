@@ -280,6 +280,15 @@ pub fn cmd_duplicates_result(
     duplicates.with_groups(scan_id, result_dto)
 }
 
+/// One row per copy found, with the columns of every export.
+pub(crate) fn export_entries(
+    duplicates: &DuplicatesState,
+    scan_id: u64,
+) -> Result<Vec<crate::export::Entry>, String> {
+    let groups = duplicates.with_groups(scan_id, |s| s.groups.clone())?;
+    Ok(crate::cli::group_entries(&groups))
+}
+
 #[tauri::command]
 pub async fn cmd_duplicates_export(
     scan_id: u64,

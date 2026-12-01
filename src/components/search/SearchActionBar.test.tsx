@@ -43,7 +43,7 @@ function bar(count: number, protectedCount: number) {
     onOpenLocation: vi.fn(),
     onProtect: vi.fn(),
     onDelete: vi.fn(),
-    onExport: vi.fn(),
+    onMessage: vi.fn(),
     onClear: vi.fn(),
   };
   render(
@@ -52,6 +52,7 @@ function bar(count: number, protectedCount: number) {
       bytes={1000}
       protectedCount={protectedCount}
       busy={false}
+      exportSource={{ kind: "search", searchId: 1, selection: [] }}
       {...handlers}
     />,
   );
@@ -78,7 +79,7 @@ describe("SearchActionBar", () => {
     );
     // Exporting what is protected is harmless.
     expect(
-      (screen.getByRole("button", { name: /Exportar selección/ }) as HTMLButtonElement).disabled,
+      (screen.getByRole("button", { name: /Exportar CSV/ }) as HTMLButtonElement).disabled,
     ).toBe(false);
   });
 

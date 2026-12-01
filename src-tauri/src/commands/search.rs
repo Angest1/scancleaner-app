@@ -470,6 +470,51 @@ fn export_rows(
         .collect())
 }
 
+/// The rows of the search (or only `selection`) with the columns of every export, as they are now.
+pub(crate) fn export_entries(
+    search: &SearchState,
+    search_id: u64,
+    selection: Option<Vec<SearchRowRef>>,
+) -> Result<Vec<crate::export::Entry>, String> {
+    let session = search.current(search_id)?;
+    let at: Vec<usize> = match selection {
+        None => (0..session.rows.len()).collect(),
+        Some(refs) => {
+            let position: HashMap<(u16, u32), usize> = session
+                .rows
+                .iter()
+                .enumerate()
+                .map(|(i, h)| ((h.volume, h.node), i))
+                .collect();
+            let mut seen = HashSet::new();
+            refs.iter()
+                .take(MAX_ROWS)
+                .filter_map(|r| {
+                    let root = normalize_volume_key(&r.drive_root);
+                    let volume = session.volumes.iter().position(|(k, _)| *k == root)?;
+                    position.get(&(volume as u16, r.node_id)).copied()
+                })
+                .filter(|i| seen.insert(*i))
+                .collect()
+        }
+    };
+    Ok(rows_at(&session, at, &ProtectionEngine::load_default())?
+        .into_iter()
+        .filter(|r| !r.gone)
+        .map(|r| {
+            crate::export::Entry::new(
+                r.full_path,
+                r.name,
+                r.logical_bytes,
+                r.allocated_bytes,
+                r.last_write_ts,
+                &r.type_cat,
+                r.kind == "dir" || r.kind == "junction",
+            )
+        })
+        .collect())
+}
+
 /// Fixes the rows first and only then asks where to write, so what the user sees when they press
 /// export is what the file holds, however long the dialog stays open.
 fn export_with(

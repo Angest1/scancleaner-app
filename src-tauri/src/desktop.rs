@@ -683,6 +683,7 @@ pub fn run() {
             commands::duplicates::cmd_duplicates_cancel,
             commands::duplicates::cmd_duplicates_result,
             commands::duplicates::cmd_duplicates_export,
+            commands::export::cmd_export_entries,
             commands::duplicates::cmd_duplicates_preview,
             commands::duplicates::cmd_duplicates_execute,
             commands::duplicates::cmd_duplicates_hardlink_preview,

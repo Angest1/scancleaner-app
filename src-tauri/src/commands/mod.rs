@@ -1,5 +1,6 @@
 pub mod background;
 pub mod duplicates;
+pub mod export;
 pub mod gaming;
 pub mod history;
 pub mod language;

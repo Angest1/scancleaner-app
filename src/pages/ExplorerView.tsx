@@ -12,6 +12,7 @@ import { DriveSwitcherCard } from "../components/explorer/DriveSwitcherCard";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Collapse } from "../components/ui/Collapse";
+import { ExportButtons } from "../components/ui/ExportButtons";
 import { EmptyState } from "../components/ui/Feedback";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { useGrowthMap, useRequestedFolder } from "../hooks/useExplorerGrowth";
@@ -269,7 +270,11 @@ export function ExplorerView({
             breadcrumbs={treemapLayout?.breadcrumbs ?? []}
             onSelectNode={(id) => setNodeId(id)}
           />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3 flex-wrap">
+            <ExportButtons
+              source={activeRoot ? { kind: "view", driveRoot: activeRoot, nodeId } : null}
+              onMessage={onToast}
+            />
             <span className="text-[12px] text-fg-muted">{t("explorer.colorBy")}</span>
             <SegmentedControl
               ariaLabel={t("explorer.colorTreemapBy")}

@@ -14,6 +14,7 @@ use serde::Serialize;
 
 use crate::i18n;
 pub use args::{is_cli_command, parse, CleanMode, Command};
+pub use scan::group_entries;
 
 pub const OK: i32 = 0;
 pub const ERROR: i32 = 1;

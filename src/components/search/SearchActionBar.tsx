@@ -1,7 +1,9 @@
-import { Download, FolderOpen, ShieldPlus, Trash2 } from "lucide-react";
+import { FolderOpen, ShieldPlus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { formatBytes } from "../../lib/format";
+import type { ExportSource } from "../../lib/ipcExport";
 import { Button } from "../ui/Button";
+import { ExportButtons } from "../ui/ExportButtons";
 
 interface SearchActionBarProps {
   count: number;
@@ -11,7 +13,8 @@ interface SearchActionBarProps {
   onOpenLocation: () => void;
   onProtect: () => void;
   onDelete: () => void;
-  onExport: () => void;
+  exportSource: ExportSource | null;
+  onMessage: (message: string) => void;
   onClear: () => void;
 }
 
@@ -24,7 +27,8 @@ export function SearchActionBar({
   onOpenLocation,
   onProtect,
   onDelete,
-  onExport,
+  exportSource,
+  onMessage,
   onClear,
 }: SearchActionBarProps) {
   const { t } = useTranslation();
@@ -50,10 +54,7 @@ export function SearchActionBar({
           <ShieldPlus size={13} className="text-accent" />
           {t("search.action.protect")}
         </Button>
-        <Button size="sm" disabled={busy} onClick={onExport}>
-          <Download size={13} />
-          {t("search.action.export")}
-        </Button>
+        <ExportButtons source={exportSource} disabled={busy} onMessage={onMessage} />
         <Button size="sm" variant="danger" disabled={busy || deletable === 0} onClick={onDelete}>
           <Trash2 size={13} />
           {t("search.action.delete", { count: deletable })}

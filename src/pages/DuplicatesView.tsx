@@ -1,4 +1,4 @@
-import { CopyCheck, Download, Link2, Trash2 } from "lucide-react";
+import { CopyCheck, Link2, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CleanupModal } from "../components/CleanupModal";
@@ -7,6 +7,7 @@ import { DuplicateScope } from "../components/duplicates/DuplicateScope";
 import { HardlinkModal } from "../components/duplicates/HardlinkModal";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { ExportButtons } from "../components/ui/ExportButtons";
 import { AlertBanner, EmptyState } from "../components/ui/Feedback";
 import { ScanProgressBar } from "../components/ui/ScanProgressBar";
 import { useDuplicateActions } from "../hooks/useDuplicateActions";
@@ -22,7 +23,6 @@ import {
 } from "../lib/duplicateSelect";
 import { formatBytes } from "../lib/format";
 import { type DriveInfo, type ScanProgress, api } from "../lib/ipc";
-import { duplicatesApi } from "../lib/ipcDuplicates";
 import { tx } from "../lib/messages";
 
 const RULES: KeepRule[] = ["newest", "oldest", "shortest"];
@@ -61,16 +61,6 @@ export function DuplicatesView({ drives, onToast }: DuplicatesViewProps) {
         if (dir) setChosen(keepInFolder(groups, dir));
       })
       .catch((e) => setError(String(e)));
-
-  const exportCsv = () => {
-    if (!result) return;
-    duplicatesApi
-      .exportCsv(result.scanId)
-      .then((path) => {
-        if (path) onToast(t("duplicates.exported", { path }));
-      })
-      .catch((e) => setError(String(e)));
-  };
 
   return (
     <div className="sc-stagger flex flex-col gap-4">
@@ -128,10 +118,10 @@ export function DuplicatesView({ drives, onToast }: DuplicatesViewProps) {
                 t("duplicates.truncated", { shown: groups.length })}{" "}
               {result.unreadable > 0 && t("duplicates.unreadable", { count: result.unreadable })}
             </div>
-            <Button size="sm" onClick={exportCsv}>
-              <Download size={13} aria-hidden="true" />
-              {t("duplicates.export")}
-            </Button>
+            <ExportButtons
+              source={{ kind: "duplicates", scanId: result.scanId }}
+              onMessage={onToast}
+            />
           </div>
 
           <fieldset className="m-0 p-0 border-0 flex items-center flex-wrap gap-2">
