@@ -80,7 +80,10 @@ pub fn profile_paths(profile: &CleanProfile, catalog: &ScheduledCatalog) -> Vec<
 /// Loads the saved index and applies the changes since: the USN journal, or the profile's own
 /// folders when the journal is not available.
 /// Also says, for each tree and in the same order, whether it is up to date.
-fn load_index(profile: &CleanProfile, catalog: &ScheduledCatalog) -> (Vec<ScanTree>, Vec<bool>) {
+pub(crate) fn load_index(
+    profile: &CleanProfile,
+    catalog: &ScheduledCatalog,
+) -> (Vec<ScanTree>, Vec<bool>) {
     let ctx = DerivedBuildContext::load_default();
     let paths = profile_paths(profile, catalog);
     let elevated = is_elevated();
@@ -227,7 +230,7 @@ pub fn conclude(profile: &CleanProfile, summary: &RunSummary) {
     toast::notify_run(&profile.notificacion, summary);
 }
 
-fn run_headless(profile: &CleanProfile, catalog: &ScheduledCatalog) -> RunOutcome {
+pub(crate) fn run_headless(profile: &CleanProfile, catalog: &ScheduledCatalog) -> RunOutcome {
     unsafe {
         let _ = SetPriorityClass(GetCurrentProcess(), PROCESS_MODE_BACKGROUND_BEGIN);
     }

@@ -7,6 +7,7 @@ import { DuplicateScope } from "../components/duplicates/DuplicateScope";
 import { HardlinkModal } from "../components/duplicates/HardlinkModal";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { ExportButtons } from "../components/ui/ExportButtons";
 import { AlertBanner, EmptyState } from "../components/ui/Feedback";
 import { ScanProgressBar } from "../components/ui/ScanProgressBar";
 import { useDuplicateActions } from "../hooks/useDuplicateActions";
@@ -62,7 +63,7 @@ export function DuplicatesView({ drives, onToast }: DuplicatesViewProps) {
       })
       .catch((e) => setError(String(e)));
 
-  const exportCsv = () => {
+  const exportGroups = () => {
     if (!result) return;
     duplicatesApi
       .exportCsv(result.scanId)
@@ -128,10 +129,26 @@ export function DuplicatesView({ drives, onToast }: DuplicatesViewProps) {
                 t("duplicates.truncated", { shown: groups.length })}{" "}
               {result.unreadable > 0 && t("duplicates.unreadable", { count: result.unreadable })}
             </div>
-            <Button size="sm" onClick={exportCsv}>
-              <Download size={13} aria-hidden="true" />
-              {t("duplicates.export")}
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button size="sm" onClick={exportGroups}>
+                <Download size={13} aria-hidden="true" />
+                {t("duplicates.export")}
+              </Button>
+              <ExportButtons
+                source={{ kind: "duplicates", scanId: result.scanId, selection: null }}
+                onMessage={onToast}
+              />
+              <ExportButtons
+                selection
+                disabled={selected.count === 0}
+                source={{
+                  kind: "duplicates",
+                  scanId: result.scanId,
+                  selection: toSelection(groups, chosen),
+                }}
+                onMessage={onToast}
+              />
+            </div>
           </div>
 
           <fieldset className="m-0 p-0 border-0 flex items-center flex-wrap gap-2">

@@ -1,4 +1,3 @@
-import { Download } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearch } from "../../hooks/useSearch";
@@ -8,7 +7,6 @@ import {
   type CleanupTargetInput,
   type SavedSearch,
   type SearchQuery,
-  type SearchRow,
   type SearchSortKey,
   api,
 } from "../../lib/ipc";
@@ -22,6 +20,7 @@ import {
 } from "../../lib/searchModel";
 import { Button } from "../ui/Button";
 import { Collapse } from "../ui/Collapse";
+import { ExportButtons } from "../ui/ExportButtons";
 import { AlertBanner } from "../ui/Feedback";
 import { Modal } from "../ui/Modal";
 import { SavedSearches } from "./SavedSearches";
@@ -172,19 +171,6 @@ export function SearchHost({
     }
   };
 
-  const exportRows = (rows: SearchRow[] | null) => {
-    if (searchId === null) return;
-    setBusy(true);
-    api
-      .searchExport(
-        searchId,
-        rows ? rows.map((r) => ({ driveRoot: r.driveRoot, nodeId: r.nodeId })) : null,
-      )
-      .then((path) => path && onToast(t("search.toast.exported", { path })))
-      .catch(fail)
-      .finally(() => setBusy(false));
-  };
-
   if (!visible) return null;
 
   const filterCount = activeFilterCount(query);
@@ -263,10 +249,11 @@ export function SearchHost({
           ) : null}
         </div>
         {shown > 0 && (
-          <Button size="sm" disabled={busy} onClick={() => exportRows(null)}>
-            <Download size={13} />
-            {t("search.action.exportAll")}
-          </Button>
+          <ExportButtons
+            source={searchId === null ? null : { kind: "search", searchId, selection: null }}
+            disabled={busy}
+            onMessage={onToast}
+          />
         )}
       </div>
 
@@ -303,7 +290,19 @@ export function SearchHost({
           }}
           onProtect={protectSelection}
           onDelete={deleteSelection}
-          onExport={() => exportRows(selection.rows)}
+          exportSource={
+            searchId === null
+              ? null
+              : {
+                  kind: "search",
+                  searchId,
+                  selection: selection.rows.map((r) => ({
+                    driveRoot: r.driveRoot,
+                    nodeId: r.nodeId,
+                  })),
+                }
+          }
+          onMessage={onToast}
           onClear={selection.clear}
         />
       )}

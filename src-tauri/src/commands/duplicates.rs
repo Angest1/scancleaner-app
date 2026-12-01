@@ -280,6 +280,51 @@ pub fn cmd_duplicates_result(
     duplicates.with_groups(scan_id, result_dto)
 }
 
+/// Size on disk of a path according to the index in memory; `None` if no volume knows it.
+fn allocated_in_index(state: &AppState, path: &Path) -> Option<u64> {
+    let wanted = path.to_string_lossy().to_ascii_lowercase();
+    for slot in state.all_available_volume_slots() {
+        let Ok(guard) = slot.read() else { continue };
+        let root = guard.tree.root_path.to_string_lossy().to_ascii_lowercase();
+        if wanted.starts_with(root.trim_end_matches('\\')) {
+            return guard
+                .tree
+                .find_node_by_path(path)
+                .map(|n| guard.tree.allocated_size[n as usize]);
+        }
+    }
+    None
+}
+
+/// One row per copy found (or only the copies in `selection`), with the columns of every export
+/// and the group. The rows are fixed here, when the button is pressed.
+pub(crate) fn export_entries(
+    duplicates: &DuplicatesState,
+    state: &AppState,
+    scan_id: u64,
+    selection: Option<Vec<Selection>>,
+) -> Result<Vec<crate::export::Entry>, String> {
+    let mut groups = duplicates.with_groups(scan_id, |s| s.groups.clone())?;
+    if let Some(selection) = selection {
+        groups = groups
+            .into_iter()
+            .filter_map(|mut g| {
+                let wanted: HashSet<&str> = selection
+                    .iter()
+                    .filter(|s| s.group_id == g.id)
+                    .flat_map(|s| s.paths.iter().map(String::as_str))
+                    .collect();
+                g.members
+                    .retain(|m| wanted.contains(m.path.to_string_lossy().as_ref()));
+                (!g.members.is_empty()).then_some(g)
+            })
+            .collect();
+    }
+    Ok(crate::cli::group_entries(&groups, &|p| {
+        allocated_in_index(state, p)
+    }))
+}
+
 #[tauri::command]
 pub async fn cmd_duplicates_export(
     scan_id: u64,

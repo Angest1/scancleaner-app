@@ -511,6 +511,10 @@ fn start_background_sync_workers(app_handle: tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // A command line verb (`scan`, `duplicates`, `clean`, `--help`...) never opens the window.
+    if let Some(code) = crate::cli::try_run(&args) {
+        std::process::exit(code);
+    }
     let mode = parse_startup_args(&args);
     i18n::set_language(&AppSettings::load().language);
     // Elevated actions come first: they must not write to the user's log folder.
@@ -679,6 +683,7 @@ pub fn run() {
             commands::duplicates::cmd_duplicates_cancel,
             commands::duplicates::cmd_duplicates_result,
             commands::duplicates::cmd_duplicates_export,
+            commands::export::cmd_export_entries,
             commands::duplicates::cmd_duplicates_preview,
             commands::duplicates::cmd_duplicates_execute,
             commands::duplicates::cmd_duplicates_hardlink_preview,
