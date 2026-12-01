@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { NavPage } from "../components/AppHeader";
 import { type AppSettings, api } from "../lib/ipc";
 import type { BackgroundPrompt } from "../lib/ipcBackgroundTypes";
+import { requestExplorerFolder } from "../lib/ipcHistory";
 
 /** Pages and questions the tray or the window buttons ask to show. */
 export function useBackgroundRequests(
@@ -21,6 +22,7 @@ export function useBackgroundRequests(
     const take = () =>
       api.backgroundTakeRequest().then((req) => {
         if (req.page) onPage(req.page);
+        if (req.folder) requestExplorerFolder(req.folder.slice(0, 3), req.folder);
         if (req.prompt) setPrompt(req.prompt);
       });
     const register = async () => {

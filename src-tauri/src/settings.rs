@@ -114,6 +114,9 @@ pub struct AppSettings {
     /// What the disk-usage history records and for how long.
     #[serde(default)]
     pub history: crate::history::HistorySettings,
+    /// Explorer context menu. `None` until the installer or the user decides.
+    #[serde(default)]
+    pub explorer_menu: Option<bool>,
 }
 
 fn default_language() -> String {
@@ -148,6 +151,7 @@ impl Default for AppSettings {
             language: default_language(),
             saved_searches: Vec::new(),
             history: Default::default(),
+            explorer_menu: None,
         }
     }
 }

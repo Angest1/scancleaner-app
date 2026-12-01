@@ -232,6 +232,24 @@ fn opening_a_page_restores_the_window_and_hands_it_over() {
 }
 
 #[test]
+fn opening_a_folder_restores_the_window_and_hands_it_over_once() {
+    let (lc, sh) = setup(CloseAction::Tray);
+    lc.to_tray(&sh);
+    lc.open_folder(&sh, r"D:\Mis cosas");
+    assert!(sh.has_window());
+    assert_eq!(
+        lc.take_request(),
+        WindowRequest {
+            folder: Some(r"D:\Mis cosas".to_string()),
+            ..WindowRequest::default()
+        }
+    );
+    assert_eq!(lc.take_request(), WindowRequest::default());
+    lc.set_folder(Some(r"C:\".to_string()));
+    assert_eq!(lc.take_request().folder.as_deref(), Some(r"C:\"));
+}
+
+#[test]
 fn the_index_is_suspended_only_if_the_option_is_off() {
     let (lc, sh) = setup(CloseAction::Tray);
     lc.to_tray(&sh);

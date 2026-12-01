@@ -5,6 +5,7 @@ pub mod activity;
 pub mod alerts;
 pub mod autostart;
 pub mod exit;
+pub mod explorer_menu;
 pub mod game_watch;
 pub mod icons;
 pub mod index;
@@ -105,6 +106,17 @@ pub fn open_page(app: &AppHandle, page: &str) {
     transition(app, move |lc, shell| lc.open_page(shell, &page));
 }
 
+/// Only looks at the folder: nothing is cleaned or elevated from here.
+pub fn open_folder(app: &AppHandle, folder: String) {
+    transition(app, move |lc, shell| {
+        if std::path::Path::new(&folder).is_dir() {
+            lc.open_folder(shell, &folder);
+        } else {
+            lc.show(shell);
+        }
+    });
+}
+
 /// After the app is built: tray, exit when idle, and the window or its absence.
 pub fn start(app: &AppHandle, in_tray: bool) {
     let state = app.state::<Background>();
@@ -116,6 +128,7 @@ pub fn start(app: &AppHandle, in_tray: bool) {
         });
     });
     repair_autostart(app);
+    explorer_menu::on_start(app);
     tray::install(app);
     tray::start_ticker(app);
     if crate::elevation::is_elevated() {

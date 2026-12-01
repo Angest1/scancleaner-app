@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type GrowthMap, growthKey } from "../lib/growthColors";
 import { api } from "../lib/ipc";
 import { clearExplorerFolder, historyApi, peekExplorerFolder } from "../lib/ipcHistory";
@@ -32,17 +32,29 @@ export function useGrowthMap(driveRoot: string | null, enabled: boolean, revisio
   return growth;
 }
 
-/** Opens the folder the Changes view asked for, switching drive first if it is another one. */
+/** Opens the folder the Changes view or Explorer's menu asked for, switching drive first if it is another one. */
 export function useRequestedFolder(
   activeRoot: string | null,
   openNode: (id: number) => void,
   selectDrive: (root: string) => void,
 ) {
+  // Explorer may ask while this view is already open.
+  const [request, setRequest] = useState(0);
+  useEffect(() => {
+    const onPage = () => setRequest((n) => n + 1);
+    window.addEventListener("scancleaner:page", onPage);
+    return () => window.removeEventListener("scancleaner:page", onPage);
+  }, []);
+
+  const selected = useRef<unknown>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `request` only asks to look again
   useEffect(() => {
     const wanted = peekExplorerFolder();
-    if (!wanted || !activeRoot) return;
-    if (wanted.root.toUpperCase() !== activeRoot.toUpperCase()) {
-      selectDrive(wanted.root);
+    if (!wanted) return;
+    if (wanted.root.toUpperCase() !== activeRoot?.toUpperCase()) {
+      // A drive without index is scanned: once per request.
+      if (selected.current !== wanted) selectDrive(wanted.root);
+      selected.current = wanted;
       return;
     }
     clearExplorerFolder();
@@ -50,5 +62,5 @@ export function useRequestedFolder(
       .resolveValidNode(wanted.path, activeRoot)
       .then(([id]) => openNode(id))
       .catch(() => {});
-  }, [activeRoot, openNode, selectDrive]);
+  }, [activeRoot, openNode, selectDrive, request]);
 }

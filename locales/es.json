@@ -707,6 +707,7 @@
       "exe": "No se pudo resolver el ejecutable actual: {e}",
       "rejected": "Elevación UAC cancelada o rechazada: {e}"
     },
+    "explorerMenu": "No se pudo cambiar el menú del Explorador: {e}",
     "filePicker": "Error abriendo selector de archivos: {e}",
     "gaming": {
       "exportFailed": "No se pudo guardar el archivo: {e}",
@@ -978,6 +979,11 @@
     "type": "Tipo",
     "up": "Subir",
     "upOneLevel": "Subir un nivel"
+  },
+  "explorerMenu": {
+    "hint": "Añade «Analizar con ScanCleaner» al menú de carpetas y unidades del Explorador de archivos. En Windows 11 está en «Mostrar más opciones».",
+    "title": "Integración con el Explorador",
+    "verb": "Analizar con ScanCleaner"
   },
   "export": {
     "csv": "Exportar CSV",
