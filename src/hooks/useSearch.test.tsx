@@ -44,6 +44,8 @@ const row = (name: string): SearchRow => ({
   protectionReason: null,
   isCloudOnly: false,
   isCompressed: false,
+  isHidden: false,
+  isSystem: false,
   gone: false,
 });
 
@@ -134,6 +136,17 @@ describe("useSearch", () => {
     await advance(SEARCH_DEBOUNCE_MS + 10);
     expect(result.current.error).toBeTruthy();
     expect(result.current.error).not.toContain("[[");
+    expect(result.current.summary).toBeNull();
+  });
+
+  it("translates the reason an invalid regular expression was refused", async () => {
+    // The bridge rejects with the plain text of the engine.
+    searchRun.mockRejectedValue("[[errors.search.badRegex|reason=unclosed%20group]]");
+    const { result } = render();
+    act(() => result.current.setQuery({ ...named("(ab"), name: { text: "(ab", mode: "regex" } }));
+    await advance(SEARCH_DEBOUNCE_MS + 10);
+    expect(searchRun.mock.calls[0][0].name.mode).toBe("regex");
+    expect(result.current.error).toBe("La expresión regular no es válida: unclosed group");
     expect(result.current.summary).toBeNull();
   });
 

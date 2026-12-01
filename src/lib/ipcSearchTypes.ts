@@ -1,6 +1,6 @@
 // Types of the search: they mirror `src-tauri/src/search/` and `src-tauri/src/commands/search.rs`.
 
-export type SearchNameMode = "contains" | "wildcard";
+export type SearchNameMode = "contains" | "wildcard" | "regex";
 export type SearchKind = "any" | "file" | "folder";
 export type SearchSortKey = "name" | "size" | "modified" | "path";
 export type RelativeUnit = "hours" | "days" | "weeks" | "months" | "years";
@@ -39,6 +39,9 @@ export interface SearchQuery {
   /** `true`: only files in the cloud; `false`: only local ones; `null`: either. */
   cloud: boolean | null;
   compressed: boolean | null;
+  /** `true`: only hidden items; `false`: only visible ones. */
+  hidden: boolean | null;
+  system: boolean | null;
   kind: SearchKind;
   /** One drive (`C:\`); `null` searches every indexed drive. */
   driveRoot: string | null;
@@ -75,6 +78,8 @@ export interface SearchRow {
   protectionReason: string | null;
   isCloudOnly: boolean;
   isCompressed: boolean;
+  isHidden: boolean;
+  isSystem: boolean;
   /** Left the index after the search. */
   gone: boolean;
 }

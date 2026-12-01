@@ -227,6 +227,8 @@ function ResultRow({
             )}
             {row.isCloudOnly && <Badge tone="accent">{t("search.badge.cloud")}</Badge>}
             {row.isCompressed && <Badge>{t("search.badge.compressed")}</Badge>}
+            {row.isHidden && <Badge>{t("search.badge.hidden")}</Badge>}
+            {row.isSystem && <Badge>{t("search.badge.system")}</Badge>}
           </div>
           <div className="md:hidden text-[11px] text-fg-muted truncate mono" title={row.fullPath}>
             {row.fullPath}

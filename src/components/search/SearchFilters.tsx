@@ -163,6 +163,20 @@ export function SearchFilters({ query, drives, onChange }: SearchFiltersProps) {
             onChange={(compressed) => onChange({ compressed })}
           />
         </Field>
+        <Field label={t("search.filter.hidden")}>
+          <TriState
+            label={t("search.filter.hidden")}
+            value={query.hidden}
+            onChange={(hidden) => onChange({ hidden })}
+          />
+        </Field>
+        <Field label={t("search.filter.system")}>
+          <TriState
+            label={t("search.filter.system")}
+            value={query.system}
+            onChange={(system) => onChange({ system })}
+          />
+        </Field>
       </div>
 
       <Field label={t("search.filter.pathInclude")}>

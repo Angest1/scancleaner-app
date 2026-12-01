@@ -628,10 +628,12 @@
     },
     "search": {
       "badExtension": "\"{ext}\" no es una extensión válida. Escríbela sin puntos, barras ni comodines, por ejemplo log.",
+      "badRegex": "La expresión regular no es válida: {reason}",
       "dateRange": "Las fechas no dejan ningún momento posible: revisa que el inicio sea anterior al final.",
       "expired": "Los resultados están desactualizados. Vuelve a buscar.",
       "exportFailed": "No se pudieron exportar los resultados: {e}",
       "nameTooLong": "El nombre puede tener como máximo {max} caracteres.",
+      "regexTooBig": "La expresión regular es demasiado compleja. Hazla más corta o más simple.",
       "relativeAmount": "La cantidad de tiempo debe ser un número entero de al menos 1.",
       "savedEmpty": "Define al menos un filtro antes de guardar la búsqueda.",
       "savedName": "Ponle a la búsqueda un nombre de hasta {max} caracteres.",
@@ -2032,7 +2034,9 @@
     },
     "badge": {
       "cloud": "Nube",
-      "compressed": "Comprimido"
+      "compressed": "Comprimido",
+      "hidden": "Oculto",
+      "system": "Sistema"
     },
     "clearFilters": "Quitar filtros",
     "col": {
@@ -2071,6 +2075,7 @@
       "drive": "Unidad",
       "extensions": "Extensiones",
       "extensionsHint": "log, tmp, jpg",
+      "hidden": "Ocultos",
       "maxSize": "Máximo",
       "minSize": "Mínimo",
       "modified": "Fecha de modificación",
@@ -2079,6 +2084,7 @@
       "pathInclude": "La ruta contiene (una por línea)",
       "size": "Tamaño en disco",
       "sizeUnit": "Unidad del tamaño: {limit}",
+      "system": "De sistema",
       "type": "Tipo"
     },
     "filters": "Filtros",
@@ -2089,6 +2095,7 @@
     },
     "mode": {
       "contains": "Contiene",
+      "regex": "Expresión regular",
       "wildcard": "Comodines (* ?)"
     },
     "modeLabel": "Cómo se compara el nombre",

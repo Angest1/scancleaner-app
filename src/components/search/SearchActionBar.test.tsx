@@ -22,6 +22,8 @@ const row = (nodeId: number, over: Partial<SearchRow> = {}): SearchRow => ({
   protectionReason: null,
   isCloudOnly: false,
   isCompressed: false,
+  isHidden: false,
+  isSystem: false,
   gone: false,
   ...over,
 });

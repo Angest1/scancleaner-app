@@ -69,6 +69,7 @@ export function SearchBar({
         >
           <option value="contains">{t("search.mode.contains")}</option>
           <option value="wildcard">{t("search.mode.wildcard")}</option>
+          <option value="regex">{t("search.mode.regex")}</option>
         </select>
         <Button
           aria-expanded={filtersOpen}

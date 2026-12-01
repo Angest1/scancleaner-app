@@ -28,6 +28,8 @@ export function emptyQuery(): SearchQuery {
     pathExclude: [],
     cloud: null,
     compressed: null,
+    hidden: null,
+    system: null,
     kind: "any",
     driveRoot: null,
     sort: { key: "size", descending: true },
@@ -58,6 +60,8 @@ export function activeFilterCount(q: SearchQuery): number {
     q.pathExclude.length > 0,
     q.cloud !== null,
     q.compressed !== null,
+    q.hidden !== null,
+    q.system !== null,
     q.kind !== "any",
     q.driveRoot !== null,
   ].filter(Boolean).length;

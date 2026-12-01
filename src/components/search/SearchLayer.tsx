@@ -1,19 +1,20 @@
 import type { useGlobalCleanupModal } from "../../hooks/useGlobalCleanupModal";
-import type { useSearchLayer } from "../../hooks/useSearchLayer";
+import { useSearchLayer } from "../../hooks/useSearchLayer";
 import type { useStartupBootstrap } from "../../hooks/useStartupBootstrap";
 import { SearchHost } from "./SearchHost";
 
-interface SearchLayerProps {
-  layer: ReturnType<typeof useSearchLayer>;
-  boot: ReturnType<typeof useStartupBootstrap>;
-  cleanup: ReturnType<typeof useGlobalCleanupModal>;
-  syncRevision: number;
-  onToast: (message: string) => void;
-}
-
-/** Connects the search to what the app already has: the drives, the settings and the cleanup. */
-export function SearchLayer({ layer, boot, cleanup, syncRevision, onToast }: SearchLayerProps) {
-  return (
+/**
+ * Connects the search to what the app already has: the drives, the settings and the cleanup.
+ * `openSearch` is for the buttons that open it; `element` goes once in the tree of the app.
+ */
+export function useGlobalSearch(
+  boot: ReturnType<typeof useStartupBootstrap>,
+  cleanup: ReturnType<typeof useGlobalCleanupModal>,
+  syncRevision: number,
+  onToast: (message: string) => void,
+) {
+  const layer = useSearchLayer(boot.homeMounted);
+  const element = (
     <SearchHost
       open={layer.open}
       focusSignal={layer.focusSignal}
@@ -27,4 +28,5 @@ export function SearchLayer({ layer, boot, cleanup, syncRevision, onToast }: Sea
       onToast={onToast}
     />
   );
+  return { openSearch: layer.openSearch, element };
 }
