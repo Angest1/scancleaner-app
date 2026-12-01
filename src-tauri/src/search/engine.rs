@@ -466,24 +466,87 @@ fn folder_ranks(
         })
         .collect();
     check(cancel)?;
-    let mut paths: Vec<(String, (u16, NodeId))> = folders
-        .par_iter()
-        .map_init(PathBuilder::default, |b, &(volume, folder)| {
+    // Each task writes the lowercase paths of its folders one after the other in a single buffer:
+    // no string per folder, and the sort below reads from a few contiguous blocks.
+    let blocks: Vec<PathBlock> = folders
+        .par_chunks(PATH_BLOCK)
+        .map(|chunk| {
             check(cancel)?;
-            let path = b.build(trees[volume as usize], folder);
-            Ok((path.to_ascii_lowercase(), (volume, folder)))
+            let mut builder = PathBuilder::default();
+            let mut block = PathBlock::default();
+            for &(volume, folder) in chunk {
+                let path = builder.build(trees[volume as usize], folder);
+                block.push(path, volume, folder);
+            }
+            Ok(block)
         })
         .collect::<Result<_, Cancelled>>()?;
-    paths.par_sort_unstable();
+    check(cancel)?;
+    let mut order: Vec<(u32, u32)> = blocks
+        .iter()
+        .enumerate()
+        .flat_map(|(b, block)| (0..block.entries.len() as u32).map(move |i| (b as u32, i)))
+        .collect();
+    let text = |&(b, i): &(u32, u32)| blocks[b as usize].path(i as usize);
+    order.par_sort_unstable_by(|x, y| text(x).cmp(text(y)).then(x.cmp(y)));
     let mut ranks: Vec<Vec<u32>> = trees.iter().map(|t| vec![0; t.len()]).collect();
-    for (rank, (_, (volume, folder))) in paths.iter().enumerate() {
-        ranks[*volume as usize][*folder as usize] = rank as u32;
+    for (rank, &(b, i)) in order.iter().enumerate() {
+        let (_, _, volume, folder) = blocks[b as usize].entries[i as usize];
+        ranks[volume as usize][folder as usize] = rank as u32;
     }
     Ok(ranks)
 }
 
+/// Folders whose paths one task writes into one buffer.
+const PATH_BLOCK: usize = 4_096;
+
+/// Lowercase paths of some folders, one after the other.
+#[derive(Default)]
+struct PathBlock {
+    bytes: Vec<u8>,
+    /// `(start, end, volume, folder)` of each path in `bytes`.
+    entries: Vec<(u32, u32, u16, NodeId)>,
+}
+
+impl PathBlock {
+    fn push(&mut self, path: &str, volume: u16, folder: NodeId) {
+        let start = self.bytes.len() as u32;
+        self.bytes
+            .extend(path.bytes().map(|b| b.to_ascii_lowercase()));
+        self.entries
+            .push((start, self.bytes.len() as u32, volume, folder));
+    }
+
+    fn path(&self, i: usize) -> &[u8] {
+        let (start, end, _, _) = self.entries[i];
+        &self.bytes[start as usize..end as usize]
+    }
+}
+
+/// Rows of the sample that tell where the first `MAX_ROWS` end.
+const SAMPLE: usize = 8_192;
+
 /// Keeps the `MAX_ROWS` first by `cmp` and sorts them.
-fn order<T: Send>(items: &mut Vec<T>, cmp: impl Fn(&T, &T) -> Ordering + Sync) {
+///
+/// With many more items than that, a sample says where the cut will be and one parallel pass drops
+/// what is clearly beyond it, so the single-threaded selection works on a fraction. The pass is
+/// only trusted when it kept at least `MAX_ROWS` items: then the first `MAX_ROWS` are among them.
+fn order<T: Send + Sync + Copy>(items: &mut Vec<T>, cmp: impl Fn(&T, &T) -> Ordering + Sync) {
+    if items.len() > MAX_ROWS * 4 {
+        let step = items.len() / SAMPLE;
+        let mut sample: Vec<T> = items.iter().step_by(step).copied().collect();
+        sample.sort_unstable_by(&cmp);
+        // A cut that leaves room for a sample that does not look like the rest.
+        let cut = sample[(sample.len() * MAX_ROWS * 3 / 2 / items.len()).min(sample.len() - 1)];
+        let kept: Vec<T> = items
+            .par_iter()
+            .filter(|x| cmp(x, &cut) != Ordering::Greater)
+            .copied()
+            .collect();
+        if kept.len() >= MAX_ROWS {
+            *items = kept;
+        }
+    }
     if items.len() > MAX_ROWS {
         items.select_nth_unstable_by(MAX_ROWS - 1, &cmp);
         items.truncate(MAX_ROWS);
@@ -566,6 +629,52 @@ mod tests {
                 Ok(()),
                 "{key:?}"
             );
+        }
+    }
+
+    /// The first rows come out the same as sorting everything, whatever order the rows came in:
+    /// the sample that saves work is only a guess and must never change the answer.
+    #[test]
+    fn keeping_the_first_rows_gives_what_a_full_sort_gives() {
+        let n = MAX_ROWS * 6;
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let shuffled: Vec<(u64, u32)> = (0..n as u32).map(|i| (next() % 1_000_000, i)).collect();
+        let ascending: Vec<(u64, u32)> = (0..n as u32).map(|i| (u64::from(i), i)).collect();
+        let descending: Vec<(u64, u32)> = (0..n as u32).rev().map(|i| (u64::from(i), i)).collect();
+        // Mostly one value, so the cut falls in the middle of a run of ties.
+        let ties: Vec<(u64, u32)> = (0..n as u32).map(|i| (u64::from(i % 3), i)).collect();
+        // The small ones are all at the end, where a sample that skips them would miss them.
+        let tail: Vec<(u64, u32)> = (0..n as u32)
+            .map(|i| {
+                (
+                    if i as usize >= n - 1_000 {
+                        0
+                    } else {
+                        5 + u64::from(i)
+                    },
+                    i,
+                )
+            })
+            .collect();
+        for (name, items) in [
+            ("shuffled", shuffled),
+            ("ascending", ascending),
+            ("descending", descending),
+            ("ties", ties),
+            ("tail", tail),
+        ] {
+            let mut expected = items.clone();
+            expected.sort_unstable();
+            expected.truncate(MAX_ROWS);
+            let mut got = items;
+            order(&mut got, |a, b| a.cmp(b));
+            assert_eq!(got, expected, "{name}");
         }
     }
 
