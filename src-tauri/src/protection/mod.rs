@@ -16,6 +16,9 @@ use crate::dev_cleaner::resolver::expand_env_vars;
 use crate::scanner::model::ScanTree;
 use crate::storage::app_data_dir;
 
+mod ui;
+pub use ui::UiProtection;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ProtectionType {
@@ -614,13 +617,57 @@ impl ProtectionEngine {
     /// Deletion layers ALWAYS use the full `is_protected()` check (including 8.3, junctions,
     /// and recursive descendant scanning).
     pub fn is_protected_for_ui(&self, path: &Path) -> ProtectionResult {
-        self.compile_ui().check(path)
-    }
+        let form = normalize_lexical_lower(path);
 
-    /// The rules of `is_protected_for_ui` with their patterns resolved once, to ask about many
-    /// paths in a row (a page of a search) without resolving every pattern for each one.
-    pub fn compile_ui(&self) -> UiProtection<'_> {
-        UiProtection::new(self)
+        if let Some(entry) = self.match_entries(&form, &self.user_entries) {
+            return ProtectionResult::blocked(
+                entry.clone(),
+                crate::msg!("guard.userProtected", reason = entry.motivo),
+            );
+        }
+
+        let inside_sys_exception = self.matches_system_exception(&form);
+
+        if !inside_sys_exception {
+            if let Some(entry) = self.match_entries(&form, &self.critical_entries) {
+                return ProtectionResult::blocked(
+                    entry.clone(),
+                    crate::msg!("guard.criticalPath", reason = entry.motivo),
+                );
+            }
+        } else if let Some(entry) = self.match_glob_entries(&form, &self.critical_entries) {
+            return ProtectionResult::blocked(
+                entry.clone(),
+                crate::msg!("guard.criticalPattern", reason = entry.motivo),
+            );
+        }
+
+        if let Some(entry) = self.find_protected_concrete_descendant(&form, &self.user_entries) {
+            return ProtectionResult::blocked(
+                entry.clone(),
+                crate::msg!(
+                    "guard.containsUser",
+                    pattern = entry.patron,
+                    reason = entry.motivo
+                ),
+            );
+        }
+        if !inside_sys_exception {
+            if let Some(entry) =
+                self.find_protected_concrete_descendant(&form, &self.critical_entries)
+            {
+                return ProtectionResult::blocked(
+                    entry.clone(),
+                    crate::msg!(
+                        "guard.containsCritical",
+                        pattern = entry.patron,
+                        reason = entry.motivo
+                    ),
+                );
+            }
+        }
+
+        ProtectionResult::allowed()
     }
 
     /// Central protection check following strict precedence:
@@ -1041,141 +1088,6 @@ impl CompiledFastProtection {
     }
 }
 
-/// `ProtectionEngine::is_protected_for_ui` with the pattern of each entry resolved once. Same
-/// precedence and same answers; only the cost per path changes. The deletion layers do not use it.
-pub struct UiProtection<'a> {
-    user: Vec<(&'a ProtectedEntry, Option<String>)>,
-    critical: Vec<(&'a ProtectedEntry, Option<String>)>,
-    sys_exception_prefixes: Vec<String>,
-}
-
-type ResolvedEntries<'a, 'b> = &'b [(&'a ProtectedEntry, Option<String>)];
-
-impl<'a> UiProtection<'a> {
-    fn new(engine: &'a ProtectionEngine) -> Self {
-        let resolve = |entries: &'a [ProtectedEntry]| -> Vec<(&'a ProtectedEntry, Option<String>)> {
-            entries
-                .iter()
-                .map(|e| {
-                    let resolved = if e.tipo != ProtectionType::Glob && !e.todas_las_unidades {
-                        resolve_entry_pattern_norm(&e.patron)
-                    } else {
-                        None
-                    };
-                    (e, resolved)
-                })
-                .collect()
-        };
-        Self {
-            user: resolve(&engine.user_entries),
-            critical: resolve(&engine.critical_entries),
-            sys_exception_prefixes: engine
-                .system_exceptions
-                .iter()
-                .map(|exc| format!(r"{}\", exc.base_dir_norm.trim_end_matches('\\')))
-                .collect(),
-        }
-    }
-
-    fn first(
-        entries: ResolvedEntries<'a, '_>,
-        norm_lower: &str,
-        globs_only: bool,
-    ) -> Option<&'a ProtectedEntry> {
-        entries
-            .iter()
-            .find(|(e, r)| {
-                (!globs_only || e.tipo == ProtectionType::Glob)
-                    && entry_matches_resolved(e, r.as_deref(), norm_lower)
-            })
-            .map(|(e, _)| *e)
-    }
-
-    fn concrete_descendant(
-        entries: ResolvedEntries<'a, '_>,
-        dir_norm_lower: &str,
-    ) -> Option<&'a ProtectedEntry> {
-        let dir_prefix = if dir_norm_lower.ends_with('\\') {
-            dir_norm_lower.to_string()
-        } else {
-            format!(r"{dir_norm_lower}\")
-        };
-        for (entry, resolved) in entries {
-            if entry.tipo == ProtectionType::Glob {
-                continue;
-            }
-            if entry.todas_las_unidades {
-                if dir_norm_lower.len() == 3 && dir_norm_lower.ends_with(r":\") {
-                    return Some(entry);
-                }
-                continue;
-            }
-            let Some(entry_norm) = resolved else {
-                continue;
-            };
-            if entry_norm.starts_with(&dir_prefix) {
-                return Some(entry);
-            }
-        }
-        None
-    }
-
-    pub fn check(&self, path: &Path) -> ProtectionResult {
-        let form = normalize_lexical_lower(path);
-
-        if let Some(entry) = Self::first(&self.user, &form, false) {
-            return ProtectionResult::blocked(
-                entry.clone(),
-                crate::msg!("guard.userProtected", reason = entry.motivo),
-            );
-        }
-
-        let inside_sys_exception = self
-            .sys_exception_prefixes
-            .iter()
-            .any(|p| form.starts_with(p.as_str()));
-
-        if !inside_sys_exception {
-            if let Some(entry) = Self::first(&self.critical, &form, false) {
-                return ProtectionResult::blocked(
-                    entry.clone(),
-                    crate::msg!("guard.criticalPath", reason = entry.motivo),
-                );
-            }
-        } else if let Some(entry) = Self::first(&self.critical, &form, true) {
-            return ProtectionResult::blocked(
-                entry.clone(),
-                crate::msg!("guard.criticalPattern", reason = entry.motivo),
-            );
-        }
-
-        if let Some(entry) = Self::concrete_descendant(&self.user, &form) {
-            return ProtectionResult::blocked(
-                entry.clone(),
-                crate::msg!(
-                    "guard.containsUser",
-                    pattern = entry.patron,
-                    reason = entry.motivo
-                ),
-            );
-        }
-        if !inside_sys_exception {
-            if let Some(entry) = Self::concrete_descendant(&self.critical, &form) {
-                return ProtectionResult::blocked(
-                    entry.clone(),
-                    crate::msg!(
-                        "guard.containsCritical",
-                        pattern = entry.patron,
-                        reason = entry.motivo
-                    ),
-                );
-            }
-        }
-
-        ProtectionResult::allowed()
-    }
-}
-
 fn resolve_entry_pattern_norm(patron: &str) -> Option<String> {
     let trimmed = patron.trim();
     if trimmed.is_empty() {
@@ -1201,21 +1113,6 @@ fn strip_drive_prefix(norm_lower: &str) -> Option<&str> {
 }
 
 pub fn entry_matches_normalized(entry: &ProtectedEntry, norm_lower: &str) -> bool {
-    let resolved = if entry.tipo != ProtectionType::Glob && !entry.todas_las_unidades {
-        resolve_entry_pattern_norm(&entry.patron)
-    } else {
-        None
-    };
-    entry_matches_resolved(entry, resolved.as_deref(), norm_lower)
-}
-
-/// `entry_matches_normalized` with the pattern of the entry already resolved (`resolved` is the
-/// result of `resolve_entry_pattern_norm`, only read for the entries that name one path).
-fn entry_matches_resolved(
-    entry: &ProtectedEntry,
-    resolved: Option<&str>,
-    norm_lower: &str,
-) -> bool {
     match entry.tipo {
         ProtectionType::Archivo => {
             if entry.todas_las_unidades {
@@ -1230,7 +1127,7 @@ fn entry_matches_resolved(
                 }
                 false
             } else {
-                let Some(pat_norm) = resolved else {
+                let Some(pat_norm) = resolve_entry_pattern_norm(&entry.patron) else {
                     return false;
                 };
                 norm_lower == pat_norm
@@ -1250,7 +1147,7 @@ fn entry_matches_resolved(
                 }
                 false
             } else {
-                let Some(pat_norm) = resolved else {
+                let Some(pat_norm) = resolve_entry_pattern_norm(&entry.patron) else {
                     return false;
                 };
                 let pat_clean = pat_norm.trim_end_matches('\\');
@@ -1371,117 +1268,4 @@ fn match_segments(pat: &[&str], path: &[&str]) -> bool {
 pub fn is_protected_default(path: &Path) -> ProtectionResult {
     let engine = ProtectionEngine::load_default();
     engine.is_protected(path)
-}
-
-#[cfg(test)]
-mod ui_protection_tests {
-    use super::*;
-
-    /// The check as it was written before the patterns were resolved once per request.
-    fn reference(engine: &ProtectionEngine, path: &Path) -> ProtectionResult {
-        let form = normalize_lexical_lower(path);
-        if let Some(e) = engine.match_entries(&form, &engine.user_entries) {
-            return ProtectionResult::blocked(e.clone(), format!("user:{}", e.id));
-        }
-        let inside = engine.matches_system_exception(&form);
-        if !inside {
-            if let Some(e) = engine.match_entries(&form, &engine.critical_entries) {
-                return ProtectionResult::blocked(e.clone(), format!("crit:{}", e.id));
-            }
-        } else if let Some(e) = engine.match_glob_entries(&form, &engine.critical_entries) {
-            return ProtectionResult::blocked(e.clone(), format!("critglob:{}", e.id));
-        }
-        if let Some(e) = engine.find_protected_concrete_descendant(&form, &engine.user_entries) {
-            return ProtectionResult::blocked(e.clone(), format!("containsuser:{}", e.id));
-        }
-        if !inside {
-            if let Some(e) =
-                engine.find_protected_concrete_descendant(&form, &engine.critical_entries)
-            {
-                return ProtectionResult::blocked(e.clone(), format!("containscrit:{}", e.id));
-            }
-        }
-        ProtectionResult::allowed()
-    }
-
-    fn user(id: &str, patron: &str, tipo: ProtectionType, all: bool) -> ProtectedEntry {
-        ProtectedEntry {
-            id: id.to_string(),
-            patron: patron.to_string(),
-            tipo,
-            origen: ProtectionOrigin::Usuario,
-            motivo: "test".to_string(),
-            todas_las_unidades: all,
-        }
-    }
-
-    #[test]
-    fn the_compiled_check_answers_as_the_per_path_one_did() {
-        let mut engine =
-            ProtectionEngine::load_with_user_file(Path::new(r"Z:\no-such\protection.json"));
-        engine.user_entries = vec![
-            user(
-                "u-dir",
-                r"C:\Users\Test\Docs",
-                ProtectionType::CarpetaRecursiva,
-                false,
-            ),
-            user(
-                "u-file",
-                r"C:\Data\keep.txt",
-                ProtectionType::Archivo,
-                false,
-            ),
-            user("u-glob", r"**\.git", ProtectionType::Glob, false),
-            user("u-all", r"Secrets", ProtectionType::CarpetaRecursiva, true),
-            user(
-                "u-env",
-                r"%TEMP%\mine",
-                ProtectionType::CarpetaRecursiva,
-                false,
-            ),
-        ];
-        let paths = [
-            r"C:\Users\Test\Docs",
-            r"C:\Users\Test\Docs\a\b.txt",
-            r"C:\Users\Test",
-            r"C:\Users",
-            r"C:\",
-            r"D:\",
-            r"D:\Secrets\x.txt",
-            r"E:\Secrets",
-            r"C:\Data\keep.txt",
-            r"C:\Data\other.txt",
-            r"C:\Data",
-            r"C:\proj\.git\config",
-            r"C:\proj\src\main.rs",
-            r"C:\Windows",
-            r"C:\Windows\System32\config\SAM",
-            r"C:\Windows\Temp\x.tmp",
-            r"C:\Windows\Temp\.git\x",
-            r"C:\Program Files",
-            r"D:\other\file.txt",
-        ];
-        for p in paths {
-            let want = reference(&engine, Path::new(p));
-            let got = engine.compile_ui().check(Path::new(p));
-            assert_eq!(got.protected, want.protected, "{p}");
-            assert_eq!(
-                got.entry.as_ref().map(|e| e.id.clone()),
-                want.entry.as_ref().map(|e| e.id.clone()),
-                "{p}"
-            );
-        }
-        // The cases above are not all one answer.
-        let protected = paths
-            .iter()
-            .filter(|p| engine.compile_ui().check(Path::new(p)).protected)
-            .count();
-        assert!(protected > 5 && protected < paths.len());
-        assert!(engine
-            .compile_ui()
-            .check(Path::new(r"D:\other\file.txt"))
-            .entry
-            .is_none());
-    }
 }
