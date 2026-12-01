@@ -17,7 +17,9 @@ use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_SYSTEM, WIN32_FIND_STREAM_DATA,
 };
 
-use super::files::{facts_at, facts_of, inside, is_system_place, long, open, same_content, Share};
+use super::files::{
+    facts_at, facts_of, inside, is_system_place, long, open, same_content, FileFacts, Share,
+};
 use super::scan::Member;
 use super::select::{lock_keeper, Chosen};
 use crate::cleaner::guardrails::{normalize_lexical_lower, validate_target_path};
@@ -199,22 +201,35 @@ pub fn replace(item: &LinkItem, going: &HashSet<super::files::FileKey>) -> Resul
     if !same_content(&mut keeper, &mut copy, stop_signal::requested)? {
         return Err("[[errors.duplicates.changed]]".into());
     }
-    swap(&member.path, &target.path, keeper_facts.key)
+    swap(&member.path, &keeper_facts, &target.path, &copy_facts)
 }
 
-/// Links `keep` under a temporary name in the folder of `target` and renames it over `target`.
-fn swap(keep: &Path, target: &Path, key: super::files::FileKey) -> Result<(), String> {
+/// The path still names that file, with the size and the date it had.
+fn unchanged(path: &Path, was: &FileFacts) -> bool {
+    facts_at(path)
+        .is_ok_and(|f| f.key == was.key && f.size == was.size && f.modified == was.modified)
+}
+
+/// Links `keep` under a temporary name in the folder of `target` and renames it over `target`, if
+/// both are still the files that were compared: a program may have saved `target` by replacing it.
+fn swap(
+    keep: &Path,
+    keep_was: &FileFacts,
+    target: &Path,
+    target_was: &FileFacts,
+) -> Result<(), String> {
     let temp = target.with_file_name(format!(
         ".scancleaner-link-{}.tmp",
         uuid::Uuid::new_v4().simple()
     ));
     std::fs::hard_link(long(keep), long(&temp)).map_err(|e| e.to_string())?;
-    let done = match facts_at(&temp) {
-        Ok(f) if f.key == key => {
-            std::fs::rename(long(&temp), long(target)).map_err(|e| e.to_string())
-        }
-        Ok(_) => Err("[[errors.duplicates.changed]]".into()),
-        Err(e) => Err(e),
+    // The target goes last, right before the rename.
+    let same =
+        unchanged(&temp, keep_was) && unchanged(keep, keep_was) && unchanged(target, target_was);
+    let done = if same {
+        std::fs::rename(long(&temp), long(target)).map_err(|e| e.to_string())
+    } else {
+        Err("[[errors.duplicates.changed]]".into())
     };
     if done.is_err() {
         // Only ever the link made above: the file it names has at least one more name.
@@ -223,4 +238,52 @@ fn swap(keep: &Path, target: &Path, key: super::files::FileKey) -> Result<(), St
         }
     }
     done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn a_target_replaced_after_the_comparison_survives() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let keep = dir.path().join("keep.bin");
+        let target = dir.path().join("target.bin");
+        fs::write(&keep, b"same").unwrap();
+        fs::write(&target, b"same").unwrap();
+        let keep_was = facts_at(&keep).unwrap();
+        // Held as `replace` does, so its file ID cannot be reused.
+        let (_held, target_was) = open(&target, Share::NoWrite).unwrap();
+
+        // Another program saves: a new file renamed over the old one, same size.
+        let new = dir.path().join("new.bin");
+        fs::write(&new, b"mine").unwrap();
+        fs::rename(&new, &target).unwrap();
+
+        let got = swap(&keep, &keep_was, &target, &target_was);
+        assert_eq!(got.unwrap_err(), "[[errors.duplicates.changed]]");
+        assert_eq!(fs::read(&target).unwrap(), b"mine");
+        assert_eq!(fs::read(&keep).unwrap(), b"same");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn a_keeper_replaced_after_the_comparison_leaves_the_target_alone() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let keep = dir.path().join("keep.bin");
+        let target = dir.path().join("target.bin");
+        fs::write(&keep, b"same").unwrap();
+        fs::write(&target, b"same").unwrap();
+        let (_held, keep_was) = open(&keep, Share::NoWrite).unwrap();
+        let target_was = facts_at(&target).unwrap();
+        let new = dir.path().join("new.bin");
+        fs::write(&new, b"mine").unwrap();
+        fs::rename(&new, &keep).unwrap();
+
+        assert!(swap(&keep, &keep_was, &target, &target_was).is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"same");
+        assert_eq!(fs::read(&keep).unwrap(), b"mine");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
 }
