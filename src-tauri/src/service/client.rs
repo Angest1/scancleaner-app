@@ -11,12 +11,15 @@ use crate::index::usn::{UsnEvent, UsnJournalInfo, UsnJournalReader};
 use crate::scanner::derived::DerivedBuildContext;
 use crate::scanner::model::{ScanEngineMode, ScanProgress, ScanTree};
 
-use super::pipe::{connect_client, PipeStream};
+use super::pipe::{connect_client, pipe_exists, PipeStream};
 use super::protocol::{
-    encode_frame, validate_request, ServiceRequest, ServiceResponse, MAX_RESPONSE_FRAME_BYTES,
-    PIPE_NAME, PROTOCOL_VERSION, SERVICE_NAME,
+    encode_frame, validate_request, ServiceRequest, ServiceResponse, LEGACY_PIPE_NAMES,
+    MAX_RESPONSE_FRAME_BYTES, PIPE_NAME, PROTOCOL_VERSION, SERVICE_NAME,
 };
 use super::security::{kernel_object_owner_sid, wide, SID_LOCAL_SYSTEM};
+
+/// The scan did not start because no service of this version answers.
+pub const UNAVAILABLE: &str = "[[errors.service.unavailable]]";
 
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(1_500);
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
@@ -157,6 +160,16 @@ pub fn ping_service() -> bool {
     )
 }
 
+/// A service of an older version is running: it listens on a pipe of an old version and nothing
+/// answers on the current one. The app does not talk to it; the user has to reinstall it.
+pub fn old_service_only(current_pipe: &str, legacy_pipes: &[&str]) -> bool {
+    legacy_pipes.iter().any(|p| pipe_exists(p)) && !pipe_exists(current_pipe)
+}
+
+pub fn outdated_service_running() -> bool {
+    old_service_only(PIPE_NAME, &LEGACY_PIPE_NAMES)
+}
+
 fn drive_letter_of(drive_root: &str) -> Result<char, String> {
     drive_root
         .chars()
@@ -177,7 +190,7 @@ where
 {
     let drive_letter = drive_letter_of(drive_root)?;
     if !ping_service() {
-        return Err("[[errors.service.unavailable]]".to_string());
+        return Err(UNAVAILABLE.to_string());
     }
 
     let start = Instant::now();

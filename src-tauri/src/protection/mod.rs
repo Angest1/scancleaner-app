@@ -16,6 +16,9 @@ use crate::dev_cleaner::resolver::expand_env_vars;
 use crate::scanner::model::ScanTree;
 use crate::storage::app_data_dir;
 
+mod ui;
+pub use ui::UiProtection;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ProtectionType {

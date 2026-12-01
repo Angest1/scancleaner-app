@@ -23,6 +23,8 @@ src-tauri/src/commands/mod.rs        comandos expuestos a la UI
 src-tauri/src/commands/scheduled.rs  comandos de limpieza programada e historial
 src-tauri/src/commands/preinstalled.rs  comandos de apps preinstaladas
 src-tauri/src/commands/gaming.rs     comandos del apartado Gaming
+src-tauri/src/commands/search.rs     comandos de la búsqueda (`cmd_search_*`) y su sesión (`SearchState`)
+src-tauri/src/search/                motor de búsqueda sobre el índice, exportación CSV y búsquedas guardadas
 src-tauri/src/gaming/catalog.json    tarjetas, pasos, accesos y fuentes
 src-tauri/src/gaming/hardware.rs     lecturas del sistema (DXGI, pantalla, energía, WMI)
 src-tauri/src/scheduled/session.rs   ejecución dentro de la app y autorreparación de tareas
@@ -76,6 +78,7 @@ package.json                         scripts y packageManager
 - `cmd_gaming_open` recibe el id de un ítem y una posición; el destino sale del catálogo compilado. `cmd_gaming_open_source` solo abre enlaces del catálogo.
 - `src-tauri/src/gaming/` solo lee: una prueba revisa su código y falla si usa APIs que escriben el registro, servicios o características. Un ítem nuevo lleva fuente oficial y build probado, o `enabled: false` con `TODO: verificar`.
 - Una lectura que falla es «desconocido», nunca un valor por defecto.
+- `cmd_search_run` solo busca: devuelve un resumen y deja las filas en `SearchState`; la UI las pide por páginas (`cmd_search_page`, máximo 2000). Una búsqueda nueva cancela la anterior (una consulta vacía también: así la UI para el motor al vaciar el texto o cerrar) y una página de una búsqueda vieja, o de un índice que la app ya soltó, se rechaza con `[[errors.search.expired]]`; cada fila lleva la identidad de su nodo y `cmd_search_export` fija las filas antes del diálogo. Las búsquedas guardadas viven en `AppSettings.saved_searches`, se cambian solo con `cmd_search_saved_*` y `cmd_save_app_settings` no se ha tocado.
 - `cmd_scheduled_*` cambia la configuración solo con `change()` (bloqueo, guardado y tareas en un paso; si las tareas fallan, se restaura). `tareaElevada` y `promovidaEn` no se aceptan desde la ventana.
 - Toda transición de ventana pasa por `background::transition`, que la saca del hilo principal: crear o destruir la ventana en él se bloquea.
 - El estado que deba sobrevivir a la bandeja vive en Rust. El webview se destruye y lo que haya en React se pierde; una pregunta o página pendiente se entrega con `cmd_background_take_request`.

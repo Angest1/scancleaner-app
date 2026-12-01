@@ -1,4 +1,5 @@
 import type { CloseAction, LowSpaceSettings } from "./ipcBackgroundTypes";
+import type { SavedSearch } from "./ipcSearchTypes";
 
 export type ScanEngineMode =
   | "mft_direct"
@@ -20,12 +21,22 @@ export interface AppSettings {
   minimizeToTray: boolean;
   keepIndexInBackground: boolean;
   lowSpace: LowSpaceSettings;
+  /** Only the search commands change them. */
+  savedSearches: SavedSearch[];
+}
+
+export interface ElevationStatus {
+  isElevated: boolean;
+  username: string;
 }
 
 export interface IndexingServiceStatus {
   installed: boolean;
   running: boolean;
   pipeReachable: boolean;
+  /** The running service is of an older version: the app does not use it until it is reinstalled. */
+  outdated: boolean;
+  pipeName: string;
   binaryPath: string;
 }
 

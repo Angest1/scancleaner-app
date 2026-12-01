@@ -5,6 +5,7 @@ import { AppSidebar } from "./components/AppSidebar";
 import { AppStatusBanners } from "./components/AppStatusBanners";
 import { CleanupModal } from "./components/CleanupModal";
 import { BackgroundPrompts } from "./components/background/BackgroundPrompts";
+import { useGlobalSearch } from "./components/search/SearchLayer";
 import { StartupSplash } from "./components/startup/StartupSplash";
 import { AmbientMesh } from "./components/ui/AmbientMesh";
 import { ToastOverlay } from "./components/ui/ToastOverlay";
@@ -144,6 +145,7 @@ export function App() {
     setSyncRevision((r) => r + 1);
     fetchDrives(includeNetwork);
   }, showToast);
+  const search = useGlobalSearch(boot, cleanup, syncRevision, showToast);
 
   const [manualRefreshing, setManualRefreshing] = useState(false);
 
@@ -242,6 +244,7 @@ export function App() {
             onManualSync={handleManualSync}
             onRelaunchAdmin={handleRelaunchAdmin}
             onToggleTheme={toggleTheme}
+            onOpenSearch={search.openSearch}
           />
 
           <div className="relative flex-1 min-w-0 flex flex-col h-full overflow-hidden">
@@ -258,6 +261,7 @@ export function App() {
               onManualSync={handleManualSync}
               onRelaunchAdmin={handleRelaunchAdmin}
               onToggleTheme={toggleTheme}
+              onOpenSearch={search.openSearch}
             />
 
             <main className="relative z-10 flex-1 overflow-auto [scrollbar-gutter:stable] px-4 py-5 sm:px-6 lg:px-8">
@@ -375,6 +379,8 @@ export function App() {
           </div>
 
           <ToastOverlay message={toastMsg} onDismiss={() => setToastMsg(null)} />
+
+          {search.element}
 
           {cleanup.activePlan && (
             <CleanupModal

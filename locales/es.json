@@ -626,6 +626,30 @@
       "unknownPage": "Página desconocida.",
       "unknownRun": "Ejecución desconocida."
     },
+    "search": {
+      "badExtension": "\"{ext}\" no es una extensión válida. Escríbela sin puntos, barras ni comodines, por ejemplo log.",
+      "badRegex": "La expresión regular no es válida. Detalle técnico (en inglés): {reason}",
+      "dateRange": "Las fechas no dejan ningún momento posible: revisa que el inicio sea anterior al final.",
+      "expired": "Los resultados están desactualizados. Vuelve a buscar.",
+      "exportFailed": "No se pudieron exportar los resultados: {e}",
+      "nameTooLong": "El nombre puede tener como máximo {max} caracteres.",
+      "regexEscape": "La expresión regular no es válida: hay una secuencia con barra invertida que no se reconoce.",
+      "regexRepeat": "La expresión regular no es válida: una repetición (* + ? o {}) no tiene nada delante que repetir.",
+      "regexTooBig": "La expresión regular es demasiado compleja. Hazla más corta o más simple.",
+      "regexUnclosedClass": "La expresión regular no es válida: falta cerrar un conjunto de caracteres abierto con [.",
+      "regexUnclosedGroup": "La expresión regular no es válida: hay un paréntesis abierto que no se cierra.",
+      "regexUnopenedGroup": "La expresión regular no es válida: hay un paréntesis de cierre sin su apertura.",
+      "regexUnsupported": "La expresión regular usa algo que no se admite: se dejan fuera las anticipaciones, los retrocesos y las referencias a grupos para que ninguna búsqueda se pueda colgar.",
+      "relativeAmount": "La cantidad de tiempo debe ser un número entero de al menos 1.",
+      "savedEmpty": "Define al menos un filtro antes de guardar la búsqueda.",
+      "savedName": "Ponle a la búsqueda un nombre de hasta {max} caracteres.",
+      "sizeRange": "El tamaño mínimo es mayor que el máximo.",
+      "textTooLong": "Un fragmento de ruta puede tener como máximo {max} caracteres.",
+      "tooManyExports": "Hay demasiadas exportaciones con el mismo nombre en esa carpeta. Elige otra carpeta.",
+      "tooManyItems": "Cada lista puede tener como máximo {max} elementos.",
+      "tooManySaved": "Puedes guardar hasta {max} búsquedas. Elimina alguna primero.",
+      "wildcardInContains": "Los nombres de Windows no pueden contener * ni ?. Cambia el modo a comodines para usarlos."
+    },
     "service": {
       "badDrive": "Letra de unidad inválida.",
       "badFrame": "Frame de respuesta inválido.",
@@ -1809,7 +1833,8 @@
       "accessDenied_one": "{drive}: {count} carpeta sin permiso de lectura (instala el servicio de indexación en Ajustes para lectura MFT completa).",
       "accessDenied_other": "{drive}: {count} carpetas sin permiso de lectura (instala el servicio de indexación en Ajustes para lectura MFT completa).",
       "fallbackUsed": "Escaneo completado con la ruta de respaldo (sin privilegios MFT). Puedes activar el servicio opcional en Ajustes para escaneos instantáneos.",
-      "oldSnapshots": "Algunos snapshots tienen más de 6 horas sin servicio MFT/USN: se refrescan suavemente en segundo plano."
+      "oldSnapshots": "Algunos snapshots tienen más de 6 horas sin servicio MFT/USN: se refrescan suavemente en segundo plano.",
+      "serviceOutdated": "El servicio de indexación instalado es de una versión anterior y no se usa. Reinstálalo desde Ajustes para recuperar los escaneos instantáneos."
     },
     "phase": {
       "categories": "Calculando categorías…",
@@ -2005,6 +2030,135 @@
       "staleElevated": "La tarea elevada de «{name}» no coincide con el perfil: vuelve a crearla (requiere administrador)."
     }
   },
+  "search": {
+    "action": {
+      "delete_one": "Eliminar {count} elemento",
+      "delete_other": "Eliminar {count} elementos",
+      "export": "Exportar selección",
+      "exportAll": "Exportar resultados",
+      "openLocation": "Abrir ubicación",
+      "protect": "Proteger"
+    },
+    "badge": {
+      "cloud": "Nube",
+      "compressed": "Comprimido",
+      "hidden": "Oculto",
+      "system": "Sistema"
+    },
+    "clearFilters": "Quitar filtros",
+    "col": {
+      "modified": "Modificado",
+      "name": "Nombre",
+      "path": "Ruta",
+      "size": "En disco"
+    },
+    "date": {
+      "amount": "Cantidad de tiempo",
+      "any": "Cualquier fecha",
+      "between": "Entre fechas",
+      "from": "Desde",
+      "older": "Hace más de",
+      "preset": {
+        "last24h": "Últimas 24 horas",
+        "last7d": "Últimos 7 días",
+        "older1y": "Hace más de 1 año"
+      },
+      "to": "Hasta",
+      "unit": "Unidad de tiempo",
+      "within": "En los últimos"
+    },
+    "empty": {
+      "noneHint": "Nada en el índice coincide. Prueba con menos filtros u otro nombre.",
+      "noneTitle": "Sin resultados",
+      "startHint": "Escribe un nombre o define un filtro. Los resultados aparecen mientras escribes.",
+      "startTitle": "Busca en todo el índice"
+    },
+    "filter": {
+      "allDrives": "Todas las unidades",
+      "categories": "Categorías",
+      "cloud": "En la nube",
+      "compressed": "Comprimido",
+      "date": "Tipo de filtro de fecha",
+      "drive": "Unidad",
+      "extensions": "Extensiones",
+      "extensionsHint": "log, tmp, jpg",
+      "hidden": "Ocultos",
+      "maxSize": "Máximo",
+      "minSize": "Mínimo",
+      "modified": "Fecha de modificación",
+      "pathExclude": "La ruta no contiene (una por línea)",
+      "pathHint": "node_modules o Descargas",
+      "pathInclude": "La ruta contiene (una por línea)",
+      "size": "Tamaño en disco",
+      "sizeInvalid": "Eso no es un tamaño: escribe un número como 10 o 2,5. El filtro no se aplica hasta entonces.",
+      "sizeUnit": "Unidad del tamaño: {limit}",
+      "system": "De sistema",
+      "type": "Tipo"
+    },
+    "filters": "Filtros",
+    "kind": {
+      "any": "Archivos y carpetas",
+      "file": "Archivos",
+      "folder": "Carpetas"
+    },
+    "mode": {
+      "contains": "Contiene",
+      "regex": "Expresión regular",
+      "wildcard": "Comodines (* ?)"
+    },
+    "modeLabel": "Cómo se compara el nombre",
+    "open": "Buscar archivos y carpetas",
+    "openLocationOf": "Abrir la ubicación de {name}",
+    "placeholder": "Buscar por nombre…",
+    "protectedFromSearch": "Protegida desde la búsqueda",
+    "protectedSkipped_one": "{count} ruta protegida no se tocará",
+    "protectedSkipped_other": "{count} rutas protegidas no se tocarán",
+    "results": "Resultados de la búsqueda",
+    "saved": {
+      "apply": "Aplicar la búsqueda {name}",
+      "confirm": "Guardar",
+      "delete": "Eliminar la búsqueda guardada {name}",
+      "empty": "Aún no hay búsquedas guardadas.",
+      "namePlaceholder": "Nombre de esta búsqueda",
+      "save": "Guardar esta búsqueda",
+      "title": "Búsquedas guardadas"
+    },
+    "searching": "Buscando…",
+    "selectAll": "Seleccionar todos los resultados",
+    "selectRow": "Seleccionar {name}",
+    "selected_one": "{count} seleccionado · {size}",
+    "selected_other": "{count} seleccionados · {size}",
+    "subtitle": "Búsqueda instantánea sobre el índice en memoria, con filtros.",
+    "summary_one": "{count} coincidencia · {size} en disco",
+    "summary_other": "{count} coincidencias · {size} en disco",
+    "title": "Búsqueda",
+    "toast": {
+      "exported": "Resultados exportados a {path}",
+      "protectLimit": "Selecciona como máximo {max} elementos para proteger de una vez. Una carpeta protegida ya cubre lo que hay dentro.",
+      "protected_one": "{count} ruta protegida.",
+      "protected_other": "{count} rutas protegidas."
+    },
+    "took": "en {time}",
+    "tri": {
+      "any": "Indiferente",
+      "no": "No",
+      "yes": "Sí"
+    },
+    "truncated": "Se muestran las primeras {shown} de {total} coincidencias. Acota la búsqueda para ver el resto.",
+    "unit": {
+      "days_one": "día",
+      "days_other": "días",
+      "hours_one": "hora",
+      "hours_other": "horas",
+      "months_one": "mes",
+      "months_other": "meses",
+      "weeks_one": "semana",
+      "weeks_other": "semanas",
+      "years_one": "año",
+      "years_other": "años"
+    },
+    "wildcardHint": "Usa * para cualquier texto y ? para un carácter. El nombre completo debe coincidir, por ejemplo *.log."
+  },
   "service": {
     "install": {
       "invalidArguments": "Argumentos de instalación no válidos.",
@@ -2035,6 +2189,9 @@
       "install": "Instalar servicio (1 UAC)",
       "installing": "Instalando…",
       "notInstalled": "No instalado",
+      "outdated": "Versión antigua",
+      "outdatedBody": "El servicio de indexación instalado es de una versión anterior y ScanCleaner no lo usa. Los escaneos funcionan sin él hasta que lo reinstales desde aquí (1 aviso de UAC).",
+      "reinstall": "Reinstalar servicio (1 UAC)",
       "security": "<b>Modelo de seguridad:</b> el servicio es estrictamente de <b>solo lectura de metadatos</b> (no posee ninguna operación de borrado ni escritura). El Named Pipe (<code>{pipe}</code>) restringe su ACL exclusivamente a <code>SYSTEM</code> y a tu SID de usuario.",
       "stopped": "Instalado (detenido)",
       "title": "Servicio de indexación MFT / USN (Opcional)",

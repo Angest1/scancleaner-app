@@ -626,6 +626,30 @@
       "unknownPage": "Unknown page.",
       "unknownRun": "Unknown run."
     },
+    "search": {
+      "badExtension": "\"{ext}\" is not a valid extension. Write it without dots, slashes or wildcards, for example log.",
+      "badRegex": "The regular expression is not valid. Technical detail: {reason}",
+      "dateRange": "The dates do not leave any possible moment: check that the start is before the end.",
+      "expired": "The results are out of date. Search again.",
+      "exportFailed": "The results could not be exported: {e}",
+      "nameTooLong": "The name can have at most {max} characters.",
+      "regexEscape": "The regular expression is not valid: a sequence that starts with a backslash is not recognized.",
+      "regexRepeat": "The regular expression is not valid: a repetition (* + ? or {}) has nothing before it to repeat.",
+      "regexTooBig": "The regular expression is too complex. Make it shorter or simpler.",
+      "regexUnclosedClass": "The regular expression is not valid: a character class opened with [ is not closed.",
+      "regexUnclosedGroup": "The regular expression is not valid: a parenthesis is opened and never closed.",
+      "regexUnopenedGroup": "The regular expression is not valid: a closing parenthesis has no opening one.",
+      "regexUnsupported": "The regular expression uses something that is not supported: lookahead, lookbehind and backreferences are left out so that no search can hang.",
+      "relativeAmount": "The amount of time has to be a whole number of at least 1.",
+      "savedEmpty": "Set at least one filter before saving the search.",
+      "savedName": "Give the search a name of up to {max} characters.",
+      "sizeRange": "The minimum size is larger than the maximum.",
+      "textTooLong": "A path fragment can have at most {max} characters.",
+      "tooManyExports": "There are too many exports with the same name in that folder. Choose another folder.",
+      "tooManyItems": "Each list can have at most {max} entries.",
+      "tooManySaved": "You can keep up to {max} saved searches. Delete one first.",
+      "wildcardInContains": "Names in Windows cannot hold * or ?. Switch the mode to wildcards to use them."
+    },
     "service": {
       "badDrive": "Invalid drive letter.",
       "badFrame": "Invalid answer frame.",
@@ -1809,7 +1833,8 @@
       "accessDenied_one": "{drive}: {count} folder without read permission (install the indexing service in Settings for full MFT reading).",
       "accessDenied_other": "{drive}: {count} folders without read permission (install the indexing service in Settings for full MFT reading).",
       "fallbackUsed": "Scan completed with the fallback method (no MFT privileges). You can turn on the optional service in Settings for instant scans.",
-      "oldSnapshots": "Some snapshots are more than 6 hours old and the MFT/USN service is not available: they are refreshed gently in the background."
+      "oldSnapshots": "Some snapshots are more than 6 hours old and the MFT/USN service is not available: they are refreshed gently in the background.",
+      "serviceOutdated": "The installed indexing service is from an older version and is not used. Reinstall it from Settings to get instant scans again."
     },
     "phase": {
       "categories": "Computing categories…",
@@ -2005,6 +2030,135 @@
       "staleElevated": "The elevated task of “{name}” does not match the profile: create it again (requires administrator)."
     }
   },
+  "search": {
+    "action": {
+      "delete_one": "Delete {count} item",
+      "delete_other": "Delete {count} items",
+      "export": "Export selection",
+      "exportAll": "Export results",
+      "openLocation": "Open location",
+      "protect": "Protect"
+    },
+    "badge": {
+      "cloud": "Cloud",
+      "compressed": "Compressed",
+      "hidden": "Hidden",
+      "system": "System"
+    },
+    "clearFilters": "Clear filters",
+    "col": {
+      "modified": "Modified",
+      "name": "Name",
+      "path": "Path",
+      "size": "On disk"
+    },
+    "date": {
+      "amount": "Amount of time",
+      "any": "Any time",
+      "between": "Between dates",
+      "from": "From",
+      "older": "More than",
+      "preset": {
+        "last24h": "Last 24 hours",
+        "last7d": "Last 7 days",
+        "older1y": "More than 1 year ago"
+      },
+      "to": "Until",
+      "unit": "Unit of time",
+      "within": "In the last"
+    },
+    "empty": {
+      "noneHint": "Nothing in the index matches. Try fewer filters or another name.",
+      "noneTitle": "No results",
+      "startHint": "Type a name or set a filter. Results appear as you type.",
+      "startTitle": "Search the whole index"
+    },
+    "filter": {
+      "allDrives": "All drives",
+      "categories": "Categories",
+      "cloud": "In the cloud",
+      "compressed": "Compressed",
+      "date": "Kind of date filter",
+      "drive": "Drive",
+      "extensions": "Extensions",
+      "extensionsHint": "log, tmp, jpg",
+      "hidden": "Hidden",
+      "maxSize": "At most",
+      "minSize": "At least",
+      "modified": "Date modified",
+      "pathExclude": "Path does not contain (one per line)",
+      "pathHint": "node_modules or Downloads",
+      "pathInclude": "Path contains (one per line)",
+      "size": "Size on disk",
+      "sizeInvalid": "That is not a size: write a number such as 10 or 2.5. The filter is not applied until then.",
+      "sizeUnit": "Unit of the size: {limit}",
+      "system": "System",
+      "type": "Type"
+    },
+    "filters": "Filters",
+    "kind": {
+      "any": "Files and folders",
+      "file": "Files",
+      "folder": "Folders"
+    },
+    "mode": {
+      "contains": "Contains",
+      "regex": "Regular expression",
+      "wildcard": "Wildcards (* ?)"
+    },
+    "modeLabel": "How the name is matched",
+    "open": "Search files and folders",
+    "openLocationOf": "Open the location of {name}",
+    "placeholder": "Search by name…",
+    "protectedFromSearch": "Protected from the search",
+    "protectedSkipped_one": "{count} protected path will not be touched",
+    "protectedSkipped_other": "{count} protected paths will not be touched",
+    "results": "Search results",
+    "saved": {
+      "apply": "Apply the search {name}",
+      "confirm": "Save",
+      "delete": "Delete the saved search {name}",
+      "empty": "No saved searches yet.",
+      "namePlaceholder": "Name for this search",
+      "save": "Save this search",
+      "title": "Saved searches"
+    },
+    "searching": "Searching…",
+    "selectAll": "Select all results",
+    "selectRow": "Select {name}",
+    "selected_one": "{count} selected · {size}",
+    "selected_other": "{count} selected · {size}",
+    "subtitle": "Instant search over the index in memory, with filters.",
+    "summary_one": "{count} match · {size} on disk",
+    "summary_other": "{count} matches · {size} on disk",
+    "title": "Search",
+    "toast": {
+      "exported": "Results exported to {path}",
+      "protectLimit": "Select at most {max} items to protect at once. A protected folder already covers what is inside it.",
+      "protected_one": "{count} path protected.",
+      "protected_other": "{count} paths protected."
+    },
+    "took": "in {time}",
+    "tri": {
+      "any": "Either",
+      "no": "No",
+      "yes": "Yes"
+    },
+    "truncated": "Showing the first {shown} of {total} matches. Narrow the search to see the rest.",
+    "unit": {
+      "days_one": "day",
+      "days_other": "days",
+      "hours_one": "hour",
+      "hours_other": "hours",
+      "months_one": "month",
+      "months_other": "months",
+      "weeks_one": "week",
+      "weeks_other": "weeks",
+      "years_one": "year",
+      "years_other": "years"
+    },
+    "wildcardHint": "Use * for any text and ? for one character. The whole name has to match, for example *.log."
+  },
   "service": {
     "install": {
       "invalidArguments": "Invalid installation arguments.",
@@ -2035,6 +2189,9 @@
       "install": "Install service (1 UAC)",
       "installing": "Installing…",
       "notInstalled": "Not installed",
+      "outdated": "Outdated version",
+      "outdatedBody": "The installed indexing service is from an older version and ScanCleaner is not using it. Scans run without it until you reinstall it from here (1 UAC prompt).",
+      "reinstall": "Reinstall service (1 UAC)",
       "security": "<b>Security model:</b> the service is strictly <b>metadata read-only</b> (it has no delete or write operation). The named pipe (<code>{pipe}</code>) restricts its ACL to <code>SYSTEM</code> and your user SID only.",
       "stopped": "Installed (stopped)",
       "title": "MFT / USN indexing service (optional)",

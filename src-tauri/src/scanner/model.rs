@@ -178,6 +178,30 @@ bitflags! {
         const PENDING_TRASH       = 1 << 9;
         const OPTIMISTIC_HIDDEN   = 1 << 10;
         const TOMBSTONE           = 1 << 11;
+        /// `FILE_ATTRIBUTE_HIDDEN` of the file or folder.
+        const HIDDEN              = 1 << 12;
+        /// `FILE_ATTRIBUTE_SYSTEM` of the file or folder.
+        const SYSTEM              = 1 << 13;
+    }
+}
+
+impl NodeFlags {
+    /// The bits that mirror an attribute of the file system and nothing else.
+    pub const ATTRIBUTES: NodeFlags = NodeFlags::HIDDEN.union(NodeFlags::SYSTEM);
+
+    /// Hidden and system bits of a Windows `dwFileAttributes` value.
+    #[inline]
+    pub fn from_win_attributes(attrs: u32) -> NodeFlags {
+        const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+        const FILE_ATTRIBUTE_SYSTEM: u32 = 0x4;
+        let mut flags = NodeFlags::empty();
+        if attrs & FILE_ATTRIBUTE_HIDDEN != 0 {
+            flags |= NodeFlags::HIDDEN;
+        }
+        if attrs & FILE_ATTRIBUTE_SYSTEM != 0 {
+            flags |= NodeFlags::SYSTEM;
+        }
+        flags
     }
 }
 
@@ -397,6 +421,14 @@ impl ScanTree {
     #[inline]
     pub fn flags_of(&self, id: NodeId) -> NodeFlags {
         NodeFlags::from_bits_truncate(self.flags[id as usize])
+    }
+
+    /// Keeps the hidden and system bits of a node equal to the attributes just read.
+    #[inline]
+    pub fn set_attribute_flags(&mut self, id: NodeId, attrs: u32) {
+        let slot = &mut self.flags[id as usize];
+        *slot =
+            (*slot & !NodeFlags::ATTRIBUTES.bits()) | NodeFlags::from_win_attributes(attrs).bits();
     }
 
     #[inline]
@@ -1344,6 +1376,16 @@ impl ScanTree {
 
     /// Ensures intermediate directory nodes exist for `rel_components` under root, returning parent id.
     pub fn ensure_dir_path(&mut self, target_dir: &Path) -> Option<NodeId> {
+        self.ensure_dir_path_with(target_dir, &|_| 0)
+    }
+
+    /// Like `ensure_dir_path`; `attributes_of` gives the Windows attributes of each folder it has
+    /// to create, so a hidden or system folder is not added as an ordinary one.
+    pub fn ensure_dir_path_with(
+        &mut self,
+        target_dir: &Path,
+        attributes_of: &dyn Fn(&Path) -> u32,
+    ) -> Option<NodeId> {
         let root_str = self.root_path.to_string_lossy().to_ascii_lowercase();
         let target_str = target_dir.to_string_lossy().to_ascii_lowercase();
         let root_trimmed = root_str.trim_end_matches('\\');
@@ -1362,7 +1404,10 @@ impl ScanTree {
             .unwrap_or("")
             .trim_start_matches('\\');
         let mut current = 0u32;
+        let root_part = orig_trimmed.get(..root_trimmed.len()).unwrap_or("");
+        let mut path = PathBuf::from(format!("{root_part}\\"));
         for seg in rel.split('\\').filter(|s| !s.is_empty()) {
+            path.push(seg);
             let mut found = None;
             for child in self.children_iter(current) {
                 if self.node_name(child).eq_ignore_ascii_case(seg) {
@@ -1373,7 +1418,8 @@ impl ScanTree {
             if let Some(id) = found {
                 current = id;
             } else {
-                current = self.add_child(current, seg, NodeKind::Dir, 0, 0, 0, NodeFlags::empty());
+                let flags = NodeFlags::from_win_attributes(attributes_of(&path));
+                current = self.add_child(current, seg, NodeKind::Dir, 0, 0, 0, flags);
                 self.stats.total_dirs += 1;
             }
         }

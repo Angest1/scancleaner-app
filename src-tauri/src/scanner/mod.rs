@@ -89,14 +89,24 @@ where
                     ));
                 }
             }
-        } else if let Ok(tree) = crate::service::client::try_scan_volume_via_service(
-            &volume_root,
-            volume_serial,
-            options.include_ads,
-            &ctx,
-            &on_progress,
-        ) {
-            return tree;
+        } else {
+            match crate::service::client::try_scan_volume_via_service(
+                &volume_root,
+                volume_serial,
+                options.include_ads,
+                &ctx,
+                &on_progress,
+            ) {
+                Ok(tree) => return tree,
+                // No service is the normal case; anything else (a snapshot of another version,
+                // a broken answer) is a reason the user may need to know when the scan is slow.
+                Err(e) if e != crate::service::client::UNAVAILABLE => {
+                    crate::diagnostics::log_warn(&format!(
+                        "Service scan fallback for {volume_root}: {e}"
+                    ));
+                }
+                Err(_) => {}
+            }
         }
     }
 

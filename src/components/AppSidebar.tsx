@@ -8,6 +8,7 @@ import {
   PackageMinus,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -66,6 +67,7 @@ interface AppSidebarProps {
   onManualSync: () => void;
   onRelaunchAdmin: () => void;
   onToggleTheme: () => void;
+  onOpenSearch: () => void;
 }
 
 /**
@@ -85,6 +87,7 @@ export function AppSidebar({
   onManualSync,
   onRelaunchAdmin,
   onToggleTheme,
+  onOpenSearch,
 }: AppSidebarProps) {
   const { t } = useTranslation();
   const navRef = useRef<HTMLElement>(null);
@@ -144,6 +147,29 @@ export function AppSidebar({
             )}
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          title={t("search.open")}
+          aria-label={collapsed ? t("search.open") : undefined}
+          aria-keyshortcuts="Control+F"
+          className={`flex items-center shrink-0 rounded-[9px] bg-elevated/70 border border-border-default text-fg-secondary hover:text-fg-primary hover:border-border-strong cursor-pointer transition-[background-color,color,border-color,transform] duration-140 active:scale-[0.97] ${
+            collapsed
+              ? "w-9 h-9 2xl:w-[48px] 2xl:h-[48px] justify-center self-center"
+              : "w-full h-9 2xl:h-[42px] gap-2.5 px-2.5"
+          }`}
+        >
+          <Search size={15} className="shrink-0 2xl:size-[18px]" aria-hidden="true" />
+          {!collapsed && (
+            <>
+              <span className="sc-appear flex-1 truncate text-left text-[12.5px] 2xl:text-[14px] font-medium">
+                {t("search.open")}
+              </span>
+              <kbd className="mono text-[10.5px] text-fg-muted">Ctrl+F</kbd>
+            </>
+          )}
+        </button>
 
         {/* Grouped navigation links */}
         <nav

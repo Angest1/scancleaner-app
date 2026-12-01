@@ -46,6 +46,8 @@ uuid = { version = "1", features = ["v4"] }
 lz4_flex = "0.11"
 memmap2 = "0.9"
 crc32fast = "1"
+# Regex mode of the search. Already locked through tauri-utils; only the features the search needs.
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl"] }
 
 [dependencies.windows]
 version = "0.58"

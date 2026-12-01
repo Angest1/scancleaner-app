@@ -13,4 +13,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   minimizeToTray: false,
   keepIndexInBackground: true,
   lowSpace: { general: { enabled: true, percent: 10, gb: 20 }, drives: {} },
+  savedSearches: [],
 };

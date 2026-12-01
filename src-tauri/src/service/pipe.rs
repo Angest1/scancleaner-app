@@ -3,8 +3,8 @@
 use std::time::{Duration, Instant};
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{
-    ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, HANDLE,
-    INVALID_HANDLE_VALUE, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    GetLastError, ERROR_FILE_NOT_FOUND, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_BUSY,
+    ERROR_PIPE_CONNECTED, HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, ReadFile, WriteFile, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED,
@@ -270,6 +270,16 @@ pub fn create_server_instance<'a>(
 }
 
 /// Opens the client end. The server may identify the caller, never impersonate it.
+/// True if a server listens on `pipe_name`. It only asks Windows; it never connects, so what is
+/// behind the name does not see a client.
+pub fn pipe_exists(pipe_name: &str) -> bool {
+    let name_w = wide(pipe_name);
+    unsafe {
+        WaitNamedPipeW(PCWSTR(name_w.as_ptr()), 1).as_bool()
+            || GetLastError() != ERROR_FILE_NOT_FOUND
+    }
+}
+
 pub fn connect_client(pipe_name: &str, timeout: Duration) -> Result<PipeStream<'static>, String> {
     let name_w = wide(pipe_name);
     let deadline = Instant::now() + timeout;

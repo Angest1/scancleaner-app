@@ -8,18 +8,20 @@ use scancleaner_lib::index::snapshot::{
     encode_volume_snapshot, load_volume_snapshot_from_bytes, save_volume_snapshot,
 };
 use scancleaner_lib::scanner::model::{FileSystemType, ScanTree};
-use scancleaner_lib::service::client::{exchange, exchange_scan, verify_server};
+use scancleaner_lib::service::client::{exchange, exchange_scan, old_service_only, verify_server};
 use scancleaner_lib::service::pipe::{
-    connect_client, create_server_instance, PipeError, PipeStream, StopSignal,
+    connect_client, create_server_instance, pipe_exists, PipeError, PipeStream, StopSignal,
 };
 use scancleaner_lib::service::protocol::{
-    build_pipe_sddl, encode_frame, ServiceRequest, ServiceResponse, MAX_REQUEST_FRAME_BYTES,
-    PIPE_CLIENT_ACCESS, PROTOCOL_VERSION,
+    build_pipe_sddl, encode_frame, ServiceRequest, ServiceResponse, LEGACY_PIPE_NAMES,
+    MAX_REQUEST_FRAME_BYTES, PIPE_CLIENT_ACCESS, PIPE_NAME, PROTOCOL_VERSION,
 };
 use scancleaner_lib::service::security::current_user_sid_string;
 use scancleaner_lib::service::server::{
     run_pipe_server, AuditEvent, PipeServerConfig, MAX_CLIENTS,
 };
+
+const PIPE_PREFIX: &str = "\\\\.\\pipe\\";
 
 const CONNECT: Duration = Duration::from_secs(2);
 
@@ -378,4 +380,43 @@ fn manual_installed_service_works_end_to_end() {
     assert!(next > before.next_usn);
     assert!(events.iter().any(|e| e.file_name == name));
     assert!(ping_service());
+}
+
+/// The pipe carries the version, so a service of another version is never spoken to.
+#[test]
+fn the_pipe_name_carries_the_protocol_version_and_the_old_ones_are_only_looked_at() {
+    assert_eq!(
+        PIPE_NAME,
+        format!(r"{}ScanCleanerIndexSvc_v{PROTOCOL_VERSION}", PIPE_PREFIX)
+    );
+    assert!(!LEGACY_PIPE_NAMES.contains(&PIPE_NAME));
+}
+
+/// A service of an older version listens on its own pipe: the app sees it, does not use it and
+/// says it has to be reinstalled. Nothing here touches the service of the machine.
+#[test]
+fn an_old_service_is_noticed_without_being_spoken_to() {
+    let sid = current_user_sid_string().unwrap();
+    let (old, current) = (test_config(&sid), test_config(&sid));
+    let legacy = [old.pipe_name.as_str()];
+
+    assert!(!pipe_exists(&old.pipe_name));
+    assert!(
+        !old_service_only(&current.pipe_name, &legacy),
+        "nothing runs"
+    );
+    let events = with_server(&old, || {
+        assert!(pipe_exists(&old.pipe_name));
+        assert!(old_service_only(&current.pipe_name, &legacy));
+        with_server(&current, || {
+            assert!(
+                !old_service_only(&current.pipe_name, &legacy),
+                "once the current one answers, the old one does not matter"
+            );
+            assert_ping_works(&current);
+        });
+    });
+    // The look at the old pipe does not count as a client: it never connected.
+    assert!(events.is_empty(), "{events:?}");
+    assert!(!pipe_exists(&old.pipe_name), "gone once it stops");
 }
