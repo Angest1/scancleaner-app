@@ -1855,7 +1855,8 @@
     "noPreview": "There is no preview for this type. These are its properties.",
     "imageAlt": "Preview of {name}",
     "thumbnailAlt": "Thumbnail of {name}",
-    "pdfHint": "PDF files are not drawn here. Windows thumbnail and properties:",
+    "pdfHint": "The first page could not be drawn. Windows thumbnail and properties:",
+    "pdfPageAlt": "First page of {name}",
     "mediaHint": "Details from Windows:",
     "prop": {
       "path": "Path",

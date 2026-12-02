@@ -4,6 +4,7 @@
 //! asks Windows to, and never for a program or a script.
 
 mod image;
+mod pdf;
 mod shell;
 mod text;
 
@@ -528,7 +529,25 @@ pub fn preview(path: &Path, stale: &dyn Fn() -> bool) -> Result<Preview, String>
     }
     if head.starts_with(b"%PDF") {
         out.kind = Kind::Pdf;
-        drop(file);
+        // The first page, drawn from the bytes of this handle, within the limits of an image.
+        if facts.size <= IMAGE_MAX_BYTES && !stale() {
+            let bytes = file
+                .seek(SeekFrom::Start(0))
+                .map_err(|e| e.to_string())
+                .and_then(|_| read_up_to(&mut file, IMAGE_MAX_BYTES as usize + 1));
+            drop(file);
+            if let Some(page) = bytes
+                .ok()
+                .filter(|b| b.len() as u64 <= IMAGE_MAX_BYTES)
+                .and_then(pdf::first_page)
+            {
+                out.image = Some(data_url("image/png", &page.png));
+                out.width = Some(page.width);
+                out.height = Some(page.height);
+                return Ok(out);
+            }
+        }
+        // Otherwise the thumbnail and the properties, as before.
         if !stale() {
             out.thumbnail = shell::thumbnail(path);
         }

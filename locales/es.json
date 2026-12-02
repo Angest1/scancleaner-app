@@ -1855,7 +1855,8 @@
     "noPreview": "No hay vista previa de este tipo. Estas son sus propiedades.",
     "imageAlt": "Vista previa de {name}",
     "thumbnailAlt": "Miniatura de {name}",
-    "pdfHint": "Los PDF no se dibujan aquí. Miniatura y propiedades de Windows:",
+    "pdfHint": "No se pudo dibujar la primera página. Miniatura y propiedades de Windows:",
+    "pdfPageAlt": "Primera página de {name}",
     "mediaHint": "Datos de Windows:",
     "prop": {
       "path": "Ruta",
