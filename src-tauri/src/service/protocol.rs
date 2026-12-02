@@ -4,8 +4,13 @@ use crate::index::usn::{UsnEvent, UsnJournalInfo};
 
 pub const SERVICE_NAME: &str = "ScanCleanerIndexService";
 pub const SERVICE_DISPLAY_NAME: &str = "ScanCleaner MFT/USN Read-Only Indexer";
-pub const PIPE_NAME: &str = r"\\.\pipe\ScanCleanerIndexSvc_v3";
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PIPE_NAME: &str = r"\\.\pipe\ScanCleanerIndexSvc_v4";
+/// Version 4: the snapshot the service sends is `SNAPSHOT_VERSION` 2 (hidden and system flags).
+/// A service of an older version listens on another pipe and is never spoken to.
+pub const PROTOCOL_VERSION: u32 = 4;
+/// Pipes of the versions this app no longer speaks. Only their existence is looked at, to tell
+/// the user that the installed service is old; nothing is ever sent to them.
+pub const LEGACY_PIPE_NAMES: [&str; 1] = [r"\\.\pipe\ScanCleanerIndexSvc_v3"];
 pub const MAX_REQUEST_FRAME_BYTES: usize = 4096;
 pub const MAX_RESPONSE_FRAME_BYTES: usize = 128 * 1024 * 1024; // 128 MB max compressed snapshot
 

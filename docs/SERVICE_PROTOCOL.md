@@ -25,7 +25,7 @@ Si el servicio **no** está instalado, no responde, no se puede verificar o es d
 
 ## 2. Seguridad del Named Pipe y garantías de solo lectura
 
-- **Nombre del pipe:** `\\.\pipe\ScanCleanerIndexSvc_v3`. La primera instancia se crea en exclusiva (`FILE_FLAG_FIRST_PIPE_INSTANCE`) y siempre hay una instancia a la escucha, así que el nombre nunca queda libre mientras el servicio corre.
+- **Nombre del pipe:** `\\.\pipe\ScanCleanerIndexSvc_v4` (el número es `PROTOCOL_VERSION`). La primera instancia se crea en exclusiva (`FILE_FLAG_FIRST_PIPE_INSTANCE`) y siempre hay una instancia a la escucha, así que el nombre nunca queda libre mientras el servicio corre.
 - **ACL estricta (SDDL):**
   ```text
   O:SYG:SYD:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;0x0012019b;;;<USER_SID>)
@@ -44,7 +44,9 @@ Si el servicio **no** está instalado, no responde, no se puede verificar o es d
 
 ---
 
-## 3. Especificación de mensajes (`PROTOCOL_VERSION = 3`)
+## 3. Especificación de mensajes (`PROTOCOL_VERSION = 4`)
+
+La versión 4 no cambia los mensajes: el snapshot que envía `scan_mft` pasa a ser el formato 2 (`docs/INDEX_FORMAT.md`, con los atributos oculto y sistema). Como el nombre del pipe lleva la versión, un servicio instalado de la versión 3 sigue escuchando en `ScanCleanerIndexSvc_v3` y la app **no le envía nada**: no cuenta como activo (`ping_service` es falso, no se usa para escanear ni para leer el USN) y no provoca reescaneos completos adicionales, porque la app se comporta como si no hubiera servicio. Solo comprueba que esa tubería existe (`WaitNamedPipeW`, sin conectar) para avisar: `IndexingServiceStatus.outdated` activa en Ajustes la etiqueta «Versión antigua» y el botón «Reinstalar servicio» (1 UAC), y el escaneo inicial añade la nota `scan.note.serviceOutdated`. Instalar y desinstalar desde Ajustes funcionan igual con el servicio antiguo presente porque solo usan el SCM, no el pipe. Si el servicio actual envía un snapshot de una versión que la app no entiende, el error se escribe en el registro de diagnóstico y el escaneo cae a la ruta de respaldo.
 
 ### Solicitudes (`ServiceRequest`)
 

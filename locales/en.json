@@ -159,6 +159,50 @@
       "video": "Videos"
     }
   },
+  "changes": {
+    "approximate": "The history does not go back that far: comparing with the oldest snapshot ({date}).",
+    "categories": "By category",
+    "chart": {
+      "cleanup": "Before a cleanup",
+      "daily": "Daily snapshot",
+      "label": "Used space of {drive} over time",
+      "point": "{date}: {size}",
+      "title": "Used space over time"
+    },
+    "col": {
+      "before": "Before",
+      "change": "Change",
+      "folder": "Folder",
+      "now": "Now"
+    },
+    "compareWith": "Compare with",
+    "date": "Date",
+    "dateOption": "A date",
+    "drive": "Drive",
+    "empty": {
+      "description": "ScanCleaner saves a light snapshot of each drive once a day while it is open. Come back tomorrow to see what grew.",
+      "title": "Not enough history yet"
+    },
+    "gone": "Gone",
+    "goneHint": "Not in the newer snapshot: deleted, renamed or just under the size threshold.",
+    "grew": "Grew the most",
+    "loadError": "Could not read the history.",
+    "new": "New",
+    "newHint": "Not in the earlier snapshot: new, renamed or just over the size threshold.",
+    "noneGrew": "No folder grew.",
+    "noneShrank": "No folder shrank.",
+    "open": "Show {path} in the treemap",
+    "range": "From {from} to {to}",
+    "shrank": "Shrank the most",
+    "since": {
+      "days30": "30 days ago",
+      "days7": "7 days ago",
+      "yesterday": "Yesterday"
+    },
+    "subtitle": "What grew since the last time you looked.",
+    "title": "Changes",
+    "usedDelta": "Used space"
+  },
   "charts": {
     "empty": "Not enough data for a chart."
   },
@@ -246,6 +290,68 @@
       "browserOpen": "{browser} is open; close it to free every file.",
       "needsAdmin": "Requires administrator permissions.",
       "permanent": "PERMANENT deletion selected: the files cannot be recovered from the Recycle Bin."
+    }
+  },
+  "cli": {
+    "help": "ScanCleaner on the command line\n\nUsage:\n  ScanCleaner.exe scan <drive|folder> [--export <file.csv|file.json>] [--min-size <size>] [--top <N>] [--depth <N>] [--json]\n  ScanCleaner.exe duplicates <folder> [--min-size <size>] [--export <file.csv|file.json>] [--json]\n  ScanCleaner.exe clean --profile <id> [--dry-run] [--yes] [--json]\n  ScanCleaner.exe --version\n  ScanCleaner.exe --help\n\nOptions:\n  --export <file>   Writes the result as CSV (.csv, opens in Excel) or JSON (.json). Never replaces a file.\n  --min-size <size> Ignores what is smaller: 4096, 500KB, 1.5GB (units of 1024).\n  --top <N>         Shows only the N biggest entries (20 by default on screen, all in a file).\n  --depth <N>       Levels to list under the folder, 1 to 64 (1 by default).\n  --profile <id>    Profile of the scheduled cleanup.\n  --dry-run         Only lists what would be deleted. Always wins over --yes.\n  --yes             Without it, clean never deletes anything.\n  --json            Prints the result as JSON on the standard output.\n\nExit codes: 0 done, 1 error, 2 partial or not completed, 3 invalid arguments.\nMore in docs/CLI.md.",
+    "exported": "Written: {path}",
+    "source": {
+      "index": "saved index",
+      "scan": "scan"
+    },
+    "scan": {
+      "summary_one": "{path}: {size} ({allocated} on disk), {count} file [{source}]",
+      "summary_other": "{path}: {size} ({allocated} on disk), {count} files [{source}]",
+      "denied_one": "Partial result: {count} folder could not be read.",
+      "denied_other": "Partial result: {count} folders could not be read."
+    },
+    "duplicates": {
+      "summary_one": "{count} group of duplicates, {wasted} wasted",
+      "summary_other": "{count} groups of duplicates, {wasted} wasted",
+      "group_one": "Group {id}: {size} each, {count} copy",
+      "group_other": "Group {id}: {size} each, {count} copies",
+      "unreadable_one": "Partial result: {count} file could not be read.",
+      "unreadable_other": "Partial result: {count} files could not be read."
+    },
+    "clean": {
+      "noDrive": "The profile would not run now: no drive meets its conditions.",
+      "nothingDeleted": "Nothing was deleted. Add --yes to run it.",
+      "result": "\"{profile}\": {outcome}",
+      "outcome": {
+        "exito": "done",
+        "parcial": "partially done",
+        "error": "failed",
+        "omitida": "not run (another run is in progress or its conditions were not met)",
+        "pospuesta": "postponed (a game is running)"
+      },
+      "dryRun_one": "Dry run of \"{profile}\": {size} in {count} item.",
+      "dryRun_other": "Dry run of \"{profile}\": {size} in {count} items.",
+      "freed_one": "Freed {size}; {count} item deleted, {failed} failed.",
+      "freed_other": "Freed {size}; {count} items deleted, {failed} failed."
+    },
+    "error": {
+      "seeHelp": "Run with --help to see the usage.",
+      "repeated": "The option {option} is given more than once.",
+      "noValue": "The option {option} takes no value.",
+      "missingValue": "The option {option} needs a value.",
+      "unknownOption": "Unknown option: {option}",
+      "unknownCommand": "Unknown command: {command}",
+      "invalidValue": "Invalid value for {option}: {value}",
+      "missingArgument": "Missing argument: {what}",
+      "unexpected": "Unexpected argument: {word}",
+      "invalidPath": "Invalid path: {path}",
+      "notLocal": "Only local drives and folders are accepted, without \"..\" or special syntax: {path}",
+      "noDrive": "The drive {drive} is not available.",
+      "notFolder": "It is not a folder: {path}",
+      "isLink": "A link to another place is not accepted: {path}",
+      "exportExtension": "The file to export must end in .csv or .json: {path}",
+      "exportFolder": "The folder of the file to export does not exist: {path}",
+      "exportExists": "The file already exists and is never replaced: {path}",
+      "cancelled": "The search was cancelled.",
+      "invalidProfile": "Invalid profile id: {profile}",
+      "unknownProfile": "There is no profile with the id {profile}.",
+      "badProfile": "The profile {profile} is not valid: {reason}",
+      "profileInactive": "The profile {profile} is off or paused, or the scheduled cleanup is disabled. Turn it on in the app, or use --dry-run."
     }
   },
   "common": {
@@ -432,6 +538,139 @@
     "total": "Total: {size} ({percent})",
     "used": "Used:"
   },
+  "duplicates": {
+    "title": "Duplicates",
+    "subtitle": "Finds files with the same content, whatever their name. At least one copy of each group always stays.",
+    "scope": "Where to look",
+    "addFolder": "Add folder",
+    "removeFolder": "Remove {path}",
+    "minSize": "Minimum size",
+    "scan": "Find duplicates",
+    "stop": "Stop",
+    "stage": {
+      "index": "Grouping files by size",
+      "partial": "Comparing parts of the files",
+      "full": "Comparing the whole content"
+    },
+    "verifying": "Checking that the copies are still identical",
+    "none": "No duplicates",
+    "noneHint": "There are no files with the same content in what you chose.",
+    "summary_one": "{count} group · {size} in repeated copies.",
+    "summary_other": "{count} groups · {size} in repeated copies.",
+    "truncated": "Showing the {shown} that waste the most.",
+    "unreadable_one": "{count} file could not be read.",
+    "unreadable_other": "{count} files could not be read.",
+    "export": "Export to CSV",
+    "exported": "Exported to {path}",
+    "copies_one": "{count} copy",
+    "copies_other": "{count} copies",
+    "each": "{size} each",
+    "wasted": "{size} wasted",
+    "select": "Select {path}",
+    "lastCopy": "At least one copy of the group has to stay.",
+    "links_one": "{count} name",
+    "links_other": "{count} names",
+    "linksHint": "This file has other names on the disk (hard links). Deleting only this one frees no space.",
+    "keep": {
+      "title": "Keep:",
+      "newest": "The newest",
+      "oldest": "The oldest",
+      "shortest": "The shortest path",
+      "folder": "Those in a folder…"
+    },
+    "selected_one": "{count} copy selected · {size}",
+    "selected_other": "{count} copies selected · {size}",
+    "delete": "Delete selected",
+    "hardlink": {
+      "action": "Replace with hard links",
+      "hint": "Advanced: the copies become names of one single file.",
+      "title": "Replace with hard links",
+      "warning": "Editing one copy will change all of them. They will also share dates and permissions, and the replaced copies do not go to the Recycle Bin.",
+      "summary_one": "{count} copy will become another name of the one that stays · {size}",
+      "summary_other": "{count} copies will become other names of the ones that stay · {size}",
+      "understood": "I understand that editing one copy will change all of them",
+      "confirm": "Replace",
+      "running": "Replacing…",
+      "done_one": "{count} copy replaced · {size}",
+      "done_other": "{count} copies replaced · {size}",
+      "refused_one": "{count} copy was left as it was",
+      "refused_other": "{count} copies were left as they were"
+    }
+  },
+  "downloads": {
+    "title": "Old downloads",
+    "subtitle": "Looks in your Downloads folder, wherever Windows has it, for installers, disk images, archives and unfinished downloads that have not been touched for a while. Only the files right inside it are listed. Nothing is chosen for you and everything is checked again before it goes to the Recycle Bin. \"Already installed\" is only detected for .exe installers; .msi, .msix and .appx files are not labeled.",
+    "minAge": "Not modified for at least this many days ({min}-{max}); unfinished downloads: 1 day",
+    "scan": "Look in Downloads",
+    "scanning": "Looking...",
+    "none": "Nothing to clean up",
+    "noneHint": "There are no installers, disk images, archives or unfinished downloads older than {days} days.",
+    "summary_one": "{count} file ({size}).",
+    "summary_other": "{count} files ({size}).",
+    "truncated": "Showing the first {shown}.",
+    "selected_one": "{count} selected",
+    "selected_other": "{count} selected",
+    "delete": "Send to Recycle Bin",
+    "select": "Select {path}",
+    "installed": "Already installed",
+    "extracted": "Already extracted",
+    "changed": "It changed since the search: it is no longer what was listed.",
+    "browserOpen": "Its browser is open (or the open programs could not be read), so it was left alone.",
+    "group": {
+      "installer": "Installer",
+      "disk_image": "Disk image",
+      "archive": "Archive",
+      "incomplete": "Unfinished"
+    },
+    "level": {
+      "seguro": "Safe",
+      "revisar": "Review"
+    },
+    "notice": {
+      "unresolved": "Windows did not say where the Downloads folder is.",
+      "unsafe": "The Downloads folder is a drive root, your profile folder, a system or protected folder, or not a plain folder, so nothing is offered.",
+      "not_indexed": "The Downloads folder is not in the index yet. Wait for the index to finish."
+    },
+    "hint": {
+      "browserOpen": "A browser is open (or the open programs could not be read), so this unfinished download cannot be chosen now."
+    }
+  },
+  "empties": {
+    "title": "Empty items",
+    "subtitle": "Finds empty folders, empty files and broken links and shortcuts in your folders and project roots. Nothing is chosen for you and everything is checked again before it goes to the Recycle Bin.",
+    "markers": "Empty files to keep (names separated by commas)",
+    "markersDefault": ".gitkeep, .keep, __init__.py, .nomedia",
+    "scan": "Look for empty items",
+    "scanning": "Looking...",
+    "none": "Nothing empty or broken",
+    "noneHint": "There are no empty folders, empty files or broken links in your folders.",
+    "summary": "Empty: {empty} · Broken: {broken} · Destination unavailable: {unavailable}.",
+    "truncated": "Showing the first {shown}.",
+    "skipped_one": "{count} folder is not in the index and was skipped.",
+    "skipped_other": "{count} folders are not in the index and were skipped.",
+    "selected_one": "{count} selected",
+    "selected_other": "{count} selected",
+    "delete": "Send to Recycle Bin",
+    "select": "Select {path}",
+    "pointsTo": "Points to {target}",
+    "linksNote": "Broken symbolic links and junctions are only listed: they cannot be deleted from here.",
+    "changed": "It changed since the search: it is no longer empty or broken.",
+    "notDeletable": "This item can only be listed, not deleted.",
+    "kind": {
+      "folder": "Folder",
+      "file": "File",
+      "link": "Link",
+      "shortcut": "Shortcut"
+    },
+    "state": {
+      "broken": "Broken",
+      "unavailable": "Destination unavailable"
+    },
+    "hint": {
+      "link": "Symbolic links and junctions are only listed for now.",
+      "unavailable": "Its destination is on a drive that is not available, so it is not known to be broken."
+    }
+  },
   "elevation": {
     "adminUser": "Administrator ({username})",
     "elevated": "Running with elevated privileges",
@@ -505,6 +744,31 @@
       "timeout": "Timed out ({seconds}s) running '{program}'.",
       "toolNotFound": "Tool '{prog}' not found in PATH."
     },
+    "duplicates": {
+      "changed": "The file changed since the search, or is no longer identical.",
+      "expired": "The results are out of date. Search again.",
+      "keeperGone": "The copy that had to stay no longer exists or changed.",
+      "lastCopy": "At least one copy of each group has to stay.",
+      "linkNeedsConfirmation": "Replacing with hard links has to be confirmed.",
+      "noRoots": "Choose at least one drive or folder.",
+      "notIndexed": "{path} is not analyzed. Analyze its drive first.",
+      "notNtfs": "Hard links only work on NTFS drives.",
+      "notReadable": "It is a link or a cloud file that is not on this computer.",
+      "nothing": "No copy is selected.",
+      "otherVolume": "There is no copy to keep on the same drive.",
+      "special": "It is a system, read-only or encrypted file, or has additional data streams.",
+      "systemPlace": "It belongs to Windows or to a program.",
+      "throughLink": "Its path crosses a link."
+    },
+    "downloads": {
+      "expired": "The results are out of date. Search again.",
+      "nothing": "Nothing to delete."
+    },
+    "empties": {
+      "notIndexed": "None of the folders is in the index. Wait for the index to finish.",
+      "expired": "The results are out of date. Search again.",
+      "nothing": "Nothing to delete."
+    },
     "elevated": {
       "createTask": "Could not create the elevated task.",
       "deleteTask": "Could not delete the elevated task.",
@@ -526,6 +790,7 @@
       "exe": "Could not resolve the current executable: {e}",
       "rejected": "UAC elevation canceled or rejected: {e}"
     },
+    "explorerMenu": "Could not change the Explorer menu: {e}",
     "filePicker": "Error opening the file picker: {e}",
     "gaming": {
       "exportFailed": "Could not save the file: {e}",
@@ -626,6 +891,30 @@
       "unknownPage": "Unknown page.",
       "unknownRun": "Unknown run."
     },
+    "search": {
+      "badExtension": "\"{ext}\" is not a valid extension. Write it without dots, slashes or wildcards, for example log.",
+      "badRegex": "The regular expression is not valid. Technical detail: {reason}",
+      "dateRange": "The dates do not leave any possible moment: check that the start is before the end.",
+      "expired": "The results are out of date. Search again.",
+      "exportFailed": "The results could not be exported: {e}",
+      "nameTooLong": "The name can have at most {max} characters.",
+      "regexEscape": "The regular expression is not valid: a sequence that starts with a backslash is not recognized.",
+      "regexRepeat": "The regular expression is not valid: a repetition (* + ? or {}) has nothing before it to repeat.",
+      "regexTooBig": "The regular expression is too complex. Make it shorter or simpler.",
+      "regexUnclosedClass": "The regular expression is not valid: a character class opened with [ is not closed.",
+      "regexUnclosedGroup": "The regular expression is not valid: a parenthesis is opened and never closed.",
+      "regexUnopenedGroup": "The regular expression is not valid: a closing parenthesis has no opening one.",
+      "regexUnsupported": "The regular expression uses something that is not supported: lookahead, lookbehind and backreferences are left out so that no search can hang.",
+      "relativeAmount": "The amount of time has to be a whole number of at least 1.",
+      "savedEmpty": "Set at least one filter before saving the search.",
+      "savedName": "Give the search a name of up to {max} characters.",
+      "sizeRange": "The minimum size is larger than the maximum.",
+      "textTooLong": "A path fragment can have at most {max} characters.",
+      "tooManyExports": "There are too many exports with the same name in that folder. Choose another folder.",
+      "tooManyItems": "Each list can have at most {max} entries.",
+      "tooManySaved": "You can keep up to {max} saved searches. Delete one first.",
+      "wildcardInContains": "Names in Windows cannot hold * or ?. Switch the mode to wildcards to use them."
+    },
     "service": {
       "badDrive": "Invalid drive letter.",
       "badFrame": "Invalid answer frame.",
@@ -654,13 +943,54 @@
     },
     "taskScheduler": "Task Scheduler: {e}",
     "taskSchedulerThread": "The Task Scheduler thread failed.",
-    "unknown": "unknown error"
+    "unknown": "unknown error",
+    "nativeTools": {
+      "toolMissing": "The Windows tool {tool} was not found.",
+      "openFailed": "Could not open the tool: {e}",
+      "compress": {
+        "needsConfirmation": "Compressing needs confirmation.",
+        "busy": "Another compression is already running.",
+        "notAbsolute": "Choose a folder with a full path on a local drive.",
+        "missing": "The folder does not exist.",
+        "notDirectory": "It is not a folder.",
+        "driveRoot": "A whole drive cannot be compressed.",
+        "systemFolder": "Windows, Program Files and ProgramData are not compressed.",
+        "protected": "This folder is protected or contains protected items: {reason}",
+        "notNtfs": "Only NTFS drives can be compressed.",
+        "reparse": "The folder contains a link, junction or already compressed file ({path}), so it is not compressed.",
+        "cloud": "The folder contains cloud files that are not downloaded ({path}); compressing would download them.",
+        "encrypted": "The folder contains an encrypted file ({path}), so it is not compressed.",
+        "unreadable": "The folder could not be read: {e}",
+        "exitCode": "The tool ended with code {code}."
+      }
+    },
+    "browsers": {
+      "open": "Every selected browser is open. Close it and try again.",
+      "unknown": "The list of running programs could not be read, so no browser is known to be closed."
+    },
+    "community": {
+      "notAFile": "That is not a regular file.",
+      "tooBig": "That file is too big to be a winapp2.ini.",
+      "changed": "A folder changed since the preview. Scan again."
+    },
+    "preview": {
+      "badPath": "That is not a path this view can open.",
+      "denied": "Windows does not let this app read the file (access denied).",
+      "locked": "Another program has the file locked and does not let it be read.",
+      "notFile": "It is a folder, not a file.",
+      "cannotOpen": "Programs, scripts and cloud files are not opened from here.",
+      "openFailed": "Windows could not open the file.",
+      "superseded": "Another file was chosen.",
+      "failed": "Could not read the file: {e}"
+    }
   },
   "explorer": {
     "analysisPanel": "Analysis panel",
     "categories": "Categories",
     "colorBy": "Color by",
     "colorTreemapBy": "Color treemap by",
+    "growth": "Growth",
+    "growthNeedsHistory": "Growth colors need a saved history of this drive; none is available yet.",
     "currentPath": "Current path",
     "deniedPaths_one": "Paths without access during the scan (showing up to {count})",
     "deniedPaths_other": "Paths without access during the scan (showing up to {count})",
@@ -742,6 +1072,20 @@
     "type": "Type",
     "up": "Up",
     "upOneLevel": "Go up one level"
+  },
+  "explorerMenu": {
+    "hint": "Adds \"Analyze with ScanCleaner\" to the menu of folders and drives in File Explorer. In Windows 11 it is under \"Show more options\".",
+    "title": "Explorer integration",
+    "verb": "Analyze with ScanCleaner"
+  },
+  "export": {
+    "csv": "Export CSV",
+    "csvSelection": "Export selection CSV",
+    "done": "Exported to {path}",
+    "invalidFormat": "Unknown export format: {format}",
+    "json": "Export JSON",
+    "jsonSelection": "Export selection JSON",
+    "none": "There is nothing to export."
   },
   "gaming": {
     "action": {
@@ -1386,10 +1730,12 @@
   "labels": {
     "log": {
       "cleanup": "Cleanup",
-      "dev": "Dev: {category}"
+      "dev": "Dev: {category}",
+      "duplicate": "Duplicates"
     },
     "mode": {
       "emptyRecycleBin": "Empty the Recycle Bin",
+      "hardlink": "Hard link",
       "officialCommand": "Official command",
       "permanent": "Permanent deletion",
       "recycleBin": "Recycle Bin",
@@ -1401,6 +1747,7 @@
       "deleted": "Deleted",
       "deletedPermanent": "Permanently deleted",
       "failed": "Failed",
+      "linked": "Hard linked",
       "recycled": "In the Recycle Bin",
       "skipped": "Skipped"
     }
@@ -1413,6 +1760,7 @@
     "analysis": "Analysis",
     "apps": "Apps",
     "appsShort": "Apps",
+    "changes": "Changes",
     "cleaner": "Safe Cleanup",
     "cleanerShort": "Cleanup",
     "cleanup": "Cleanup",
@@ -1421,6 +1769,9 @@
     "dev": "Dev Cleanup",
     "devShort": "Dev",
     "drive": "Drive: {activeDriveRoot}",
+    "duplicates": "Duplicates",
+    "empties": "Empty items",
+    "downloads": "Old downloads",
     "expandSidebar": "Expand sidebar",
     "explorer": "Explorer",
     "gaming": "Gaming",
@@ -1436,7 +1787,12 @@
     "scanning": "Scanning {scanningDrive}",
     "settings": "Settings",
     "sidebar": "Navigation sidebar",
-    "system": "System"
+    "system": "System",
+    "windowsTools": "Windows tools",
+    "community": "App cleaners",
+    "communityShort": "App cleaners",
+    "browsers": "Browsers",
+    "browsersShort": "Browsers"
   },
   "preinstalled": {
     "all": "All",
@@ -1472,6 +1828,48 @@
     "uninstallSelected_other": "Uninstall selected ({count})",
     "viewInStore": "View in the Microsoft Store",
     "viewInStoreOf": "View {name} in the Microsoft Store"
+  },
+  "preview": {
+    "title": "Quick look",
+    "keys": "Arrows change file. Esc closes.",
+    "loading": "Reading the file...",
+    "previous": "Previous file",
+    "next": "Next file",
+    "position": "{index} of {count}",
+    "open": "Open with default app",
+    "openBlocked": "This type of file is not opened from here. Use Show in Explorer.",
+    "openCloud": "A cloud file is not downloaded from here.",
+    "reveal": "Show in Explorer",
+    "cloudTitle": "Cloud file",
+    "cloudHint": "It is not stored on this computer. Nothing was read, so it was not downloaded.",
+    "linkTitle": "Link",
+    "linkHint": "It is a link or a special file, so it is not read.",
+    "notAvailable": "Not available",
+    "empty": "The file is empty.",
+    "truncated": "Showing the first {size}.",
+    "noPreview": "There is no preview for this type. These are its properties.",
+    "imageAlt": "Preview of {name}",
+    "thumbnailAlt": "Thumbnail of {name}",
+    "pdfHint": "PDF files are not drawn here. Windows thumbnail and properties:",
+    "mediaHint": "Details from Windows:",
+    "prop": {
+      "path": "Path",
+      "size": "Size",
+      "allocated": "Size on disk",
+      "created": "Created",
+      "modified": "Modified",
+      "accessed": "Accessed",
+      "encoding": "Encoding",
+      "dimensions": "Dimensions",
+      "duration": "Duration",
+      "codec": "Codec",
+      "bitrate": "Bitrate"
+    },
+    "note": {
+      "imageTooBig": "The image is over 50 MB, so it is not loaded.",
+      "imageHuge": "The image has too many pixels to show safely.",
+      "imageUnreadable": "The image could not be read."
+    }
   },
   "protection": {
     "critical": {
@@ -1809,7 +2207,8 @@
       "accessDenied_one": "{drive}: {count} folder without read permission (install the indexing service in Settings for full MFT reading).",
       "accessDenied_other": "{drive}: {count} folders without read permission (install the indexing service in Settings for full MFT reading).",
       "fallbackUsed": "Scan completed with the fallback method (no MFT privileges). You can turn on the optional service in Settings for instant scans.",
-      "oldSnapshots": "Some snapshots are more than 6 hours old and the MFT/USN service is not available: they are refreshed gently in the background."
+      "oldSnapshots": "Some snapshots are more than 6 hours old and the MFT/USN service is not available: they are refreshed gently in the background.",
+      "serviceOutdated": "The installed indexing service is from an older version and is not used. Reinstall it from Settings to get instant scans again."
     },
     "phase": {
       "categories": "Computing categories…",
@@ -2005,6 +2404,132 @@
       "staleElevated": "The elevated task of “{name}” does not match the profile: create it again (requires administrator)."
     }
   },
+  "search": {
+    "action": {
+      "delete_one": "Delete {count} item",
+      "delete_other": "Delete {count} items",
+      "openLocation": "Open location",
+      "protect": "Protect"
+    },
+    "badge": {
+      "cloud": "Cloud",
+      "compressed": "Compressed",
+      "hidden": "Hidden",
+      "system": "System"
+    },
+    "clearFilters": "Clear filters",
+    "col": {
+      "modified": "Modified",
+      "name": "Name",
+      "path": "Path",
+      "size": "On disk"
+    },
+    "date": {
+      "amount": "Amount of time",
+      "any": "Any time",
+      "between": "Between dates",
+      "from": "From",
+      "older": "More than",
+      "preset": {
+        "last24h": "Last 24 hours",
+        "last7d": "Last 7 days",
+        "older1y": "More than 1 year ago"
+      },
+      "to": "Until",
+      "unit": "Unit of time",
+      "within": "In the last"
+    },
+    "empty": {
+      "noneHint": "Nothing in the index matches. Try fewer filters or another name.",
+      "noneTitle": "No results",
+      "startHint": "Type a name or set a filter. Results appear as you type.",
+      "startTitle": "Search the whole index"
+    },
+    "filter": {
+      "allDrives": "All drives",
+      "categories": "Categories",
+      "cloud": "In the cloud",
+      "compressed": "Compressed",
+      "date": "Kind of date filter",
+      "drive": "Drive",
+      "extensions": "Extensions",
+      "extensionsHint": "log, tmp, jpg",
+      "hidden": "Hidden",
+      "maxSize": "At most",
+      "minSize": "At least",
+      "modified": "Date modified",
+      "pathExclude": "Path does not contain (one per line)",
+      "pathHint": "node_modules or Downloads",
+      "pathInclude": "Path contains (one per line)",
+      "size": "Size on disk",
+      "sizeInvalid": "That is not a size: write a number such as 10 or 2.5. The filter is not applied until then.",
+      "sizeUnit": "Unit of the size: {limit}",
+      "system": "System",
+      "type": "Type"
+    },
+    "filters": "Filters",
+    "kind": {
+      "any": "Files and folders",
+      "file": "Files",
+      "folder": "Folders"
+    },
+    "mode": {
+      "contains": "Contains",
+      "regex": "Regular expression",
+      "wildcard": "Wildcards (* ?)"
+    },
+    "modeLabel": "How the name is matched",
+    "open": "Search files and folders",
+    "openLocationOf": "Open the location of {name}",
+    "placeholder": "Search by name…",
+    "protectedFromSearch": "Protected from the search",
+    "protectedSkipped_one": "{count} protected path will not be touched",
+    "protectedSkipped_other": "{count} protected paths will not be touched",
+    "results": "Search results",
+    "saved": {
+      "apply": "Apply the search {name}",
+      "confirm": "Save",
+      "delete": "Delete the saved search {name}",
+      "empty": "No saved searches yet.",
+      "namePlaceholder": "Name for this search",
+      "save": "Save this search",
+      "title": "Saved searches"
+    },
+    "searching": "Searching…",
+    "selectAll": "Select all results",
+    "selectRow": "Select {name}",
+    "selected_one": "{count} selected · {size}",
+    "selected_other": "{count} selected · {size}",
+    "subtitle": "Instant search over the index in memory, with filters.",
+    "summary_one": "{count} match · {size} on disk",
+    "summary_other": "{count} matches · {size} on disk",
+    "title": "Search",
+    "toast": {
+      "protectLimit": "Select at most {max} items to protect at once. A protected folder already covers what is inside it.",
+      "protected_one": "{count} path protected.",
+      "protected_other": "{count} paths protected."
+    },
+    "took": "in {time}",
+    "tri": {
+      "any": "Either",
+      "no": "No",
+      "yes": "Yes"
+    },
+    "truncated": "Showing the first {shown} of {total} matches. Narrow the search to see the rest.",
+    "unit": {
+      "days_one": "day",
+      "days_other": "days",
+      "hours_one": "hour",
+      "hours_other": "hours",
+      "months_one": "month",
+      "months_other": "months",
+      "weeks_one": "week",
+      "weeks_other": "weeks",
+      "years_one": "year",
+      "years_other": "years"
+    },
+    "wildcardHint": "Use * for any text and ? for one character. The whole name has to match, for example *.log."
+  },
   "service": {
     "install": {
       "invalidArguments": "Invalid installation arguments.",
@@ -2021,6 +2546,16 @@
   },
   "settings": {
     "footer": "100% local · Zero telemetry · Local logs in <code>{path}</code>",
+    "history": {
+      "daily": "Keep every snapshot",
+      "days": "days",
+      "depth": "Folder depth",
+      "hint": "ScanCleaner saves a light snapshot of each drive once a day (drive totals, categories and folder sizes, never files) to show what grew.",
+      "months": "months",
+      "threshold": "Record folders over",
+      "title": "Space history",
+      "weekly": "then one a week for"
+    },
     "language": {
       "hint": "Changes the window, the tray and the notifications right away.",
       "system": "System language",
@@ -2035,6 +2570,9 @@
       "install": "Install service (1 UAC)",
       "installing": "Installing…",
       "notInstalled": "Not installed",
+      "outdated": "Outdated version",
+      "outdatedBody": "The installed indexing service is from an older version and ScanCleaner is not using it. Scans run without it until you reinstall it from here (1 UAC prompt).",
+      "reinstall": "Reinstall service (1 UAC)",
       "security": "<b>Security model:</b> the service is strictly <b>metadata read-only</b> (it has no delete or write operation). The named pipe (<code>{pipe}</code>) restricts its ACL to <code>SYSTEM</code> and your user SID only.",
       "stopped": "Installed (stopped)",
       "title": "MFT / USN indexing service (optional)",
@@ -2199,6 +2737,10 @@
     "label": "Disk space block map",
     "legend": {
       "cloud": "Cloud only",
+      "grew": "Grew (▲)",
+      "growthScale": "A stronger shade means a larger change",
+      "shrank": "Shrank (▼)",
+      "steady": "No change or no data",
       "corner": "Protected path",
       "label": "Map legend",
       "note": "More light squares mean a larger folder. It illustrates size: these are not physical disk sectors, and the shades are only texture.",
@@ -2212,6 +2754,145 @@
     "others_other": "Others ({count} items)",
     "protectPath": "Protect this path",
     "protected": "Protected: {reason}",
-    "sendToCleanup": "Send to Safe Cleanup"
+    "sendToCleanup": "Send to Safe Cleanup",
+    "compressFolder": "Compress folder"
+  },
+  "nativeTools": {
+    "title": "Windows tools",
+    "subtitle": "What takes space and only Windows can manage. ScanCleaner reads the state and opens the tool; it never deletes shadow copies, restore points or Windows.old.",
+    "refresh": "Refresh",
+    "reading": "Reading...",
+    "unavailable": "Not available",
+    "needsAdmin": "Requires permissions",
+    "riskLabel": "Risk:",
+    "openCleanmgr": "Open Disk Cleanup",
+    "shadow": {
+      "title": "Restore points and shadow copies",
+      "count_one": "{count} volume",
+      "count_other": "{count} volumes",
+      "explanation": "Windows keeps previous versions of your files and restore points in a reserved area of each drive. Reading the space they use needs administrator permissions.",
+      "risk": "Deleting restore points removes your way back after a failed update or driver. ScanCleaner does not delete them or change the system protection.",
+      "none": "Windows reports no space reserved for shadow copies.",
+      "entry": "{drive}: {used} used, maximum {max}",
+      "noDrive": "Volume without a letter",
+      "unlimited": "unlimited",
+      "openProtection": "Open System Protection",
+      "howTo": "To free space: open Disk Cleanup, choose \"Clean up system files\", then the \"More Options\" tab and \"Clean up\" under System Restore and Shadow Copies."
+    },
+    "windowsOld": {
+      "title": "Windows.old and previous installations",
+      "absent": "Not present",
+      "sizeUnknown": "Present, size not indexed",
+      "explanation": "After a major Windows update the previous installation is kept for a while so you can go back. Windows removes it by itself after some days.",
+      "risk": "Do not delete it by hand: it contains system files that only Windows can remove safely. Use Settings > Storage > Temporary files.",
+      "openSettings": "Open Storage settings"
+    },
+    "compactOs": {
+      "title": "NTFS compression and CompactOS",
+      "read": "Read",
+      "toolSays": "Windows says:",
+      "explanation": "Windows can compress system files (CompactOS) and you can compress folders you rarely use. The result is the same files using less space.",
+      "risk": "Compressed files use more CPU when they are read and the savings vary. It is not recommended for games or folders you use every day.",
+      "folderHint": "To compress a folder, right-click it in the treemap of the Explorer and choose \"Compress folder\"."
+    },
+    "cleanmgr": {
+      "title": "Classic Disk Cleanup",
+      "status": "Available",
+      "explanation": "The disk cleanup tool of Windows removes temporary files, old updates and system files that ScanCleaner does not touch.",
+      "risk": "Review each box before cleaning: it is a Windows tool and it asks for its own confirmation."
+    },
+    "compress": {
+      "title": "Compress folder",
+      "confirm": "Compress",
+      "checking": "Checking the folder on the disk...",
+      "summary_one": "{count} file, {size} on the disk now. The files are compressed in place with LZX.",
+      "summary_other": "{count} files, {size} on the disk now. The files are compressed in place with LZX.",
+      "tradeoff": "Compressed files take more CPU to read, and the savings vary by file type. You can cancel while it runs; what was compressed stays compressed.",
+      "understood": "I understand the trade-off and want to compress this folder",
+      "running": "Compressing... {time}",
+      "before": "On the disk before",
+      "after": "On the disk after",
+      "status": {
+        "completed": "Compression finished.",
+        "cancelled": "Compression cancelled.",
+        "failed": "Compression failed.",
+        "partial": "Compression finished with some files left as they were."
+      },
+      "restore": "Show",
+      "measuring": "Measuring the real size...",
+      "sizeUnavailable": "not available",
+      "indexNote": "The rest of the app may show less size than the real one for this folder."
+    }
+  },
+  "community": {
+    "discord-cache": {
+      "name": "Discord cache",
+      "loses": "Discord rebuilds its cache the next time it opens; it may take a little longer to load at first. Your account, messages and settings are not touched.",
+      "evidence": "Folders seen on Windows 10 (19045.6466) inside the data folder of an installed Discord: Cache, Code Cache, GPUCache and shader caches, all Chromium caches. Cleaning has not been tried on a real use yet."
+    },
+    "spotify-cache": {
+      "name": "Spotify cache",
+      "loses": "Spotify downloads the songs it needs again.",
+      "evidence": "Not verified yet: see the TODO in cleaners/apps/spotify.json."
+    },
+    "slack-cache": {
+      "name": "Slack cache",
+      "loses": "Slack downloads images and files again when you open them.",
+      "evidence": "Not verified yet: see the TODO in cleaners/apps/slack.json."
+    },
+    "teams-cache": {
+      "name": "Microsoft Teams cache",
+      "loses": "Teams rebuilds its cache the next time it opens.",
+      "evidence": "Not verified yet: see the TODO in cleaners/apps/teams.json."
+    },
+    "zoom-cache": {
+      "name": "Zoom cache",
+      "loses": "Zoom rebuilds its cache the next time it opens.",
+      "evidence": "Not verified yet: see the TODO in cleaners/apps/zoom.json."
+    },
+    "origin": {
+      "catalog": "Community catalog",
+      "winapp2": "winapp2 (community)"
+    },
+    "warning": {
+      "path": "{name} was left out or reduced: a folder of its path has characters that cannot be written safely."
+    },
+    "winapp2": {
+      "loses": "winapp2 does not say what is lost. Leftover files are usually recreated by the app; review the folder before cleaning."
+    },
+    "title": "App cleaners",
+    "subtitle": "Cleaners for the apps you have installed, written by the community. They are always for review: nothing is preselected.",
+    "empty": "No community cleaner applies to this computer.",
+    "waiting": "{{count}} cleaners wait for verification and are not offered.",
+    "scan": "Scan",
+    "importWinapp2": "Import winapp2.ini",
+    "importHint": "Pick your own winapp2.ini. Only plain folder entries are kept and the registry is never touched.",
+    "imported": "{{imported}} entries imported, {{discarded}} discarded.",
+    "clearImport": "Remove import",
+    "clean": "Clean selected",
+    "loses": "What you lose",
+    "running": "Close {{processes}} first.",
+    "done": "{{count}} folders cleaned."
+  },
+  "browsers": {
+    "rule": {
+      "name": "{browser} - {profile}",
+      "all": "{browser} - all profiles"
+    },
+    "loses": "{browser} downloads again the pages, images and scripts it needs, so the first pages may load a little slower. Cookies, history, passwords, sessions, extensions and site data are not touched.",
+    "warning": {
+      "profiles": "The profiles of {browser} could not be read, so none is offered.",
+      "path": "{name} was left out or reduced: a folder of its path has characters that cannot be written safely.",
+      "open": "{name} was left out because {processes} is open. Close it yourself and clean again; ScanCleaner never closes a browser."
+    },
+    "title": "Browser cache",
+    "subtitle": "Only the cache of each profile of Chrome, Edge and Brave: Cache, Code Cache and GPUCache. Cookies, history, passwords, sessions, extensions and site data are never touched. The browser must be closed.",
+    "note": "The Cleaner view may also list the cache of the default profile. Do not add both totals: the space is the same.",
+    "scan": "Scan",
+    "clean": "Clean selected",
+    "empty": "No browser cache to clean on this computer.",
+    "waiting": "{{count}} browsers wait for verification and are not offered.",
+    "open": "Close {{processes}} first: this profile is left out while it is open.",
+    "done": "{{count}} folders cleaned."
   }
 }

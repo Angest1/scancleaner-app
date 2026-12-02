@@ -22,7 +22,11 @@ src-tauri/src/startup.rs             argumentos de arranque
 src-tauri/src/commands/mod.rs        comandos expuestos a la UI
 src-tauri/src/commands/scheduled.rs  comandos de limpieza programada e historial
 src-tauri/src/commands/preinstalled.rs  comandos de apps preinstaladas
+src-tauri/src/history/               historial de espacio: carpeta `history` junto al índice, archivos `.schist` (frames LZ4+CRC por snapshot), reloj inyectable (`Clock`), retención y diff; `hooks.rs` toma el snapshot (diario cada 10 min desde `desktop.rs`, pre-limpieza antes de `cmd_execute_cleanup`, `cmd_dev_execute` y las limpiezas programadas) y nunca falla ni modifica la limpieza
+src-tauri/src/commands/history.rs    comandos de solo lectura de la vista Cambios
 src-tauri/src/commands/gaming.rs     comandos del apartado Gaming
+src-tauri/src/commands/search.rs     comandos de la búsqueda (`cmd_search_*`) y su sesión (`SearchState`)
+src-tauri/src/search/                motor de búsqueda sobre el índice, exportación CSV y búsquedas guardadas
 src-tauri/src/gaming/catalog.json    tarjetas, pasos, accesos y fuentes
 src-tauri/src/gaming/hardware.rs     lecturas del sistema (DXGI, pantalla, energía, WMI)
 src-tauri/src/scheduled/session.rs   ejecución dentro de la app y autorreparación de tareas
@@ -37,13 +41,14 @@ src-tauri/src/background/exit.rs     secuencia de salida y cierre de sesión
 src-tauri/src/background/tray.rs     ícono y menú; lo que dicen, en tray_model.rs
 src-tauri/src/background/tray_owner.rs  borra el ícono al salir y los huérfanos al arrancar
 src-tauri/src/background/autostart.rs  inicio con Windows
+src-tauri/src/background/explorer_menu.rs  menú clásico del Explorador (docs/EXPLORER_MENU.md)
 src-tauri/src/background/alerts.rs   alertas de espacio
 src-tauri/src/commands/background.rs comandos de segundo plano
 src/lib/restoreWindow.ts             contenido de una ventana recreada
 src/hooks/useBackgroundRequests.ts   páginas y preguntas que pide la bandeja
 scripts/gen-tray-icons.mjs           genera src-tauri/icons/tray/
 docs/BACKGROUND_MODE.md              modos, salida y cómo desactivarlo
-src-tauri/windows-hooks.nsh          quita las tareas programadas y el inicio con Windows al desinstalar
+src-tauri/windows-hooks.nsh          pone el menú del Explorador al instalar; lo quita, con las tareas programadas y el inicio con Windows, al desinstalar
 src-tauri/src/apps/mod.rs            apps instaladas y desinstalación nativa
 src-tauri/src/state.rs               estado compartido
 src-tauri/src/index/snapshot.rs      snapshots con magic, versión y CRC32
@@ -76,6 +81,8 @@ package.json                         scripts y packageManager
 - `cmd_gaming_open` recibe el id de un ítem y una posición; el destino sale del catálogo compilado. `cmd_gaming_open_source` solo abre enlaces del catálogo.
 - `src-tauri/src/gaming/` solo lee: una prueba revisa su código y falla si usa APIs que escriben el registro, servicios o características. Un ítem nuevo lleva fuente oficial y build probado, o `enabled: false` con `TODO: verificar`.
 - Una lectura que falla es «desconocido», nunca un valor por defecto.
+- `cmd_search_run` solo busca: devuelve un resumen y deja las filas en `SearchState`; la UI las pide por páginas (`cmd_search_page`, máximo 2000). Una búsqueda nueva cancela la anterior (una consulta vacía también: así la UI para el motor al vaciar el texto o cerrar) y una página de una búsqueda vieja, o de un índice que la app ya soltó, se rechaza con `[[errors.search.expired]]`; cada fila lleva la identidad de su nodo y `cmd_search_export` fija las filas antes del diálogo. Las búsquedas guardadas viven en `AppSettings.saved_searches`, se cambian solo con `cmd_search_saved_*` y `cmd_save_app_settings` no se ha tocado.
+- `src-tauri/src/cli/`: el mismo exe con `scan`, `duplicates`, `clean`, `--version` o `--help` como primer argumento sale en `desktop::run` antes de `parse_startup_args`, sin ventana, bandeja ni instancia única; el resto de argumentos no cambia. `clean` solo borra con `--yes` y sin `--dry-run`, y lo hace con `scheduled::cli::run_headless` y `run_or_delegate` (nada propio). Nunca escribe el índice. Códigos 0 ok, 1 error, 2 parcial, 3 argumentos. Documentado en `docs/CLI.md`. `cmd_export_entries` y `src/export.rs` comparten las 7 columnas de CSV y JSON.
 - `cmd_scheduled_*` cambia la configuración solo con `change()` (bloqueo, guardado y tareas en un paso; si las tareas fallan, se restaura). `tareaElevada` y `promovidaEn` no se aceptan desde la ventana.
 - Toda transición de ventana pasa por `background::transition`, que la saca del hilo principal: crear o destruir la ventana en él se bloquea.
 - El estado que deba sobrevivir a la bandeja vive en Rust. El webview se destruye y lo que haya en React se pierde; una pregunta o página pendiente se entrega con `cmd_background_take_request`.
@@ -83,6 +90,7 @@ package.json                         scripts y packageManager
 - Al salir no se pregunta nada después de `Lifecycle::leave`, y cada paso de `exit.rs` tiene plazo: también corre al apagar Windows.
 - `process::exit` se salta la limpieza de Tauri, incluido el ícono: todo camino de salida con ícono pasa antes por `tray_owner::release`. Ocultarlo (`set_visible(false)`) no lo borra.
 - `StartupApproved` solo se lee. La app no reactiva lo que el usuario desactivó.
+- Menú del Explorador: solo sus tres claves `ScanCleaner` de HKCU, sin borrado recursivo; toda prueba usa `UserRegistry` simulado. La carpeta (`--explore`, `open_folder`) pasa por `startup::check_folder` en ambos lados y solo navega o escanea.
 - El pipe entre instancias solo admite al mismo usuario y mensajes acotados; una app elevada no lo sirve.
 
 ## Control coverage

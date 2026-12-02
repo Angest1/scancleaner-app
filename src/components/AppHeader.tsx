@@ -1,15 +1,23 @@
 import {
   AppWindow,
+  Boxes,
   Code2,
+  CopyCheck,
+  Download,
   FolderTree,
+  FolderX,
   Gamepad2,
+  Globe,
   History,
   Home,
   Menu,
   PackageMinus,
+  Search,
   Settings,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
+  Wrench,
   X,
 } from "lucide-react";
 import { useRef } from "react";
@@ -27,11 +35,18 @@ export type NavPage =
   | "explorer"
   | "cleaner"
   | "dev_cleaner"
+  | "duplicates"
+  | "empties"
+  | "downloads"
   | "gaming"
+  | "community"
+  | "browsers"
   | "apps"
   | "preinstalled"
   | "protected"
   | "history"
+  | "changes"
+  | "windows_tools"
   | "settings";
 
 const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
@@ -39,11 +54,18 @@ const NAV_ITEMS: { id: NavPage; label: string; icon: typeof Home }[] = [
   { id: "explorer", label: "nav.explorer", icon: FolderTree },
   { id: "cleaner", label: "nav.cleanerShort", icon: Sparkles },
   { id: "dev_cleaner", label: "nav.devShort", icon: Code2 },
+  { id: "duplicates", label: "nav.duplicates", icon: CopyCheck },
+  { id: "empties", label: "nav.empties", icon: FolderX },
+  { id: "downloads", label: "nav.downloads", icon: Download },
   { id: "gaming", label: "nav.gaming", icon: Gamepad2 },
+  { id: "community", label: "nav.communityShort", icon: Boxes },
+  { id: "browsers", label: "nav.browsersShort", icon: Globe },
   { id: "apps", label: "nav.appsShort", icon: AppWindow },
   { id: "preinstalled", label: "nav.preinstalledShort", icon: PackageMinus },
   { id: "protected", label: "nav.protectedShort", icon: ShieldCheck },
   { id: "history", label: "nav.history", icon: History },
+  { id: "changes", label: "nav.changes", icon: TrendingUp },
+  { id: "windows_tools", label: "nav.windowsTools", icon: Wrench },
   { id: "settings", label: "nav.settings", icon: Settings },
 ];
 
@@ -60,6 +82,7 @@ interface AppHeaderProps {
   onManualSync: () => void;
   onRelaunchAdmin: () => void;
   onToggleTheme: () => void;
+  onOpenSearch: () => void;
 }
 
 export function AppHeader({
@@ -75,6 +98,7 @@ export function AppHeader({
   onManualSync,
   onRelaunchAdmin,
   onToggleTheme,
+  onOpenSearch,
 }: AppHeaderProps) {
   const { t } = useTranslation();
   const navRef = useRef<HTMLElement>(null);
@@ -156,6 +180,16 @@ export function AppHeader({
             onRelaunch={onRelaunchAdmin}
             layout="inline"
           />
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            title={t("search.open")}
+            aria-label={t("search.open")}
+            aria-keyshortcuts="Control+F"
+            className="w-8 h-8 rounded-[9px] bg-elevated/85 border border-border-default hover:border-border-strong grid place-items-center text-fg-primary cursor-pointer transition-[background-color,border-color,transform] duration-140 active:scale-[0.97]"
+          >
+            <Search size={15} aria-hidden="true" />
+          </button>
           <ThemeToggle resolved={theme} onToggle={onToggleTheme} />
           <button
             type="button"

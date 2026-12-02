@@ -27,9 +27,9 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
-use super::client::ping_service;
+use super::client::{outdated_service_running, ping_service};
 use super::eventlog::{report, Severity};
-use super::protocol::{parse_user_sid, SERVICE_DISPLAY_NAME, SERVICE_NAME};
+use super::protocol::{parse_user_sid, PIPE_NAME, SERVICE_DISPLAY_NAME, SERVICE_NAME};
 pub use super::security::current_user_sid_string;
 use super::security::{create_dir_with_sddl, verify_admin_only, wide, OwnedHandle};
 
@@ -52,6 +52,10 @@ pub struct IndexingServiceStatus {
     pub installed: bool,
     pub running: bool,
     pub pipe_reachable: bool,
+    /// The service that runs is of an older version than the app: it is not used until it is
+    /// reinstalled.
+    pub outdated: bool,
+    pub pipe_name: String,
     pub binary_path: String,
 }
 
@@ -212,6 +216,8 @@ pub fn query_service_status() -> IndexingServiceStatus {
         installed,
         running,
         pipe_reachable: running && ping_service(),
+        outdated: running && outdated_service_running(),
+        pipe_name: PIPE_NAME.to_string(),
         binary_path: installed_service_binary_path()
             .to_string_lossy()
             .into_owned(),

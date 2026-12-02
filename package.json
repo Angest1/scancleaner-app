@@ -15,6 +15,7 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "check-translations": "node scripts/check-translations.mjs",
+    "validate-cleaners": "node scripts/validate-cleaners.mjs",
     "bench": "cargo run --release --manifest-path src-tauri/Cargo.toml --bin scancleaner-bench",
     "bench:ci": "cargo run --release --manifest-path src-tauri/Cargo.toml --bin scancleaner-bench -- --ci",
     "bench:ui": "node scripts/bench-ui.mjs"

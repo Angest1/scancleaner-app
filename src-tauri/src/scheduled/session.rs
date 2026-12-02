@@ -18,7 +18,7 @@ use crate::gaming::steam::steam_root;
 use crate::reconcile::queue::{BackgroundIoGuard, ReconcilePriority};
 use crate::scanner::model::ScanTree;
 use crate::service::security::current_user_sid_string;
-use crate::startup::OPEN_PAGES;
+use crate::startup::{check_folder, OPEN_PAGES};
 use crate::state::{AppState, VolumeSlot};
 
 use super::activation;
@@ -183,6 +183,7 @@ fn run_in_app(
     set_syncing(app, true);
     let state = app.state::<AppState>();
     let slots = state.all_available_volume_slots();
+    crate::history::hooks::before_clean_slots(&slots);
     let view = SlotView(slots.clone());
     let progress_app = app.clone();
     let on_progress = move |done: usize, total: usize| {
@@ -259,7 +260,7 @@ fn answer(app: &tauri::AppHandle, req: AppRequest) -> AppResponse {
             AppResponse::Ok
         }
         // The caller keeps trying until it can start by itself.
-        AppRequest::Show | AppRequest::OpenPage { .. }
+        AppRequest::Show | AppRequest::OpenPage { .. } | AppRequest::OpenFolder { .. }
             if app.state::<Background>().lifecycle.gone() =>
         {
             AppResponse::Busy
@@ -277,6 +278,15 @@ fn answer(app: &tauri::AppHandle, req: AppRequest) -> AppResponse {
             background::open_page(app, &page);
             AppResponse::Ok
         }
+        AppRequest::OpenFolder { folder } => match check_folder(&folder) {
+            Some(folder) => {
+                background::open_folder(app, folder);
+                AppResponse::Ok
+            }
+            None => AppResponse::Error {
+                message: "[[errors.delegate.invalidRequest]]".to_string(),
+            },
+        },
         AppRequest::QuickClean { token } => {
             match background::quick_clean::start_from_toast(app, &token) {
                 Ok(()) => AppResponse::Ok,

@@ -26,6 +26,13 @@ Queda fuera, a propósito: borrar `WinSxS` a mano, volúmenes de Docker, el SDK 
 src-tauri/src/cleaner/guardrails.rs       validate_target_path, normalización, SandboxGuard
 src-tauri/src/cleaner/executor.rs         plan, Papelera (IFileOperation), ejecución, medición real
 src-tauri/src/cleaner/detectors.rs        candidatos y navegadores en ejecución
+src-tauri/src/search/                     la búsqueda solo lee el índice; no borra (ver regla)
+src-tauri/src/duplicates/                 duplicados: escaneo, regla de la última copia y hardlinks
+src-tauri/src/empties/                    vacíos y enlaces rotos: escaneo del índice, política de exclusión y revalidación en disco
+src-tauri/src/commands/empties.rs         planes de elementos vacíos y paso al pipeline
+src-tauri/src/downloads/                  Descargas antiguas: índice, revalidación en disco, versión de instaladores y navegadores abiertos
+src-tauri/src/commands/downloads.rs       planes de Descargas y paso al pipeline
+src-tauri/src/commands/duplicates.rs      planes de duplicados y paso al pipeline
 src-tauri/src/dev_cleaner/executor.rs     plan y ejecución de Limpieza Dev
 src-tauri/src/dev_cleaner/blacklist.rs    lista "nunca" y validación de reglas y comandos
 src-tauri/src/dev_cleaner/process.rs      ejecución de CLIs con timeout y salida acotada
@@ -36,6 +43,8 @@ src-tauri/src/scheduled/runner.rs         ejecución desatendida sobre el pipeli
 src-tauri/src/scheduled/elevated.rs       tarea elevada: ubicación, plan y borrado por identificador
 src-tauri/src/scheduled/profile.rs        perfiles, validación y promociones
 src-tauri/src/gaming/cleaning.rs          reglas gaming, sus candidatos y su plan
+src-tauri/src/community/                  catálogo comunitario por app (`cleaners/apps/*.json`), `paths.rs` (raíces permitidas) y winapp2
+src-tauri/src/browsers/                   caché de navegadores por perfil (Chromium: `Cache`, `Code Cache`, `GPUCache`; Firefox: `cache2` en `%LOCALAPPDATA%`), lista cerrada
 src-tauri/src/gaming/activity.rs          juego en curso como proceso bloqueante
 src-tauri/src/apps/preinstalled.rs        apps preinstaladas: bloqueos y desinstalación por usuario
 src-tauri/src/deletion/fast_delete.rs     staging y borrado paralelo
@@ -49,6 +58,7 @@ src-tauri/tests/sandbox_fixtures.rs       escaneo y limpieza en TempDir
 src-tauri/tests/dev_cleaner_tests.rs      reglas, bloqueos y comandos simulados
 src-tauri/tests/protection_and_system_tests.rs   rutas protegidas
 src-tauri/tests/engine_and_sync_tests.rs  borrado rápido y protección
+src-tauri/tests/duplicates_tests.rs       duplicados y hardlinks
 src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una prueba)
 ```
 
@@ -56,6 +66,12 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 
 - La UI nunca manda rutas a ejecutar: manda el `plan_id`. El plan se retira del mapa al empezar, así que no se puede repetir.
 - `validate_target_path` comprueba la forma léxica y la canónica, y termina en `is_protected_default`. Es la única puerta: ningún camino nuevo puede saltársela, tampoco los de segundo plano.
+- La búsqueda global (`src-tauri/src/search/`) nunca borra ni protege por su cuenta: muestra también las rutas protegidas (`isProtected`) y entrega lo seleccionado a la vista previa de limpieza normal (`cmd_preview_cleanup`), donde `validate_target_path` las bloquea. Las marcas del árbol y el candado de cada fila (que sale del motor de protección en cada página) son solo para mostrar; la puerta sigue siendo `validate_target_path`.
+- Duplicados: de cada grupo siempre queda una copia. `select::choose` lo exige al planear y `select::verify` lo repite al ejecutar, byte a byte, con la copia conservada abierta sin permitir escribirla ni borrarla hasta que acaba el pipeline. Un hash (o su caché) nunca autoriza un borrado. El plan vive en `DuplicatesState`; solo lo aprobado pasa por `pending_plans` a `cmd_execute_cleanup`.
+- Vacíos y enlaces (`empties`): solo se listan carpetas más externas, archivos de 0 bytes y enlaces rotos; `disk::recheck` repite la comprobación en disco al planear y justo antes de borrar (carpeta sin ningún archivo, sin reparse ni placeholder; archivo de 0 bytes sin ADS ni hardlink). Destino no disponible (unidad ausente, extraíble, de red, `subst` o error distinto de «no existe») nunca es roto. Los symlinks y junctions solo se listan: el pipeline no los borra (`exists()` los sigue) y no se ha cambiado.
+- Descargas (`downloads`): carpeta solo por `FOLDERID_Downloads` (`usable_root`: raíz de unidad, perfil, sistema o protegida = vista vacía con aviso); solo archivos directos, nunca carpetas ni lo extraído. `disk::recheck` repite al planear y al ejecutar: existe, archivo normal sin reparse ni placeholder, mismo tamaño y mtime que el índice, antigüedad por mtime, no protegido. Descarga incompleta: `.crdownload` es `seguro` solo con ningún navegador Chromium abierto; `.part`/`.partial` siempre `revisar`; con el navegador abierto o la lista de procesos vacía no se planea ni se ejecuta. «Ya instalado» (solo `.exe`, coincidencia estricta de `ProductName`) y «ya extraído» son etiquetas, nunca preseleccionan. El archivo nunca se ejecuta.
+- Hardlink: `hardlink::replace` revalida todo y hace enlace temporal + renombrado; nunca borra antes. Solo NTFS, mismo volumen, fuera de sistema y programas, sin enlaces en la ruta ni flujos adicionales.
+- Solo `duplicates::files::open` abre archivos del buscador: mira los atributos antes y nunca lee placeholders ni reparse points.
 - La lista crítica está compilada. El archivo de usuario solo añade entradas; nunca anula una crítica.
 - Si la Papelera falla, el elemento queda en disco y se informa como fallo. Jamás se pasa a borrado permanente.
 - La Papelera se llena en 20 lotes como máximo, para que el avance sea real; cada lote conserva su respaldo elemento a elemento.
@@ -72,6 +88,8 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 - `stop_signal::request()` es del proceso entero y no se deshace: se pide al salir. Los ejecutores lo miran entre ítems y dejan los restantes intactos.
 - Toda ejecución dentro de la app se anuncia con `begin_cleaning`; si no, «Salir» no sabría que hay una en curso.
 - Limpieza rápida: solo reglas seguras sin administrador ni promociones, y solo con una clave de un uso o la confirmación en la ventana.
+- Navegadores (`src-tauri/src/browsers/`): una `DevRule` por perfil, nivel `seguro`, solo la lista cerrada de carpetas; los nombres de perfil de `Local State`/`profiles.ini` son datos no confiables (un segmento, canónica = escrita, sin enlaces). Navegador abierto = se omite al planear y de nuevo al ejecutar; nunca se cierra. Firefox sigue con `TODO: verificar`.
+- Catálogo comunitario (`src-tauri/src/community/`, `docs/COMMUNITY_CLEANERS.md`): cada archivo se convierte en `DevRule` y usa el plan y `cmd_dev_execute` de Limpieza Dev. Rutas solo bajo `%LOCALAPPDATA%`/`%APPDATA%`/`%TEMP%` y estrictamente dentro de la carpeta de la app, sin enlaces (canónica = escrita). Se valida en CI (`scripts/validate-cleaners.mjs`), al cargar, al resolver y en `recheck_plan` antes de ejecutar. Nunca preseleccionado; winapp2 = solo carpetas enteras, nivel `revisar`.
 - Apps preinstaladas: `remove_apps` repite los bloqueos en Rust. Solo usuario actual, nunca programado, sin paquetes aprovisionados.
 
 ## Control coverage
@@ -113,3 +131,9 @@ src-tauri/tests/stop_signal_tests.rs      parada entre ítems (un proceso, una p
 
 - [x] `destructive-operations`: plan por identificador, Papelera sin degradación, staging en el mismo volumen y guardia de sandbox (promovido en 2.2.0)
 - [ ] `destructive-operations`: al reanudar un vaciado tras un fallo, comprobar que lo que hay en staging lo puso la propia app (evidencia: `src-tauri/src/deletion/fast_delete.rs`)
+
+## Herramientas nativas de Windows (`native_tools`)
+
+- Solo lee y abre herramientas (System32 por ruta absoluta); nunca borra shadow copies, puntos de restauración ni Windows.old.
+- `compress.rs::validate` revalida en disco (protección completa, NTFS, sin reparse/cloud/EFS, no Windows/Program Files/ProgramData/raíz) en la vista previa y otra vez antes de `compact.exe`; después encola `OfficialCommand` para la carpeta.
+- «Antes/después» de comprimir se miden con `GetCompressedFileSizeW` (`measure_real`, un error es `None`, nunca 0): el índice da 0 para archivos WOF (TODO: verificar), así que no se usa para eso.

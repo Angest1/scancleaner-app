@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn keeps_only_safe_rules_that_need_no_administrator() {
-        let catalog = ScheduledCatalog::load().unwrap();
+        let catalog = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).unwrap();
         let review = rule_with(&catalog, |r| r.nivel == SafetyLevel::Revisar);
         let admin = rule_with(&catalog, |r| {
             r.nivel == SafetyLevel::Seguro && r.precondiciones.requires_admin
@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn without_a_stored_profile_it_uses_the_default_one() {
-        let catalog = ScheduledCatalog::load().unwrap();
+        let catalog = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).unwrap();
         let quick = quick_profile(&ScheduledConfig::default(), &catalog);
         assert!(!quick.reglas.is_empty());
         assert!(quick

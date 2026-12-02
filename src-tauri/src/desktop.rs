@@ -36,7 +36,7 @@ use crate::state::AppState;
 use crate::storage::{default_db_path, Storage};
 
 use crate::scheduled::delegate::{app_is_open, AppRequest};
-use crate::{background, commands, diagnostics, i18n, scheduled, service};
+use crate::{background, commands, diagnostics, history, i18n, scheduled, service};
 
 /// Title of the versions without tray: a second launch still looks for their window.
 const LEGACY_WINDOW_TITLE: &str = "ScanCleaner — Analizador y Limpiador de Discos";
@@ -511,6 +511,10 @@ fn start_background_sync_workers(app_handle: tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // A command line verb (`scan`, `duplicates`, `clean`, `--help`...) never opens the window.
+    if let Some(code) = crate::cli::try_run(&args) {
+        std::process::exit(code);
+    }
     let mode = parse_startup_args(&args);
     i18n::set_language(&AppSettings::load().language);
     // Elevated actions come first: they must not write to the user's log folder.
@@ -535,6 +539,7 @@ pub fn run() {
     background::tray_owner::release_if_main_thread_panics();
     let mut open_run = None;
     let mut open_page = None;
+    let mut open_folder = None;
     let startup = match mode {
         StartupMode::App(app_args) => app_args,
         StartupMode::ScheduledClean {
@@ -568,6 +573,21 @@ pub fn run() {
             }
             open_page = Some("dev_cleaner".to_string());
             Default::default()
+        }
+        StartupMode::Explore { folder } => {
+            open_folder = folder.filter(|f| std::path::Path::new(f).is_dir());
+            if let Some(folder) = &open_folder {
+                if app_is_open() && instance::send_folder(folder) {
+                    return;
+                }
+            }
+            Default::default()
+        }
+        StartupMode::InstallExplorerMenu => {
+            std::process::exit(background::explorer_menu::install_verb())
+        }
+        StartupMode::RemoveExplorerMenu => {
+            std::process::exit(background::explorer_menu::remove_verb())
         }
         // Handled above.
         StartupMode::ElevatedClean { .. }
@@ -612,6 +632,7 @@ pub fn run() {
     let start_in_tray = startup.background;
     let background_state = Background::default();
     background_state.lifecycle.set_page(open_page);
+    background_state.lifecycle.set_folder(open_folder);
     let scheduled_state = scheduled::session::ScheduledState::default();
     if let Ok(mut pending) = scheduled_state.pending_open.lock() {
         *pending = open_run;
@@ -621,6 +642,11 @@ pub fn run() {
         .manage(app_state)
         .manage(scheduled_state)
         .manage(background_state)
+        .manage(commands::search::SearchState::default())
+        .manage(commands::duplicates::DuplicatesState::default())
+        .manage(commands::empties::EmptiesState::default())
+        .manage(commands::downloads::DownloadsState::default())
+        .manage(commands::native_tools::NativeToolsState::default())
         .setup(move |app| {
             background::start(app.handle(), start_in_tray);
             if !start_in_tray || !background::tray::available(app.handle()) {
@@ -628,6 +654,7 @@ pub fn run() {
             }
             start_background_sync_workers(app.handle().clone());
             scheduled::session::start(app.handle());
+            history::hooks::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -665,10 +692,42 @@ pub fn run() {
             commands::cmd_get_treemap_children,
             commands::cmd_get_top_entries,
             commands::cmd_search_volume,
+            commands::search::cmd_search_run,
+            commands::search::cmd_search_page,
+            commands::search::cmd_search_revalidate,
+            commands::search::cmd_search_export,
+            commands::search::cmd_search_saved_list,
+            commands::search::cmd_search_saved_save,
+            commands::search::cmd_search_saved_delete,
+            commands::native_tools::cmd_native_tools_report,
+            commands::native_tools::cmd_native_tool_open,
+            commands::native_tools::cmd_compress_preview,
+            commands::native_tools::cmd_compress_execute,
+            commands::native_tools::cmd_compress_cancel,
+            commands::duplicates::cmd_duplicates_scan,
+            commands::duplicates::cmd_duplicates_cancel,
+            commands::duplicates::cmd_duplicates_result,
+            commands::duplicates::cmd_duplicates_export,
+            commands::export::cmd_export_entries,
+            commands::duplicates::cmd_duplicates_preview,
+            commands::duplicates::cmd_duplicates_execute,
+            commands::duplicates::cmd_duplicates_hardlink_preview,
+            commands::duplicates::cmd_duplicates_hardlink_execute,
+            commands::empties::cmd_empties_scan,
+            commands::empties::cmd_empties_preview,
+            commands::empties::cmd_empties_execute,
+            commands::downloads::cmd_downloads_scan,
+            commands::downloads::cmd_downloads_preview,
+            commands::downloads::cmd_downloads_execute,
+            commands::history::cmd_history_overview,
+            commands::history::cmd_history_changes,
+            commands::history::cmd_history_growth_map,
             commands::cmd_get_category_breakdown,
             commands::cmd_reload_rules,
             commands::cmd_get_access_denied,
             commands::cmd_open_in_explorer,
+            commands::preview::cmd_preview_file,
+            commands::preview::cmd_preview_open_default,
             commands::cmd_list_installed_apps,
             commands::cmd_uninstall_app,
             commands::cmd_get_uninstall_leftovers,
@@ -736,6 +795,14 @@ pub fn run() {
             commands::preinstalled::cmd_preinstalled_remove,
             commands::preinstalled::cmd_create_restore_point,
             commands::preinstalled::cmd_open_store,
+            commands::browsers::cmd_browsers_scan,
+            commands::browsers::cmd_browsers_preview,
+            commands::browsers::cmd_browsers_execute,
+            commands::community::cmd_community_scan,
+            commands::community::cmd_community_import_winapp2,
+            commands::community::cmd_community_clear_import,
+            commands::community::cmd_community_preview,
+            commands::community::cmd_community_execute,
             commands::gaming::cmd_gaming_cleaning,
             commands::gaming::cmd_gaming_preview,
             commands::gaming::cmd_gaming_execute,

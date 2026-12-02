@@ -57,7 +57,7 @@ fn config() -> ScheduledConfig {
 }
 
 fn sync(cfg: &ScheduledConfig, exe: &str, b: &FakeBackend) -> SyncReport {
-    let cat = ScheduledCatalog::load().unwrap();
+    let cat = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).unwrap();
     sync_tasks(cfg, &cat, Path::new(exe), SID, b, false).unwrap()
 }
 

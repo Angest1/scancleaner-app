@@ -46,7 +46,7 @@ docs/SERVICE_PROTOCOL.md                     especificación
 - El instalador usa carpetas conocidas, nunca variables de entorno, y no borra archivos que no puso.
 - Un cambio de mensajes sube `PROTOCOL_VERSION` y el nombre del pipe, y actualiza `docs/SERVICE_PROTOCOL.md` en el mismo cambio.
 - El inicio con Windows ya no está aquí: `src-tauri/src/background/autostart.rs`. `--minimized-tray` se acepta como `--background` por las entradas antiguas.
-- La app debe funcionar igual si el servicio no existe, no responde o es de otra versión.
+- La app debe funcionar igual si el servicio no existe, no responde o es de otra versión. El snapshot que envía el servicio es el de `index/snapshot.rs` (`SNAPSHOT_VERSION`); si la app lo rechaza por versión, `scanner/mod.rs` cae a la ruta de respaldo y deja el motivo en el registro. Un cambio del formato del snapshot sube `SNAPSHOT_VERSION` **y** `PROTOCOL_VERSION` con el pipe (un servicio viejo seguiría enviando el formato anterior), añade el pipe anterior a `LEGACY_PIPE_NAMES` (solo se mira si existe, nunca se le envía nada: `outdated` avisa en Ajustes) y actualiza `docs/INDEX_FORMAT.md` y `docs/SERVICE_PROTOCOL.md`.
 
 - La limpieza programada no pasa por el servicio. Sus argumentos (`--scheduled-clean`, con `--retry <1-4>` en un reintento, `--register-elevated-task`…) se interpretan en `startup.rs` con forma exacta; los verbos elevados salen antes de cargar nada escrito por el usuario (`desktop.rs`).
 

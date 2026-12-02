@@ -79,12 +79,17 @@ pub fn profile_paths(profile: &CleanProfile, catalog: &ScheduledCatalog) -> Vec<
 
 /// Loads the saved index and applies the changes since: the USN journal, or the profile's own
 /// folders when the journal is not available.
-fn load_index(profile: &CleanProfile, catalog: &ScheduledCatalog) -> Vec<ScanTree> {
+/// Also says, for each tree and in the same order, whether it is up to date.
+pub(crate) fn load_index(
+    profile: &CleanProfile,
+    catalog: &ScheduledCatalog,
+) -> (Vec<ScanTree>, Vec<bool>) {
     let ctx = DerivedBuildContext::load_default();
     let paths = profile_paths(profile, catalog);
     let elevated = is_elevated();
     let service = !elevated && ping_service();
     let mut trees = Vec::new();
+    let mut up_to_date = Vec::new();
     for d in fixed_drive_infos() {
         if !profile.applies_to_drive(&d.root_path) {
             continue;
@@ -110,8 +115,9 @@ fn load_index(profile: &CleanProfile, catalog: &ScheduledCatalog) -> Vec<ScanTre
             }
         }
         trees.push(tree);
+        up_to_date.push(current);
     }
-    trees
+    (trees, up_to_date)
 }
 
 fn on_drive(path: &Path, root: &str) -> bool {
@@ -224,7 +230,7 @@ pub fn conclude(profile: &CleanProfile, summary: &RunSummary) {
     toast::notify_run(&profile.notificacion, summary);
 }
 
-fn run_headless(profile: &CleanProfile, catalog: &ScheduledCatalog) -> RunOutcome {
+pub(crate) fn run_headless(profile: &CleanProfile, catalog: &ScheduledCatalog) -> RunOutcome {
     unsafe {
         let _ = SetPriorityClass(GetCurrentProcess(), PROCESS_MODE_BACKGROUND_BEGIN);
     }
@@ -237,7 +243,8 @@ fn run_headless(profile: &CleanProfile, catalog: &ScheduledCatalog) -> RunOutcom
             Some(reason.message().to_string()),
         ),
         Ok(()) => {
-            let trees = load_index(profile, catalog);
+            let (trees, up_to_date) = load_index(profile, catalog);
+            crate::history::hooks::before_headless_clean(&trees, &up_to_date);
             let summary = {
                 let refs: Vec<&ScanTree> = trees.iter().collect();
                 let view = IndexView {

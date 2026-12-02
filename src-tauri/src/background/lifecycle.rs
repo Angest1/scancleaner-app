@@ -59,6 +59,7 @@ struct Inner {
     prompt: Option<Prompt>,
     asked_close_at: Option<Instant>,
     page: Option<String>,
+    folder: Option<String>,
     exit_when_idle: bool,
     leaving: bool,
 }
@@ -67,6 +68,8 @@ struct Inner {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct WindowRequest {
     pub page: Option<String>,
+    /// Folder to open in the treemap.
+    pub folder: Option<String>,
     pub prompt: Option<Prompt>,
 }
 
@@ -101,10 +104,16 @@ impl Lifecycle {
         self.with(|i| i.page = page);
     }
 
+    /// For a start that goes straight to a folder.
+    pub fn set_folder(&self, folder: Option<String>) {
+        self.with(|i| i.folder = folder);
+    }
+
     /// The window is showing what was pending.
     pub fn take_request(&self) -> WindowRequest {
         self.with(|i| WindowRequest {
             page: i.page.take(),
+            folder: i.folder.take(),
             prompt: i.prompt.take(),
         })
     }
@@ -117,6 +126,12 @@ impl Lifecycle {
 
     pub fn open_page(&self, shell: &dyn Shell, page: &str) {
         self.with(|i| i.page = Some(page.to_string()));
+        self.show(shell);
+        shell.signal();
+    }
+
+    pub fn open_folder(&self, shell: &dyn Shell, folder: &str) {
+        self.with(|i| i.folder = Some(folder.to_string()));
         self.show(shell);
         shell.signal();
     }

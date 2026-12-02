@@ -44,3 +44,25 @@ Then start the app with `pnpm tauri dev` and choose the language in **Settings â
 ## Changing a text
 
 Change it in `en.json` and in every language you can write well. If the meaning changes, add a new key instead of reusing the old one, so the other languages show the English text until they are updated. Never build a sentence from fragments: write the whole sentence, with named variables.
+
+## Adding a cleaner
+
+A cleaner says which cache folders of one installed app ScanCleaner may offer to empty. One file per app in `cleaners/apps/<app-id>.json`, checked against `cleaners/schema.json`. Browsers are not accepted here yet.
+
+1. Copy `cleaners/apps/discord.json`, rename it to `<app-id>.json` and change `id` to the same `<app-id>`. Each cleaner `id` starts with it (`<app-id>-cache`).
+2. Fill in `mantenedores` (your GitHub user), `deteccion` (a folder, an executable or the name in Windows' installed programs; if the app is not installed the cleaner does not appear), `carpetasApp` (the folder of the app itself) and `rutas`.
+3. Add its three texts to `locales/en.json` and `locales/es.json`: `community.<cleaner-id>.name`, `.loses` (what the user loses) and `.evidence` (where you saw the folders).
+4. Add the file to the `EMBEDDED` list in `src-tauri/src/community/mod.rs` (a test fails if the folder and the list differ).
+5. Run `pnpm validate-cleaners` and `pnpm check-translations`.
+
+What the checks enforce (CI and the app, both):
+
+- Only `%LOCALAPPDATA%`, `%APPDATA%` or `%TEMP%`, and always strictly inside the folder of the app: never the root, never `..`, no wildcards, no other variables, no registry, no commands. Links and junctions are not followed.
+- Nothing that crosses the never list of the Dev cleaner (`.git`, `.env`, databases, `.vhdx`, source files) or a protected path.
+- Cache folders only. If you are not sure a folder holds nothing but cache, leave it out.
+- `id` unique across the whole catalog and the rules of the app.
+- New cleaners are level `revisar`: never preselected, always reviewed by the user. Only a maintainer promotes one to `seguro`, writing `promovidoPor`.
+- The app must be closed: list its processes in `procesos`. Cleaning goes to the Recycle Bin.
+- A cleaner you could not verify on a real computer is `"enabled": false` with a `todo` that starts with `TODO: verificar`. It is kept in the catalog and never offered. Enabled cleaners need `evidencia.builds` (the Windows build where you saw the folders, `19045.6466` style) and an honest `evidence` text; do not link a source you did not read.
+
+Details: `docs/COMMUNITY_CLEANERS.md`.

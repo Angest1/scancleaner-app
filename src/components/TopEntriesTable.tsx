@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeferredReorder } from "../hooks/useDeferredReorder";
 import { useEntrance } from "../hooks/useEntrance";
+import { previewRow } from "../hooks/useQuickLook";
 import { colorForCategory, formatBytes, formatUnixTs } from "../lib/format";
 import type { TopEntryDto } from "../lib/ipc";
 import { tx } from "../lib/messages";
@@ -184,6 +185,7 @@ export function TopEntriesTable({
               return (
                 <div
                   key={item.nodeId}
+                  {...(kind === "files" ? previewRow(item.fullPath) : {})}
                   className="group grid grid-cols-[minmax(0,1fr)_88px_40px] md:grid-cols-[minmax(0,1fr)_128px_104px_92px_118px] items-center gap-2 px-3 border-b border-border-subtle hover:bg-elevated/65 transition-colors duration-140"
                   style={{
                     position: "absolute",

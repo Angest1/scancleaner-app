@@ -1,4 +1,5 @@
 import type { CloseAction, LowSpaceSettings } from "./ipcBackgroundTypes";
+import type { SavedSearch } from "./ipcSearchTypes";
 
 export type ScanEngineMode =
   | "mft_direct"
@@ -20,12 +21,33 @@ export interface AppSettings {
   minimizeToTray: boolean;
   keepIndexInBackground: boolean;
   lowSpace: LowSpaceSettings;
+  /** Only the search commands change them. */
+  savedSearches: SavedSearch[];
+  /** What the disk-usage history records and for how long. */
+  history: HistorySettings;
+  /** Explorer context menu; `null` until the installer or the user decides. */
+  explorerMenu: boolean | null;
+}
+
+export interface HistorySettings {
+  thresholdMb: number;
+  maxDepth: number;
+  dailyDays: number;
+  weeklyMonths: number;
+}
+
+export interface ElevationStatus {
+  isElevated: boolean;
+  username: string;
 }
 
 export interface IndexingServiceStatus {
   installed: boolean;
   running: boolean;
   pipeReachable: boolean;
+  /** The running service is of an older version: the app does not use it until it is reinstalled. */
+  outdated: boolean;
+  pipeName: string;
   binaryPath: string;
 }
 

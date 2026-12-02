@@ -1,8 +1,9 @@
-import { FolderOpen, Lock, ShieldPlus, Trash2 } from "lucide-react";
+import { Archive, FolderOpen, Lock, ShieldPlus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { formatBytes, formatPercent } from "../lib/format";
+import type { GrowthMap } from "../lib/growthColors";
 import type { TreemapLayoutRectDto, TreemapNodeDto } from "../lib/ipc";
 import { tx } from "../lib/messages";
 import { type TreemapRect, layoutSquarifiedTreemap } from "../lib/treemapLayout";
@@ -12,30 +13,36 @@ interface TreemapCanvasProps {
   nodes?: TreemapNodeDto[];
   nativeRects?: TreemapLayoutRectDto[];
   loading?: boolean;
-  colorBy: "type" | "origin";
+  colorBy: "type" | "origin" | "growth";
+  /** Change in bytes by folder path, for `colorBy="growth"`. */
+  growth?: GrowthMap | null;
   onViewportChange?: (width: number, height: number) => void;
   onDrillDown: (nodeId: number) => void;
   onOpenExplorer: (path: string) => void;
   onSendToCleanup: (node: TreemapNodeDto) => void;
   onProtectPath: (node: TreemapNodeDto) => void;
+  /** Folders only: opens the compress preview. */
+  onCompressFolder?: (node: TreemapNodeDto) => void;
 }
 
 const TOOLTIP_MAX_W = 264;
 const TOOLTIP_EST_H = 96;
 const TOOLTIP_OFFSET = 14;
 const MENU_EST_W = 220;
-const MENU_EST_H = 132;
+const MENU_EST_H = 172;
 
 export function TreemapCanvas({
   nodes = [],
   nativeRects,
   loading = false,
   colorBy,
+  growth,
   onViewportChange,
   onDrillDown,
   onOpenExplorer,
   onSendToCleanup,
   onProtectPath,
+  onCompressFolder,
 }: TreemapCanvasProps) {
   const { t, i18n } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -127,8 +134,8 @@ export function TreemapCanvas({
     void i18n.language;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    renderTreemapCanvas(canvas, rects, size, hovered?.rect.item.id ?? null, colorBy);
-  }, [rects, size, hovered, colorBy, themeTick, i18n.language]);
+    renderTreemapCanvas(canvas, rects, size, hovered?.rect.item.id ?? null, colorBy, growth);
+  }, [rects, size, hovered, colorBy, growth, themeTick, i18n.language]);
 
   const hitTest = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
@@ -217,6 +224,22 @@ export function TreemapCanvas({
                 ? t("treemap.deletionBlocked")
                 : t("treemap.sendToCleanup")}
             </button>
+            {onCompressFolder &&
+              contextMenu.node.kind === "dir" &&
+              !contextMenu.node.isProtected && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[7px] text-[12.5px] text-fg-primary text-left cursor-pointer hover:bg-elevated transition-colors duration-140"
+                  onClick={() => {
+                    onCompressFolder(contextMenu.node);
+                    setContextMenu(null);
+                  }}
+                >
+                  <Archive size={14} className="text-fg-secondary" />
+                  {t("treemap.compressFolder")}
+                </button>
+              )}
             {!contextMenu.node.isProtected && (
               <button
                 type="button"

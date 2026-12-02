@@ -442,6 +442,11 @@ pub fn apply_usn_events_to_tree(
                     moved_dirs.insert(nid);
                 }
 
+                // A rename that also changes the attributes carries them too.
+                if (ev.reason & USN_REASON_BASIC_INFO_CHANGE) != 0 {
+                    tree.set_attribute_flags(nid, ev.file_attributes);
+                }
+
                 applied += 1;
                 continue;
             }
@@ -464,6 +469,16 @@ pub fn apply_usn_events_to_tree(
             != 0;
 
         if let Some(nid) = tree.frn_to_node.get(&ev.frn).copied() {
+            // The user hid the file, or changed the system attribute.
+            if (ev.reason & USN_REASON_BASIC_INFO_CHANGE) != 0 {
+                let before = tree.flags_of(nid);
+                tree.set_attribute_flags(nid, ev.file_attributes);
+                // It is a change of the index even if no size moved: the caller saves and tells
+                // the window, and a search shows the new attribute.
+                if tree.flags_of(nid) != before {
+                    applied += 1;
+                }
+            }
             if is_size_change && !is_dir {
                 let full_path = tree.reconstruct_path(nid);
                 if let Some(snap) = meta_lookup.lookup_by_path(&full_path) {
@@ -492,7 +507,7 @@ pub fn apply_usn_events_to_tree(
                         0,
                         0,
                         ev.timestamp_unix,
-                        NodeFlags::empty(),
+                        NodeFlags::from_win_attributes(ev.file_attributes),
                         ev.frn,
                     );
                     tree.stats.total_dirs += 1;
@@ -516,7 +531,7 @@ pub fn apply_usn_events_to_tree(
                         snap.logical_size,
                         snap.allocated_size,
                         snap.last_write_ts.max(ev.timestamp_unix),
-                        NodeFlags::empty(),
+                        NodeFlags::from_win_attributes(ev.file_attributes),
                         ev.frn,
                     );
                     tree.propagate_delta_upwards(

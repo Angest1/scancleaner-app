@@ -1,16 +1,24 @@
 import {
   AppWindow,
+  Boxes,
   Code2,
+  CopyCheck,
+  Download,
   FolderTree,
+  FolderX,
   Gamepad2,
+  Globe,
   History,
   Home,
   PackageMinus,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Settings,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
+  Wrench,
 } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -38,7 +46,12 @@ const NAV_GROUPS: {
     items: [
       { id: "cleaner", label: "nav.cleaner", icon: Sparkles },
       { id: "dev_cleaner", label: "nav.dev", icon: Code2 },
+      { id: "duplicates", label: "nav.duplicates", icon: CopyCheck },
+      { id: "empties", label: "nav.empties", icon: FolderX },
+      { id: "downloads", label: "nav.downloads", icon: Download },
       { id: "gaming", label: "nav.gaming", icon: Gamepad2 },
+      { id: "community", label: "nav.community", icon: Boxes },
+      { id: "browsers", label: "nav.browsers", icon: Globe },
       { id: "apps", label: "nav.apps", icon: AppWindow },
       { id: "preinstalled", label: "nav.preinstalled", icon: PackageMinus },
     ],
@@ -48,6 +61,8 @@ const NAV_GROUPS: {
     items: [
       { id: "protected", label: "nav.protected", icon: ShieldCheck },
       { id: "history", label: "nav.history", icon: History },
+      { id: "changes", label: "nav.changes", icon: TrendingUp },
+      { id: "windows_tools", label: "nav.windowsTools", icon: Wrench },
       { id: "settings", label: "nav.settings", icon: Settings },
     ],
   },
@@ -66,6 +81,7 @@ interface AppSidebarProps {
   onManualSync: () => void;
   onRelaunchAdmin: () => void;
   onToggleTheme: () => void;
+  onOpenSearch: () => void;
 }
 
 /**
@@ -85,6 +101,7 @@ export function AppSidebar({
   onManualSync,
   onRelaunchAdmin,
   onToggleTheme,
+  onOpenSearch,
 }: AppSidebarProps) {
   const { t } = useTranslation();
   const navRef = useRef<HTMLElement>(null);
@@ -144,6 +161,29 @@ export function AppSidebar({
             )}
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          title={t("search.open")}
+          aria-label={collapsed ? t("search.open") : undefined}
+          aria-keyshortcuts="Control+F"
+          className={`flex items-center shrink-0 rounded-[9px] bg-elevated/70 border border-border-default text-fg-secondary hover:text-fg-primary hover:border-border-strong cursor-pointer transition-[background-color,color,border-color,transform] duration-140 active:scale-[0.97] ${
+            collapsed
+              ? "w-9 h-9 2xl:w-[48px] 2xl:h-[48px] justify-center self-center"
+              : "w-full h-9 2xl:h-[42px] gap-2.5 px-2.5"
+          }`}
+        >
+          <Search size={15} className="shrink-0 2xl:size-[18px]" aria-hidden="true" />
+          {!collapsed && (
+            <>
+              <span className="sc-appear flex-1 truncate text-left text-[12.5px] 2xl:text-[14px] font-medium">
+                {t("search.open")}
+              </span>
+              <kbd className="mono text-[10.5px] text-fg-muted">Ctrl+F</kbd>
+            </>
+          )}
+        </button>
 
         {/* Grouped navigation links */}
         <nav

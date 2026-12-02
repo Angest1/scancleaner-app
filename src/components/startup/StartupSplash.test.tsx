@@ -34,7 +34,14 @@ const context = (indexState: IndexState): StartupContext => ({
   startupDrive: "C:\\",
   rulesPath: "rules.json",
   settings: { ...DEFAULT_SETTINGS },
-  serviceStatus: { installed: false, running: false, pipeReachable: false, binaryPath: "" },
+  serviceStatus: {
+    installed: false,
+    running: false,
+    pipeReachable: false,
+    outdated: false,
+    pipeName: "",
+    binaryPath: "",
+  },
   windowsAnimationsEnabled: true,
   indexState,
 });

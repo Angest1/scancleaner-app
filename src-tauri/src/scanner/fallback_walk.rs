@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
+use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -89,10 +90,19 @@ pub struct RawEntry {
     pub is_cloud_only: bool,
     pub is_recall_open: bool,
     pub is_offline: bool,
+    /// Windows attributes as read, for the hidden and system bits.
+    pub attrs: u32,
     pub logical_size: u64,
     pub allocated_size: u64,
     pub last_write_ts: i64,
     pub file_id: u64,
+}
+
+impl RawEntry {
+    /// Hidden and system bits of the entry.
+    pub fn attr_flags(&self) -> NodeFlags {
+        NodeFlags::from_win_attributes(self.attrs)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -237,6 +247,7 @@ pub fn read_dir_nt(dir_path: &Path) -> Result<Vec<RawEntry>, DirReadError> {
                         is_cloud_only,
                         is_recall_open,
                         is_offline,
+                        attrs,
                         logical_size: logical,
                         allocated_size: allocated,
                         last_write_ts: filetime_to_unix_secs(info.LastWriteTime),
@@ -341,6 +352,7 @@ pub fn read_dir_win32(dir_path: &Path) -> Result<Vec<RawEntry>, DirReadError> {
                 is_cloud_only,
                 is_recall_open,
                 is_offline,
+                attrs,
                 logical_size: logical,
                 allocated_size: allocated,
                 last_write_ts: filetime_to_unix_secs(ft),
@@ -438,7 +450,7 @@ fn walk_dir_work_stealing<'scope, F>(
                         0,
                         0,
                         entry.last_write_ts,
-                        NodeFlags::empty(),
+                        entry.attr_flags(),
                         entry.file_id,
                     );
                     tree.stats.symlinks_skipped += 1;
@@ -452,7 +464,7 @@ fn walk_dir_work_stealing<'scope, F>(
                         0,
                         0,
                         entry.last_write_ts,
-                        NodeFlags::empty(),
+                        entry.attr_flags(),
                         entry.file_id,
                     );
                     tree.stats.junctions_skipped += 1;
@@ -469,12 +481,12 @@ fn walk_dir_work_stealing<'scope, F>(
                     0,
                     0,
                     entry.last_write_ts,
-                    NodeFlags::empty(),
+                    entry.attr_flags(),
                     entry.file_id,
                 );
                 subdirs.push((cid, dir_path.join(&entry.name)));
             } else {
-                let mut flags = NodeFlags::empty();
+                let mut flags = entry.attr_flags();
                 if entry.is_compressed {
                     flags |= NodeFlags::COMPRESSED;
                 }
@@ -752,6 +764,7 @@ fn query_single_entry_fast(target_path: &Path, use_nt: bool) -> Option<RawEntry>
                             is_cloud_only,
                             is_recall_open,
                             is_offline,
+                            attrs,
                             logical_size: logical,
                             allocated_size: allocated,
                             last_write_ts: filetime_to_unix_secs(info.LastWriteTime),
@@ -813,6 +826,7 @@ fn query_single_entry_fast(target_path: &Path, use_nt: bool) -> Option<RawEntry>
         is_cloud_only,
         is_recall_open,
         is_offline,
+        attrs,
         logical_size: logical,
         allocated_size: allocated,
         last_write_ts: filetime_to_unix_secs(ft),
@@ -821,7 +835,7 @@ fn query_single_entry_fast(target_path: &Path, use_nt: bool) -> Option<RawEntry>
 }
 
 fn entry_node_flags_and_kind(entry: &RawEntry) -> (NodeFlags, NodeKind) {
-    let mut flags = NodeFlags::empty();
+    let mut flags = entry.attr_flags();
     if entry.is_compressed {
         flags |= NodeFlags::COMPRESSED;
     }
@@ -873,6 +887,13 @@ pub fn reconcile_subtree_fallback(
     reconcile_path_incremental(tree, target_path, true, ctx)
 }
 
+/// Windows attributes of a folder, 0 if it cannot be read.
+fn dir_attributes(path: &Path) -> u32 {
+    std::fs::symlink_metadata(path)
+        .map(|m| m.file_attributes())
+        .unwrap_or(0)
+}
+
 fn reconcile_path_incremental(
     tree: &mut ScanTree,
     target_path: &Path,
@@ -902,7 +923,7 @@ fn reconcile_path_incremental(
         let Some(entry) = query_single_entry_fast(target_path, use_nt) else {
             return false;
         };
-        let Some(parent_nid) = tree.ensure_dir_path(parent_path) else {
+        let Some(parent_nid) = tree.ensure_dir_path_with(parent_path, &dir_attributes) else {
             return false;
         };
         let (flags, kind) = entry_node_flags_and_kind(&entry);
@@ -922,6 +943,7 @@ fn reconcile_path_incremental(
                 if tree.node_name(cid) != entry.name {
                     tree.rename_node(cid, &entry.name);
                 }
+                tree.set_attribute_flags(cid, entry.attrs);
                 if matches!(kind, NodeKind::Symlink | NodeKind::Junction) {
                     return false;
                 }
@@ -982,15 +1004,21 @@ fn reconcile_path_incremental(
 
     // 3. Directory in-place diff (only touches added/removed/resized entries!)
     let existed_before = tree.find_node_by_path(target_path).is_some();
-    let Some(dir_nid) = tree.ensure_dir_path(target_path) else {
+    let Some(dir_nid) = tree.ensure_dir_path_with(target_path, &dir_attributes) else {
         return false;
+    };
+    // The folder itself may have been hidden or shown since the last look.
+    let attributes_changed = dir_nid != 0 && {
+        let before = tree.flags_of(dir_nid);
+        tree.set_attribute_flags(dir_nid, meta.file_attributes());
+        tree.flags_of(dir_nid) != before
     };
 
     // `(dir_nid, dir_path, is_newly_created_dir)`
     let mut stack: Vec<(u32, PathBuf, bool)> =
         vec![(dir_nid, target_path.to_path_buf(), !existed_before)];
     let mut seen_new_ids: HashSet<u64> = HashSet::new();
-    let mut mutated = !existed_before;
+    let mut mutated = !existed_before || attributes_changed;
     let mut added_subdirs_or_deep = !existed_before;
 
     while let Some((pid, cur_path, is_new_dir)) = stack.pop() {
@@ -1017,6 +1045,7 @@ fn reconcile_path_incremental(
                         tree.rename_node(existing_cid, &entry.name);
                         mutated = true;
                     }
+                    tree.set_attribute_flags(existing_cid, entry.attrs);
                     match kind {
                         NodeKind::Symlink | NodeKind::Junction => {}
                         NodeKind::Dir => {
@@ -1059,7 +1088,7 @@ fn reconcile_path_incremental(
                         0,
                         0,
                         entry.last_write_ts,
-                        NodeFlags::empty(),
+                        entry.attr_flags(),
                         entry.file_id,
                     );
                 }
@@ -1071,7 +1100,7 @@ fn reconcile_path_incremental(
                         0,
                         0,
                         entry.last_write_ts,
-                        NodeFlags::empty(),
+                        entry.attr_flags(),
                         entry.file_id,
                     );
                     tree.stats.total_dirs += 1;

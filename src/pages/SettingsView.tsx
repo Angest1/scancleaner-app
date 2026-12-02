@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { BackgroundSection } from "../components/background/BackgroundSection";
 import { ScheduledCleanSection } from "../components/scheduled/ScheduledCleanSection";
+import { ExplorerMenuSection } from "../components/settings/ExplorerMenuSection";
+import { HistorySection } from "../components/settings/HistorySection";
 import { LanguageSection } from "../components/settings/LanguageSection";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -137,7 +139,9 @@ export function SettingsView({
                 <h2 className="m-0 text-[15px] font-semibold text-fg-primary">
                   {t("settings.service.title")}
                 </h2>
-                {serviceStatus?.running ? (
+                {serviceStatus?.outdated ? (
+                  <Badge tone="warning">{t("settings.service.outdated")}</Badge>
+                ) : serviceStatus?.running ? (
                   <Badge tone="success">
                     <CheckCircle2 size={11} />
                     {t("settings.service.active")}
@@ -159,10 +163,18 @@ export function SettingsView({
 
           <div className="flex items-center gap-2">
             {serviceStatus?.installed ? (
-              <Button variant="danger" onClick={handleUninstallService} disabled={svcBusy}>
-                <Trash2 size={13} />
-                {svcBusy ? t("settings.service.uninstalling") : t("settings.service.uninstall")}
-              </Button>
+              <>
+                {serviceStatus.outdated && (
+                  <Button variant="primary" onClick={handleInstallService} disabled={svcBusy}>
+                    <ShieldCheck size={13} />
+                    {svcBusy ? t("settings.service.installing") : t("settings.service.reinstall")}
+                  </Button>
+                )}
+                <Button variant="danger" onClick={handleUninstallService} disabled={svcBusy}>
+                  <Trash2 size={13} />
+                  {svcBusy ? t("settings.service.uninstalling") : t("settings.service.uninstall")}
+                </Button>
+              </>
             ) : (
               <Button variant="primary" onClick={handleInstallService} disabled={svcBusy}>
                 <ShieldCheck size={13} />
@@ -172,11 +184,15 @@ export function SettingsView({
           </div>
         </div>
 
+        {serviceStatus?.outdated && (
+          <AlertBanner tone="warning">{t("settings.service.outdatedBody")}</AlertBanner>
+        )}
+
         <div className="rounded-[10px] bg-canvas border border-border-subtle px-3.5 py-2.5 text-[12px] text-fg-secondary flex flex-col gap-1">
           <div>
             <Trans
               i18nKey="settings.service.security"
-              values={{ pipe: "\\\\.\\pipe\\ScanCleanerIndexSvc_v2" }}
+              values={{ pipe: serviceStatus?.pipeName ?? "" }}
               components={{ b: <strong />, code: <code className="mono" /> }}
             />
           </div>
@@ -192,6 +208,16 @@ export function SettingsView({
         value={settings.language}
         saving={saving}
         onChange={(language) => updateSettings({ language })}
+      />
+
+      <ExplorerMenuSection
+        enabled={settings.explorerMenu === true}
+        onChange={(explorerMenu) => updateSettings({ explorerMenu })}
+      />
+
+      <HistorySection
+        value={settings.history}
+        onChange={(history) => updateSettings({ history })}
       />
 
       <ScheduledCleanSection drives={drives} />

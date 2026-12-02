@@ -33,9 +33,17 @@ import type {
   ScheduledState,
 } from "./ipcScheduledTypes";
 import type {
+  SavedSearch,
+  SearchQuery,
+  SearchRow,
+  SearchRowRef,
+  SearchSummary,
+} from "./ipcSearchTypes";
+import type {
   AppSettings,
   DeletionJobStatus,
   DriveProgressItem,
+  ElevationStatus,
   FocusSyncResult,
   IndexingServiceStatus,
   SearchHitDto,
@@ -69,10 +77,24 @@ export type {
   SystemFilesReport,
 } from "./ipcDevTypes";
 export type {
+  RelativeSpan,
+  RelativeUnit,
+  SavedSearch,
+  SearchKind,
+  SearchNameMode,
+  SearchQuery,
+  SearchRow,
+  SearchRowRef,
+  SearchSortKey,
+  SearchSummary,
+  TypeCategoryKey,
+} from "./ipcSearchTypes";
+export type {
   AppSettings,
   CleanupProgressEvent,
   DeletionJobStatus,
   DriveProgressItem,
+  ElevationStatus,
   FocusSyncResult,
   FreedSpaceMeasurement,
   IndexingServiceStatus,
@@ -125,11 +147,6 @@ export type {
   TreemapNodeDto,
   TreemapViewDto,
 } from "./ipcScanTypes";
-
-export interface ElevationStatus {
-  isElevated: boolean;
-  username: string;
-}
 
 export interface StartupContext {
   elevation: ElevationStatus;
@@ -220,6 +237,18 @@ export const api = {
       limit,
       driveRoot: driveRoot ?? null,
     }),
+  searchRun: (query: SearchQuery) => invoke<SearchSummary>("cmd_search_run", { query }),
+  searchPage: (searchId: number, offset: number, limit: number) =>
+    invoke<SearchRow[]>("cmd_search_page", { searchId, offset, limit }),
+  /** The path of the file written, or `null` if the user cancelled the folder dialog. */
+  searchRevalidate: (searchId: number, paths: string[]) =>
+    invoke<SearchRow[]>("cmd_search_revalidate", { searchId, paths }),
+  searchExport: (searchId: number, selection: SearchRowRef[] | null) =>
+    invoke<string | null>("cmd_search_export", { searchId, selection }),
+  searchSavedList: () => invoke<SavedSearch[]>("cmd_search_saved_list"),
+  searchSavedSave: (name: string, query: SearchQuery) =>
+    invoke<SavedSearch[]>("cmd_search_saved_save", { name, query }),
+  searchSavedDelete: (id: string) => invoke<SavedSearch[]>("cmd_search_saved_delete", { id }),
   getCategoryBreakdown: (driveRoot?: string | null) =>
     invoke<CategoryBreakdown>("cmd_get_category_breakdown", { driveRoot: driveRoot ?? null }),
   reloadRules: (driveRoot?: string | null) =>

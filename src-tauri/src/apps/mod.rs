@@ -337,6 +337,31 @@ fn measure_app_dir_fast(
     None
 }
 
+/// Names of the programs Windows lists as installed (the `Uninstall` entries read above).
+pub fn uninstall_display_names() -> Vec<String> {
+    let mut raw = Vec::new();
+    for (root, path, tag) in [
+        (
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+            "hklm64",
+        ),
+        (
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+            "hklm32",
+        ),
+        (
+            HKEY_CURRENT_USER,
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+            "hkcu",
+        ),
+    ] {
+        scan_uninstall_hive(root, path, tag, &mut raw);
+    }
+    raw.into_iter().map(|a| a.name).collect()
+}
+
 pub fn list_installed_apps(scan_trees: &[&ScanTree]) -> Vec<InstalledApp> {
     let mut raw_win32 = Vec::new();
     scan_uninstall_hive(

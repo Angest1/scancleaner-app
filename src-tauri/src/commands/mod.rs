@@ -1,8 +1,18 @@
 pub mod background;
+pub mod browsers;
+pub mod community;
+pub mod downloads;
+pub mod duplicates;
+pub mod empties;
+pub mod export;
 pub mod gaming;
+pub mod history;
 pub mod language;
+pub mod native_tools;
 pub mod preinstalled;
+pub mod preview;
 pub mod scheduled;
+pub mod search;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -19,7 +29,7 @@ use crate::apps::{
     list_installed_apps, open_windows_apps_settings, trigger_native_uninstall, AppSource,
     InstalledApp,
 };
-use crate::background::{autostart, Background};
+use crate::background::{autostart, explorer_menu, Background};
 use crate::categorizer::{classify_tree, user_rules_path, CategoryBreakdown, RulesConfig};
 use crate::cleaner::detectors::{discover_cleanup_candidates_from_trees, CleanupCandidatesReport};
 use crate::cleaner::executor::{
@@ -64,7 +74,7 @@ use crate::scanner::model::{
 };
 use crate::scanner::treemap_layout::{compute_treemap_layout, TreemapLayoutDto};
 use crate::scanner::{scan_directory_with_options, ScanOptions};
-use crate::service::client::{ping_service, ServiceUsnJournalReader};
+use crate::service::client::{outdated_service_running, ping_service, ServiceUsnJournalReader};
 use crate::service::installer::{
     query_service_status, request_service_action_uac, IndexingServiceStatus,
 };
@@ -103,6 +113,12 @@ pub struct DriveProgressItem {
     pub stale: bool,
     pub engine_mode: ScanEngineMode,
 }
+
+/// A drive and, if a usable snapshot was on disk, its tree, creation time and size in bytes.
+type LoadedDriveSnapshot = (
+    DriveInfo,
+    Option<(crate::scanner::model::ScanTree, i64, u64)>,
+);
 
 /// Advance of all the drives, weighted by used space. `None` while nothing measurable has
 /// advanced: the interface then shows activity instead of a false 0 %.
@@ -412,10 +428,7 @@ pub async fn cmd_bootstrap_startup(
     let on_event_snap = on_event.clone();
     let snap_state_clone = snap_progress_state.clone();
     let total_drives_count = drives.len();
-    let loaded_snaps: Vec<(
-        DriveInfo,
-        Option<(crate::scanner::model::ScanTree, i64, u64)>,
-    )> = tauri::async_runtime::spawn_blocking(move || {
+    let loaded_snaps: Vec<LoadedDriveSnapshot> = tauri::async_runtime::spawn_blocking(move || {
         // Load sequentially (`into_iter`) so only ONE LZ4 decompression buffer exists at a time
         drives_for_load
             .into_iter()
@@ -514,6 +527,9 @@ pub async fn cmd_bootstrap_startup(
                 .any(|(_, ts, _)| now_unix.saturating_sub(*ts) > 6 * 3600)
         {
             observations.push("[[scan.note.oldSnapshots]]".to_string());
+        }
+        if outdated_service_running() {
+            observations.push("[[scan.note.serviceOutdated]]".to_string());
         }
 
         let elapsed = t0.elapsed().as_millis() as u64;
@@ -829,6 +845,9 @@ pub async fn cmd_bootstrap_startup(
 
     if partial && observations.is_empty() {
         observations.push("[[scan.note.fallbackUsed]]".to_string());
+    }
+    if outdated_service_running() {
+        observations.push("[[scan.note.serviceOutdated]]".to_string());
     }
 
     let elapsed = t0.elapsed().as_millis() as u64;
@@ -1519,6 +1538,7 @@ pub async fn cmd_execute_cleanup(
             .remove(&plan_id)
             .ok_or_else(|| "[[errors.cleanup.planExpired]]".to_string())?
     };
+    crate::history::hooks::before_clean(&app);
 
     // 1. Optimistic UI tree update: hide targeted nodes immediately and subtract from parents!
     let mut hidden_nodes: Vec<(String, NodeId, PathBuf)> = Vec::new();
@@ -1790,6 +1810,7 @@ pub async fn cmd_dev_execute(
             .remove(&plan_id)
             .ok_or_else(|| "[[errors.dev.planExpired]]".to_string())?
     };
+    crate::history::hooks::before_clean(&app);
 
     // Optimistically hide targeted filesystem paths immediately
     let mut hidden: Vec<(String, NodeId, String)> = Vec::new();
@@ -2110,6 +2131,8 @@ pub fn cmd_save_app_settings(
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         autostart::apply(&autostart::HkcuRun, settings.start_with_windows_tray, &exe)?;
     }
+    let prev_menu = state.settings.read().ok().and_then(|g| g.explorer_menu);
+    explorer_menu::on_save(prev_menu, settings.explorer_menu)?;
     settings.save()?;
     if let Ok(mut g) = state.settings.write() {
         *g = settings.clone();

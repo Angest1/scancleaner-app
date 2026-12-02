@@ -127,7 +127,7 @@ impl World {
         Self {
             temp: tempfile::tempdir().unwrap(),
             logs: tempfile::tempdir().unwrap(),
-            catalog: ScheduledCatalog::load().unwrap(),
+            catalog: ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).unwrap(),
             runner: FakeRunner::default(),
             bin: FakeBin::default(),
             executor: FakeExecutor::default(),
@@ -587,7 +587,9 @@ fn steam_world() -> (World, String, PathBuf) {
     rule.enabled = true;
     rule.verificado.as_mut().unwrap().builds = vec!["19045.6466".to_string()];
     let id = rule.id.clone();
-    w.catalog = ScheduledCatalog::load().unwrap().with_rule(rule, 19045);
+    w.catalog = ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer)
+        .unwrap()
+        .with_rule(rule, 19045);
     w.steam_root = Some(w.temp.path().to_path_buf());
     (w, id, cache)
 }

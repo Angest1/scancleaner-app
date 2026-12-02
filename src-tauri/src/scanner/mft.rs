@@ -569,7 +569,7 @@ pub fn build_tree_from_mft_records(
                         0,
                         0,
                         rec.last_write_ts.max(pfn.last_write_ts),
-                        NodeFlags::empty(),
+                        NodeFlags::from_win_attributes(rec.attrs),
                         child_frn,
                     );
                     tree.stats.symlinks_skipped += 1;
@@ -583,7 +583,7 @@ pub fn build_tree_from_mft_records(
                         0,
                         0,
                         rec.last_write_ts.max(pfn.last_write_ts),
-                        NodeFlags::empty(),
+                        NodeFlags::from_win_attributes(rec.attrs),
                         child_frn,
                     );
                     tree.stats.junctions_skipped += 1;
@@ -599,7 +599,7 @@ pub fn build_tree_from_mft_records(
                     0,
                     0,
                     rec.last_write_ts.max(pfn.last_write_ts),
-                    NodeFlags::empty(),
+                    NodeFlags::from_win_attributes(rec.attrs),
                     child_frn,
                 );
                 // Only enqueue directory traversal once (link_idx == 0)
@@ -607,7 +607,7 @@ pub fn build_tree_from_mft_records(
                     queue.push((child_frn, cid));
                 }
             } else {
-                let mut flags = NodeFlags::empty();
+                let mut flags = NodeFlags::from_win_attributes(rec.attrs);
                 let is_compressed = (rec.attrs & FILE_ATTRIBUTE_COMPRESSED.0) != 0;
                 let is_sparse = (rec.attrs & FILE_ATTRIBUTE_SPARSE_FILE.0) != 0;
                 let is_recall_data = (rec.attrs & FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS.0) != 0;

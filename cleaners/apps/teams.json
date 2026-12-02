@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "teams",
+  "nombre": "Microsoft Teams",
+  "mantenedores": ["Angest1"],
+  "deteccion": {
+    "carpetas": ["%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe"],
+    "ejecutables": [],
+    "desinstalar": ["Microsoft Teams"]
+  },
+  "carpetasApp": ["%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe"],
+  "limpiadores": [
+    {
+      "id": "teams-cache",
+      "nombre": "[[community.teams-cache.name]]",
+      "rutas": ["%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe\\AC\\INetCache"],
+      "nivel": "revisar",
+      "procesos": ["ms-teams.exe"],
+      "queSePierde": "[[community.teams-cache.loses]]",
+      "evidencia": {
+        "texto": "[[community.teams-cache.evidence]]",
+        "fecha": "2026-12-01",
+        "builds": []
+      },
+      "enabled": false,
+      "todo": "TODO: verificar. En esta máquina existe AC\\INetCache, pero no se vio carpeta de caché propia de Teams en LocalCache; falta confirmar qué subcarpetas de caché usa la versión actual."
+    }
+  ]
+}

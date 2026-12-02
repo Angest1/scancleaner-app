@@ -34,9 +34,57 @@ const ITEMS: { key: string; swatch: ReactNode }[] = [
   },
 ];
 
-/** One line under the treemap. The cells illustrate size: they are not disk sectors. */
-export function TreemapLegend() {
+const ARROW = "block w-0 h-0 border-x-[5px] border-x-transparent";
+
+/** Same colours as `growthColors`; the arrows are drawn on the tiles as well. */
+const GROWTH_ITEMS: { key: string; swatch: ReactNode }[] = [
+  {
+    key: "treemap.legend.grew",
+    swatch: <span className={`${ARROW} border-b-[8px] border-b-[rgb(229,72,77)]`} />,
+  },
+  {
+    key: "treemap.legend.shrank",
+    swatch: <span className={`${ARROW} border-t-[8px] border-t-[rgb(48,164,108)]`} />,
+  },
+  {
+    key: "treemap.legend.steady",
+    swatch: <span className={`${CELL} bg-[rgb(87,97,117)]`} />,
+  },
+];
+
+/**
+ * One line under the treemap. The cells illustrate size: they are not disk sectors. With the
+ * growth colours it explains those instead.
+ */
+export function TreemapLegend({ growth = "off" }: { growth?: "off" | "on" | "empty" }) {
   const { t } = useTranslation();
+  if (growth !== "off") {
+    return (
+      <ul
+        aria-label={t("treemap.legend.label")}
+        className="flex items-center gap-x-5 m-0 p-0 list-none overflow-x-auto whitespace-nowrap text-[11.5px] text-fg-secondary"
+      >
+        {growth === "empty" ? (
+          <li>{t("explorer.growthNeedsHistory")}</li>
+        ) : (
+          <>
+            {GROWTH_ITEMS.map(({ key, swatch }) => (
+              <li key={key} className="inline-flex items-center gap-1.5 shrink-0">
+                <span
+                  aria-hidden="true"
+                  className="inline-grid place-items-center h-[19px] min-w-[19px]"
+                >
+                  {swatch}
+                </span>
+                {t(key)}
+              </li>
+            ))}
+            <li className="shrink-0 text-fg-muted">{t("treemap.legend.growthScale")}</li>
+          </>
+        )}
+      </ul>
+    );
+  }
   return (
     <ul
       aria-label={t("treemap.legend.label")}

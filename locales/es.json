@@ -159,6 +159,50 @@
       "video": "Videos"
     }
   },
+  "changes": {
+    "approximate": "El historial no llega tan atrás: se compara con la instantánea más antigua ({date}).",
+    "categories": "Por categoría",
+    "chart": {
+      "cleanup": "Antes de una limpieza",
+      "daily": "Instantánea diaria",
+      "label": "Espacio usado de {drive} a lo largo del tiempo",
+      "point": "{date}: {size}",
+      "title": "Espacio usado en el tiempo"
+    },
+    "col": {
+      "before": "Antes",
+      "change": "Cambio",
+      "folder": "Carpeta",
+      "now": "Ahora"
+    },
+    "compareWith": "Comparar con",
+    "date": "Fecha",
+    "dateOption": "Una fecha",
+    "drive": "Unidad",
+    "empty": {
+      "description": "ScanCleaner guarda una instantánea ligera de cada unidad una vez al día mientras está abierto. Vuelve mañana para ver qué creció.",
+      "title": "Todavía no hay suficiente historial"
+    },
+    "gone": "Desaparecida",
+    "goneHint": "No está en la instantánea más reciente: se borró, se renombró o quedó por debajo del umbral de tamaño.",
+    "grew": "Lo que más creció",
+    "loadError": "No se pudo leer el historial.",
+    "new": "Nueva",
+    "newHint": "No estaba en la instantánea anterior: es nueva, se renombró o acaba de superar el umbral de tamaño.",
+    "noneGrew": "Ninguna carpeta creció.",
+    "noneShrank": "Ninguna carpeta se redujo.",
+    "open": "Mostrar {path} en el treemap",
+    "range": "Del {from} al {to}",
+    "shrank": "Lo que más se redujo",
+    "since": {
+      "days30": "Hace 30 días",
+      "days7": "Hace 7 días",
+      "yesterday": "Ayer"
+    },
+    "subtitle": "Qué creció desde la última vez que miraste.",
+    "title": "Cambios",
+    "usedDelta": "Espacio usado"
+  },
   "charts": {
     "empty": "Sin datos suficientes para graficar."
   },
@@ -246,6 +290,68 @@
       "browserOpen": "{browser} está abierto; ciérralo para liberar todos los archivos.",
       "needsAdmin": "Requiere permisos de administrador.",
       "permanent": "Modo de borrado PERMANENTE seleccionado: los archivos no podrán recuperarse desde la Papelera."
+    }
+  },
+  "cli": {
+    "help": "ScanCleaner en la línea de comandos\n\nUso:\n  ScanCleaner.exe scan <unidad|carpeta> [--export <archivo.csv|archivo.json>] [--min-size <tamaño>] [--top <N>] [--depth <N>] [--json]\n  ScanCleaner.exe duplicates <carpeta> [--min-size <tamaño>] [--export <archivo.csv|archivo.json>] [--json]\n  ScanCleaner.exe clean --profile <id> [--dry-run] [--yes] [--json]\n  ScanCleaner.exe --version\n  ScanCleaner.exe --help\n\nOpciones:\n  --export <archivo>  Guarda el resultado como CSV (.csv, se abre en Excel) o JSON (.json). Nunca reemplaza un archivo.\n  --min-size <tamaño> Ignora lo más pequeño: 4096, 500KB, 1.5GB (unidades de 1024).\n  --top <N>           Muestra solo las N entradas más grandes (20 por defecto en pantalla, todas en un archivo).\n  --depth <N>         Niveles a listar bajo la carpeta, de 1 a 64 (1 por defecto).\n  --profile <id>      Perfil de la limpieza programada.\n  --dry-run           Solo lista lo que se borraría. Siempre gana a --yes.\n  --yes               Sin él, clean nunca borra nada.\n  --json              Imprime el resultado como JSON en la salida estándar.\n\nCódigos de salida: 0 hecho, 1 error, 2 parcial o sin completar, 3 argumentos inválidos.\nMás en docs/CLI.md.",
+    "exported": "Guardado: {path}",
+    "source": {
+      "index": "índice guardado",
+      "scan": "escaneo"
+    },
+    "scan": {
+      "summary_one": "{path}: {size} ({allocated} en disco), {count} archivo [{source}]",
+      "summary_other": "{path}: {size} ({allocated} en disco), {count} archivos [{source}]",
+      "denied_one": "Resultado parcial: no se pudo leer {count} carpeta.",
+      "denied_other": "Resultado parcial: no se pudieron leer {count} carpetas."
+    },
+    "duplicates": {
+      "summary_one": "{count} grupo de duplicados, {wasted} desperdiciados",
+      "summary_other": "{count} grupos de duplicados, {wasted} desperdiciados",
+      "group_one": "Grupo {id}: {size} cada uno, {count} copia",
+      "group_other": "Grupo {id}: {size} cada uno, {count} copias",
+      "unreadable_one": "Resultado parcial: no se pudo leer {count} archivo.",
+      "unreadable_other": "Resultado parcial: no se pudieron leer {count} archivos."
+    },
+    "clean": {
+      "noDrive": "El perfil no se ejecutaría ahora: ninguna unidad cumple sus condiciones.",
+      "nothingDeleted": "No se borró nada. Añade --yes para ejecutarlo.",
+      "result": "\"{profile}\": {outcome}",
+      "outcome": {
+        "exito": "hecho",
+        "parcial": "hecho en parte",
+        "error": "falló",
+        "omitida": "no se ejecutó (hay otra limpieza en curso o no se cumplían sus condiciones)",
+        "pospuesta": "pospuesta (hay un juego en ejecución)"
+      },
+      "dryRun_one": "Simulación de \"{profile}\": {size} en {count} elemento.",
+      "dryRun_other": "Simulación de \"{profile}\": {size} en {count} elementos.",
+      "freed_one": "Liberado {size}; {count} elemento borrado, {failed} fallidos.",
+      "freed_other": "Liberado {size}; {count} elementos borrados, {failed} fallidos."
+    },
+    "error": {
+      "seeHelp": "Ejecuta con --help para ver el uso.",
+      "repeated": "La opción {option} se indica más de una vez.",
+      "noValue": "La opción {option} no lleva valor.",
+      "missingValue": "La opción {option} necesita un valor.",
+      "unknownOption": "Opción desconocida: {option}",
+      "unknownCommand": "Comando desconocido: {command}",
+      "invalidValue": "Valor no válido para {option}: {value}",
+      "missingArgument": "Falta un argumento: {what}",
+      "unexpected": "Argumento inesperado: {word}",
+      "invalidPath": "Ruta no válida: {path}",
+      "notLocal": "Solo se aceptan unidades y carpetas locales, sin \"..\" ni sintaxis especial: {path}",
+      "noDrive": "La unidad {drive} no está disponible.",
+      "notFolder": "No es una carpeta: {path}",
+      "isLink": "No se acepta un enlace a otro lugar: {path}",
+      "exportExtension": "El archivo a exportar debe terminar en .csv o .json: {path}",
+      "exportFolder": "La carpeta del archivo a exportar no existe: {path}",
+      "exportExists": "El archivo ya existe y nunca se reemplaza: {path}",
+      "cancelled": "La búsqueda se canceló.",
+      "invalidProfile": "Id de perfil no válido: {profile}",
+      "unknownProfile": "No hay ningún perfil con el id {profile}.",
+      "badProfile": "El perfil {profile} no es válido: {reason}",
+      "profileInactive": "El perfil {profile} está apagado o en pausa, o la limpieza programada está desactivada. Actívalo en la app o usa --dry-run."
     }
   },
   "common": {
@@ -432,6 +538,139 @@
     "total": "Total: {size} ({percent})",
     "used": "Usado:"
   },
+  "duplicates": {
+    "title": "Duplicados",
+    "subtitle": "Busca archivos con el mismo contenido, se llamen como se llamen. De cada grupo siempre queda al menos una copia.",
+    "scope": "Dónde buscar",
+    "addFolder": "Añadir carpeta",
+    "removeFolder": "Quitar {path}",
+    "minSize": "Tamaño mínimo",
+    "scan": "Buscar duplicados",
+    "stop": "Detener",
+    "stage": {
+      "index": "Agrupando los archivos por tamaño",
+      "partial": "Comparando partes de los archivos",
+      "full": "Comparando el contenido completo"
+    },
+    "verifying": "Comprobando que las copias siguen siendo idénticas",
+    "none": "Sin duplicados",
+    "noneHint": "No hay archivos con el mismo contenido en lo que elegiste.",
+    "summary_one": "{count} grupo · {size} en copias repetidas.",
+    "summary_other": "{count} grupos · {size} en copias repetidas.",
+    "truncated": "Se muestran los {shown} que más desperdician.",
+    "unreadable_one": "No se pudo leer {count} archivo.",
+    "unreadable_other": "No se pudieron leer {count} archivos.",
+    "export": "Exportar a CSV",
+    "exported": "Exportado en {path}",
+    "copies_one": "{count} copia",
+    "copies_other": "{count} copias",
+    "each": "{size} cada una",
+    "wasted": "{size} desperdiciados",
+    "select": "Seleccionar {path}",
+    "lastCopy": "Tiene que quedar al menos una copia del grupo.",
+    "links_one": "{count} nombre",
+    "links_other": "{count} nombres",
+    "linksHint": "Este archivo tiene otros nombres en el disco (hardlinks). Eliminar solo este no libera espacio.",
+    "keep": {
+      "title": "Conservar:",
+      "newest": "La más nueva",
+      "oldest": "La más antigua",
+      "shortest": "La ruta más corta",
+      "folder": "Las de una carpeta…"
+    },
+    "selected_one": "{count} copia seleccionada · {size}",
+    "selected_other": "{count} copias seleccionadas · {size}",
+    "delete": "Eliminar seleccionadas",
+    "hardlink": {
+      "action": "Reemplazar por hardlinks",
+      "hint": "Avanzado: las copias pasan a ser nombres de un solo archivo.",
+      "title": "Reemplazar por hardlinks",
+      "warning": "Editar una copia modificará todas. También compartirán fechas y permisos, y las copias reemplazadas no van a la Papelera.",
+      "summary_one": "{count} copia pasará a ser otro nombre de la que se conserva · {size}",
+      "summary_other": "{count} copias pasarán a ser otros nombres de las que se conservan · {size}",
+      "understood": "Entiendo que editar una copia modificará todas",
+      "confirm": "Reemplazar",
+      "running": "Reemplazando…",
+      "done_one": "{count} copia reemplazada · {size}",
+      "done_other": "{count} copias reemplazadas · {size}",
+      "refused_one": "{count} copia quedó como estaba",
+      "refused_other": "{count} copias quedaron como estaban"
+    }
+  },
+  "downloads": {
+    "title": "Descargas antiguas",
+    "subtitle": "Mira en tu carpeta Descargas, donde Windows la tenga, instaladores, imágenes de disco, comprimidos y descargas incompletas que llevan tiempo sin tocarse. Solo se listan los archivos que están directamente dentro. No se elige nada por ti y todo se vuelve a comprobar antes de enviarlo a la Papelera. «Ya instalado» solo se detecta en instaladores .exe; los archivos .msi, .msix y .appx no se etiquetan.",
+    "minAge": "Sin modificar desde hace al menos estos días ({min}-{max}); descargas incompletas: 1 día",
+    "scan": "Buscar en Descargas",
+    "scanning": "Buscando...",
+    "none": "No hay nada que limpiar",
+    "noneHint": "No hay instaladores, imágenes de disco, comprimidos ni descargas incompletas de más de {days} días.",
+    "summary_one": "{count} archivo ({size}).",
+    "summary_other": "{count} archivos ({size}).",
+    "truncated": "Se muestran los primeros {shown}.",
+    "selected_one": "{count} seleccionado",
+    "selected_other": "{count} seleccionados",
+    "delete": "Enviar a la Papelera",
+    "select": "Seleccionar {path}",
+    "installed": "Ya instalado",
+    "extracted": "Ya extraído",
+    "changed": "Cambió desde la búsqueda: ya no es lo que se mostraba.",
+    "browserOpen": "Su navegador está abierto (o no se pudieron leer los programas abiertos), así que no se tocó.",
+    "group": {
+      "installer": "Instalador",
+      "disk_image": "Imagen de disco",
+      "archive": "Comprimido",
+      "incomplete": "Incompleta"
+    },
+    "level": {
+      "seguro": "Seguro",
+      "revisar": "Revisar"
+    },
+    "notice": {
+      "unresolved": "Windows no indicó dónde está la carpeta Descargas.",
+      "unsafe": "La carpeta Descargas es la raíz de una unidad, tu carpeta de perfil, una carpeta del sistema o protegida, o no es una carpeta normal, así que no se ofrece nada.",
+      "not_indexed": "La carpeta Descargas aún no está en el índice. Espera a que termine."
+    },
+    "hint": {
+      "browserOpen": "Hay un navegador abierto (o no se pudieron leer los programas abiertos), así que esta descarga incompleta no se puede elegir ahora."
+    }
+  },
+  "empties": {
+    "title": "Elementos vacíos",
+    "subtitle": "Busca carpetas vacías, archivos vacíos y enlaces o accesos directos rotos en tus carpetas y en las raíces de proyectos. No se elige nada por ti y todo se vuelve a comprobar antes de ir a la Papelera.",
+    "markers": "Archivos vacíos que se conservan (nombres separados por comas)",
+    "markersDefault": ".gitkeep, .keep, __init__.py, .nomedia",
+    "scan": "Buscar elementos vacíos",
+    "scanning": "Buscando...",
+    "none": "Nada vacío ni roto",
+    "noneHint": "No hay carpetas vacías, archivos vacíos ni enlaces rotos en tus carpetas.",
+    "summary": "Vacíos: {empty} · Rotos: {broken} · Destino no disponible: {unavailable}.",
+    "truncated": "Se muestran los primeros {shown}.",
+    "skipped_one": "{count} carpeta no está en el índice y se omitió.",
+    "skipped_other": "{count} carpetas no están en el índice y se omitieron.",
+    "selected_one": "{count} seleccionado",
+    "selected_other": "{count} seleccionados",
+    "delete": "Enviar a la Papelera",
+    "select": "Seleccionar {path}",
+    "pointsTo": "Apunta a {target}",
+    "linksNote": "Los enlaces simbólicos y las uniones rotos solo se listan: no se pueden borrar desde aquí.",
+    "changed": "Cambió desde la búsqueda: ya no está vacío ni roto.",
+    "notDeletable": "Este elemento solo se puede listar, no borrar.",
+    "kind": {
+      "folder": "Carpeta",
+      "file": "Archivo",
+      "link": "Enlace",
+      "shortcut": "Acceso directo"
+    },
+    "state": {
+      "broken": "Roto",
+      "unavailable": "Destino no disponible"
+    },
+    "hint": {
+      "link": "Por ahora los enlaces simbólicos y las uniones solo se listan.",
+      "unavailable": "Su destino está en una unidad no disponible, así que no se sabe si está roto."
+    }
+  },
   "elevation": {
     "adminUser": "Administrador ({username})",
     "elevated": "Ejecutando con privilegios elevados",
@@ -505,6 +744,31 @@
       "timeout": "Tiempo de espera agotado ({seconds}s) ejecutando '{program}'.",
       "toolNotFound": "Herramienta '{prog}' no encontrada en PATH."
     },
+    "duplicates": {
+      "changed": "El archivo cambió desde la búsqueda o ya no es idéntico.",
+      "expired": "Los resultados están desactualizados. Vuelve a buscar.",
+      "keeperGone": "La copia que debía conservarse ya no existe o cambió.",
+      "lastCopy": "Tiene que quedar al menos una copia de cada grupo.",
+      "linkNeedsConfirmation": "Hay que confirmar el reemplazo por hardlinks.",
+      "noRoots": "Elige al menos una unidad o carpeta.",
+      "notIndexed": "{path} no está analizada. Analiza primero su unidad.",
+      "notNtfs": "Los hardlinks solo funcionan en unidades NTFS.",
+      "notReadable": "Es un enlace o un archivo en la nube que no está en este equipo.",
+      "nothing": "No hay ninguna copia seleccionada.",
+      "otherVolume": "No hay ninguna copia para conservar en la misma unidad.",
+      "special": "Es un archivo de sistema, de solo lectura o cifrado, o tiene flujos de datos adicionales.",
+      "systemPlace": "Pertenece a Windows o a un programa.",
+      "throughLink": "Su ruta atraviesa un enlace."
+    },
+    "downloads": {
+      "expired": "Los resultados están desactualizados. Vuelve a buscar.",
+      "nothing": "No hay nada que borrar."
+    },
+    "empties": {
+      "notIndexed": "Ninguna de las carpetas está en el índice. Espera a que termine de indexar.",
+      "expired": "Los resultados están desactualizados. Vuelve a buscar.",
+      "nothing": "No hay nada que borrar."
+    },
     "elevated": {
       "createTask": "No se pudo crear la tarea elevada.",
       "deleteTask": "No se pudo eliminar la tarea elevada.",
@@ -526,6 +790,7 @@
       "exe": "No se pudo resolver el ejecutable actual: {e}",
       "rejected": "Elevación UAC cancelada o rechazada: {e}"
     },
+    "explorerMenu": "No se pudo cambiar el menú del Explorador: {e}",
     "filePicker": "Error abriendo selector de archivos: {e}",
     "gaming": {
       "exportFailed": "No se pudo guardar el archivo: {e}",
@@ -626,6 +891,30 @@
       "unknownPage": "Página desconocida.",
       "unknownRun": "Ejecución desconocida."
     },
+    "search": {
+      "badExtension": "\"{ext}\" no es una extensión válida. Escríbela sin puntos, barras ni comodines, por ejemplo log.",
+      "badRegex": "La expresión regular no es válida. Detalle técnico (en inglés): {reason}",
+      "dateRange": "Las fechas no dejan ningún momento posible: revisa que el inicio sea anterior al final.",
+      "expired": "Los resultados están desactualizados. Vuelve a buscar.",
+      "exportFailed": "No se pudieron exportar los resultados: {e}",
+      "nameTooLong": "El nombre puede tener como máximo {max} caracteres.",
+      "regexEscape": "La expresión regular no es válida: hay una secuencia con barra invertida que no se reconoce.",
+      "regexRepeat": "La expresión regular no es válida: una repetición (* + ? o {}) no tiene nada delante que repetir.",
+      "regexTooBig": "La expresión regular es demasiado compleja. Hazla más corta o más simple.",
+      "regexUnclosedClass": "La expresión regular no es válida: falta cerrar un conjunto de caracteres abierto con [.",
+      "regexUnclosedGroup": "La expresión regular no es válida: hay un paréntesis abierto que no se cierra.",
+      "regexUnopenedGroup": "La expresión regular no es válida: hay un paréntesis de cierre sin su apertura.",
+      "regexUnsupported": "La expresión regular usa algo que no se admite: se dejan fuera las anticipaciones, los retrocesos y las referencias a grupos para que ninguna búsqueda se pueda colgar.",
+      "relativeAmount": "La cantidad de tiempo debe ser un número entero de al menos 1.",
+      "savedEmpty": "Define al menos un filtro antes de guardar la búsqueda.",
+      "savedName": "Ponle a la búsqueda un nombre de hasta {max} caracteres.",
+      "sizeRange": "El tamaño mínimo es mayor que el máximo.",
+      "textTooLong": "Un fragmento de ruta puede tener como máximo {max} caracteres.",
+      "tooManyExports": "Hay demasiadas exportaciones con el mismo nombre en esa carpeta. Elige otra carpeta.",
+      "tooManyItems": "Cada lista puede tener como máximo {max} elementos.",
+      "tooManySaved": "Puedes guardar hasta {max} búsquedas. Elimina alguna primero.",
+      "wildcardInContains": "Los nombres de Windows no pueden contener * ni ?. Cambia el modo a comodines para usarlos."
+    },
     "service": {
       "badDrive": "Letra de unidad inválida.",
       "badFrame": "Frame de respuesta inválido.",
@@ -654,12 +943,53 @@
     },
     "taskScheduler": "Programador de tareas: {e}",
     "taskSchedulerThread": "El hilo del Programador de tareas falló.",
-    "unknown": "error desconocido"
+    "unknown": "error desconocido",
+    "nativeTools": {
+      "toolMissing": "No se encontró la herramienta de Windows {tool}.",
+      "openFailed": "No se pudo abrir la herramienta: {e}",
+      "compress": {
+        "needsConfirmation": "Comprimir necesita confirmación.",
+        "busy": "Ya hay otra compresión en curso.",
+        "notAbsolute": "Elige una carpeta con ruta completa en una unidad local.",
+        "missing": "La carpeta no existe.",
+        "notDirectory": "No es una carpeta.",
+        "driveRoot": "No se puede comprimir una unidad entera.",
+        "systemFolder": "Windows, Program Files y ProgramData no se comprimen.",
+        "protected": "Esta carpeta está protegida o contiene elementos protegidos: {reason}",
+        "notNtfs": "Solo se pueden comprimir unidades NTFS.",
+        "reparse": "La carpeta contiene un enlace, una unión o un archivo ya comprimido ({path}), así que no se comprime.",
+        "cloud": "La carpeta contiene archivos en la nube sin descargar ({path}); comprimir los descargaría.",
+        "encrypted": "La carpeta contiene un archivo cifrado ({path}), así que no se comprime.",
+        "unreadable": "No se pudo leer la carpeta: {e}",
+        "exitCode": "La herramienta terminó con el código {code}."
+      }
+    },
+    "browsers": {
+      "open": "Todos los navegadores elegidos están abiertos. Ciérralos y vuelve a intentarlo.",
+      "unknown": "No se pudo leer la lista de programas en ejecución, así que no se sabe si algún navegador está cerrado."
+    },
+    "community": {
+      "notAFile": "Eso no es un archivo normal.",
+      "tooBig": "Ese archivo es demasiado grande para ser un winapp2.ini.",
+      "changed": "Una carpeta cambió desde la vista previa. Vuelve a buscar."
+    },
+    "preview": {
+      "badPath": "Esa no es una ruta que esta vista pueda abrir.",
+      "denied": "Windows no deja que esta app lea el archivo (acceso denegado).",
+      "locked": "Otro programa tiene el archivo bloqueado y no deja leerlo.",
+      "notFile": "Es una carpeta, no un archivo.",
+      "cannotOpen": "Desde aquí no se abren programas, scripts ni archivos en la nube.",
+      "openFailed": "Windows no pudo abrir el archivo.",
+      "superseded": "Se eligió otro archivo.",
+      "failed": "No se pudo leer el archivo: {e}"
+    }
   },
   "explorer": {
     "analysisPanel": "Panel de análisis",
     "categories": "Categorías",
     "colorBy": "Color por",
+    "growth": "Crecimiento",
+    "growthNeedsHistory": "Los colores de crecimiento necesitan un historial guardado de esta unidad; todavía no hay ninguno.",
     "colorTreemapBy": "Colorear treemap por",
     "currentPath": "Ruta actual",
     "deniedPaths_one": "Rutas sin acceso durante el escaneo (mostrando hasta {count})",
@@ -742,6 +1072,20 @@
     "type": "Tipo",
     "up": "Subir",
     "upOneLevel": "Subir un nivel"
+  },
+  "explorerMenu": {
+    "hint": "Añade «Analizar con ScanCleaner» al menú de carpetas y unidades del Explorador de archivos. En Windows 11 está en «Mostrar más opciones».",
+    "title": "Integración con el Explorador",
+    "verb": "Analizar con ScanCleaner"
+  },
+  "export": {
+    "csv": "Exportar CSV",
+    "csvSelection": "Exportar selección CSV",
+    "done": "Exportado en {path}",
+    "invalidFormat": "Formato de exportación desconocido: {format}",
+    "json": "Exportar JSON",
+    "jsonSelection": "Exportar selección JSON",
+    "none": "No hay nada que exportar."
   },
   "gaming": {
     "action": {
@@ -1386,10 +1730,12 @@
   "labels": {
     "log": {
       "cleanup": "Limpieza",
-      "dev": "Dev: {category}"
+      "dev": "Dev: {category}",
+      "duplicate": "Duplicados"
     },
     "mode": {
       "emptyRecycleBin": "Vaciar la Papelera",
+      "hardlink": "Hardlink",
       "officialCommand": "Comando oficial",
       "permanent": "Borrado permanente",
       "recycleBin": "Papelera",
@@ -1401,6 +1747,7 @@
       "deleted": "Eliminado",
       "deletedPermanent": "Eliminado de forma permanente",
       "failed": "Falló",
+      "linked": "Convertido en hardlink",
       "recycled": "En la Papelera",
       "skipped": "Omitido"
     }
@@ -1412,6 +1759,7 @@
   "nav": {
     "analysis": "Análisis",
     "apps": "Aplicaciones",
+    "changes": "Cambios",
     "appsShort": "Apps",
     "cleaner": "Limpieza segura",
     "cleanerShort": "Limpieza",
@@ -1421,6 +1769,9 @@
     "dev": "Limpieza Dev",
     "devShort": "Dev",
     "drive": "Unidad: {activeDriveRoot}",
+    "duplicates": "Duplicados",
+    "empties": "Elementos vacíos",
+    "downloads": "Descargas antiguas",
     "expandSidebar": "Expandir barra lateral",
     "explorer": "Explorador",
     "gaming": "Gaming",
@@ -1436,7 +1787,12 @@
     "scanning": "Escaneando {scanningDrive}",
     "settings": "Ajustes",
     "sidebar": "Barra lateral de navegación",
-    "system": "Sistema"
+    "system": "Sistema",
+    "windowsTools": "Herramientas de Windows",
+    "community": "Limpiadores de apps",
+    "communityShort": "Limpiad. de apps",
+    "browsers": "Navegadores",
+    "browsersShort": "Navegadores"
   },
   "preinstalled": {
     "all": "Todos",
@@ -1472,6 +1828,48 @@
     "uninstallSelected_other": "Desinstalar seleccionadas ({count})",
     "viewInStore": "Ver en Microsoft Store",
     "viewInStoreOf": "Ver {name} en Microsoft Store"
+  },
+  "preview": {
+    "title": "Vista previa",
+    "keys": "Las flechas cambian de archivo. Esc cierra.",
+    "loading": "Leyendo el archivo...",
+    "previous": "Archivo anterior",
+    "next": "Archivo siguiente",
+    "position": "{index} de {count}",
+    "open": "Abrir con la app predeterminada",
+    "openBlocked": "Este tipo de archivo no se abre desde aquí. Usa Mostrar en el Explorador.",
+    "openCloud": "Desde aquí no se descarga un archivo en la nube.",
+    "reveal": "Mostrar en el Explorador",
+    "cloudTitle": "Archivo en la nube",
+    "cloudHint": "No está guardado en este equipo. No se leyó nada, así que no se descargó.",
+    "linkTitle": "Vínculo",
+    "linkHint": "Es un vínculo o un archivo especial, así que no se lee.",
+    "notAvailable": "No disponible",
+    "empty": "El archivo está vacío.",
+    "truncated": "Se muestran los primeros {size}.",
+    "noPreview": "No hay vista previa de este tipo. Estas son sus propiedades.",
+    "imageAlt": "Vista previa de {name}",
+    "thumbnailAlt": "Miniatura de {name}",
+    "pdfHint": "Los PDF no se dibujan aquí. Miniatura y propiedades de Windows:",
+    "mediaHint": "Datos de Windows:",
+    "prop": {
+      "path": "Ruta",
+      "size": "Tamaño",
+      "allocated": "Tamaño en disco",
+      "created": "Creado",
+      "modified": "Modificado",
+      "accessed": "Último acceso",
+      "encoding": "Codificación",
+      "dimensions": "Dimensiones",
+      "duration": "Duración",
+      "codec": "Códec",
+      "bitrate": "Tasa de bits"
+    },
+    "note": {
+      "imageTooBig": "La imagen pesa más de 50 MB, así que no se carga.",
+      "imageHuge": "La imagen tiene demasiados píxeles para mostrarla con seguridad.",
+      "imageUnreadable": "No se pudo leer la imagen."
+    }
   },
   "protection": {
     "critical": {
@@ -1809,7 +2207,8 @@
       "accessDenied_one": "{drive}: {count} carpeta sin permiso de lectura (instala el servicio de indexación en Ajustes para lectura MFT completa).",
       "accessDenied_other": "{drive}: {count} carpetas sin permiso de lectura (instala el servicio de indexación en Ajustes para lectura MFT completa).",
       "fallbackUsed": "Escaneo completado con la ruta de respaldo (sin privilegios MFT). Puedes activar el servicio opcional en Ajustes para escaneos instantáneos.",
-      "oldSnapshots": "Algunos snapshots tienen más de 6 horas sin servicio MFT/USN: se refrescan suavemente en segundo plano."
+      "oldSnapshots": "Algunos snapshots tienen más de 6 horas sin servicio MFT/USN: se refrescan suavemente en segundo plano.",
+      "serviceOutdated": "El servicio de indexación instalado es de una versión anterior y no se usa. Reinstálalo desde Ajustes para recuperar los escaneos instantáneos."
     },
     "phase": {
       "categories": "Calculando categorías…",
@@ -2005,6 +2404,132 @@
       "staleElevated": "La tarea elevada de «{name}» no coincide con el perfil: vuelve a crearla (requiere administrador)."
     }
   },
+  "search": {
+    "action": {
+      "delete_one": "Eliminar {count} elemento",
+      "delete_other": "Eliminar {count} elementos",
+      "openLocation": "Abrir ubicación",
+      "protect": "Proteger"
+    },
+    "badge": {
+      "cloud": "Nube",
+      "compressed": "Comprimido",
+      "hidden": "Oculto",
+      "system": "Sistema"
+    },
+    "clearFilters": "Quitar filtros",
+    "col": {
+      "modified": "Modificado",
+      "name": "Nombre",
+      "path": "Ruta",
+      "size": "En disco"
+    },
+    "date": {
+      "amount": "Cantidad de tiempo",
+      "any": "Cualquier fecha",
+      "between": "Entre fechas",
+      "from": "Desde",
+      "older": "Hace más de",
+      "preset": {
+        "last24h": "Últimas 24 horas",
+        "last7d": "Últimos 7 días",
+        "older1y": "Hace más de 1 año"
+      },
+      "to": "Hasta",
+      "unit": "Unidad de tiempo",
+      "within": "En los últimos"
+    },
+    "empty": {
+      "noneHint": "Nada en el índice coincide. Prueba con menos filtros u otro nombre.",
+      "noneTitle": "Sin resultados",
+      "startHint": "Escribe un nombre o define un filtro. Los resultados aparecen mientras escribes.",
+      "startTitle": "Busca en todo el índice"
+    },
+    "filter": {
+      "allDrives": "Todas las unidades",
+      "categories": "Categorías",
+      "cloud": "En la nube",
+      "compressed": "Comprimido",
+      "date": "Tipo de filtro de fecha",
+      "drive": "Unidad",
+      "extensions": "Extensiones",
+      "extensionsHint": "log, tmp, jpg",
+      "hidden": "Ocultos",
+      "maxSize": "Máximo",
+      "minSize": "Mínimo",
+      "modified": "Fecha de modificación",
+      "pathExclude": "La ruta no contiene (una por línea)",
+      "pathHint": "node_modules o Descargas",
+      "pathInclude": "La ruta contiene (una por línea)",
+      "size": "Tamaño en disco",
+      "sizeInvalid": "Eso no es un tamaño: escribe un número como 10 o 2,5. El filtro no se aplica hasta entonces.",
+      "sizeUnit": "Unidad del tamaño: {limit}",
+      "system": "De sistema",
+      "type": "Tipo"
+    },
+    "filters": "Filtros",
+    "kind": {
+      "any": "Archivos y carpetas",
+      "file": "Archivos",
+      "folder": "Carpetas"
+    },
+    "mode": {
+      "contains": "Contiene",
+      "regex": "Expresión regular",
+      "wildcard": "Comodines (* ?)"
+    },
+    "modeLabel": "Cómo se compara el nombre",
+    "open": "Buscar archivos y carpetas",
+    "openLocationOf": "Abrir la ubicación de {name}",
+    "placeholder": "Buscar por nombre…",
+    "protectedFromSearch": "Protegida desde la búsqueda",
+    "protectedSkipped_one": "{count} ruta protegida no se tocará",
+    "protectedSkipped_other": "{count} rutas protegidas no se tocarán",
+    "results": "Resultados de la búsqueda",
+    "saved": {
+      "apply": "Aplicar la búsqueda {name}",
+      "confirm": "Guardar",
+      "delete": "Eliminar la búsqueda guardada {name}",
+      "empty": "Aún no hay búsquedas guardadas.",
+      "namePlaceholder": "Nombre de esta búsqueda",
+      "save": "Guardar esta búsqueda",
+      "title": "Búsquedas guardadas"
+    },
+    "searching": "Buscando…",
+    "selectAll": "Seleccionar todos los resultados",
+    "selectRow": "Seleccionar {name}",
+    "selected_one": "{count} seleccionado · {size}",
+    "selected_other": "{count} seleccionados · {size}",
+    "subtitle": "Búsqueda instantánea sobre el índice en memoria, con filtros.",
+    "summary_one": "{count} coincidencia · {size} en disco",
+    "summary_other": "{count} coincidencias · {size} en disco",
+    "title": "Búsqueda",
+    "toast": {
+      "protectLimit": "Selecciona como máximo {max} elementos para proteger de una vez. Una carpeta protegida ya cubre lo que hay dentro.",
+      "protected_one": "{count} ruta protegida.",
+      "protected_other": "{count} rutas protegidas."
+    },
+    "took": "en {time}",
+    "tri": {
+      "any": "Indiferente",
+      "no": "No",
+      "yes": "Sí"
+    },
+    "truncated": "Se muestran las primeras {shown} de {total} coincidencias. Acota la búsqueda para ver el resto.",
+    "unit": {
+      "days_one": "día",
+      "days_other": "días",
+      "hours_one": "hora",
+      "hours_other": "horas",
+      "months_one": "mes",
+      "months_other": "meses",
+      "weeks_one": "semana",
+      "weeks_other": "semanas",
+      "years_one": "año",
+      "years_other": "años"
+    },
+    "wildcardHint": "Usa * para cualquier texto y ? para un carácter. El nombre completo debe coincidir, por ejemplo *.log."
+  },
   "service": {
     "install": {
       "invalidArguments": "Argumentos de instalación no válidos.",
@@ -2021,6 +2546,16 @@
   },
   "settings": {
     "footer": "100% local · Cero telemetría · Logs locales en <code>{path}</code>",
+    "history": {
+      "daily": "Conservar todas las instantáneas",
+      "days": "días",
+      "depth": "Profundidad de carpetas",
+      "hint": "ScanCleaner guarda una instantánea ligera de cada unidad una vez al día (totales de la unidad, categorías y tamaño de carpetas, nunca archivos) para mostrar qué creció.",
+      "months": "meses",
+      "threshold": "Registrar carpetas de más de",
+      "title": "Historial de espacio",
+      "weekly": "luego una por semana durante"
+    },
     "language": {
       "hint": "Cambia la ventana, la bandeja y las notificaciones al momento.",
       "system": "Idioma del sistema",
@@ -2035,6 +2570,9 @@
       "install": "Instalar servicio (1 UAC)",
       "installing": "Instalando…",
       "notInstalled": "No instalado",
+      "outdated": "Versión antigua",
+      "outdatedBody": "El servicio de indexación instalado es de una versión anterior y ScanCleaner no lo usa. Los escaneos funcionan sin él hasta que lo reinstales desde aquí (1 aviso de UAC).",
+      "reinstall": "Reinstalar servicio (1 UAC)",
       "security": "<b>Modelo de seguridad:</b> el servicio es estrictamente de <b>solo lectura de metadatos</b> (no posee ninguna operación de borrado ni escritura). El Named Pipe (<code>{pipe}</code>) restringe su ACL exclusivamente a <code>SYSTEM</code> y a tu SID de usuario.",
       "stopped": "Instalado (detenido)",
       "title": "Servicio de indexación MFT / USN (Opcional)",
@@ -2198,6 +2736,10 @@
     "fileHint": "Archivo · Clic derecho para acciones",
     "label": "Mapa de bloques de espacio en disco",
     "legend": {
+      "grew": "Creció (▲)",
+      "growthScale": "Un tono más fuerte indica un cambio mayor",
+      "shrank": "Se redujo (▼)",
+      "steady": "Sin cambios o sin datos",
       "cloud": "Solo en la nube",
       "corner": "Ruta protegida",
       "label": "Leyenda del mapa",
@@ -2212,6 +2754,145 @@
     "others_other": "Otros ({count} elementos)",
     "protectPath": "Proteger esta ruta",
     "protected": "Protegida: {reason}",
-    "sendToCleanup": "Enviar a Limpieza segura"
+    "sendToCleanup": "Enviar a Limpieza segura",
+    "compressFolder": "Comprimir carpeta"
+  },
+  "nativeTools": {
+    "title": "Herramientas de Windows",
+    "subtitle": "Lo que ocupa espacio y solo Windows puede gestionar. ScanCleaner lee el estado y abre la herramienta; nunca borra copias shadow, puntos de restauración ni Windows.old.",
+    "refresh": "Actualizar",
+    "reading": "Leyendo...",
+    "unavailable": "No disponible",
+    "needsAdmin": "Requiere permisos",
+    "riskLabel": "Riesgo:",
+    "openCleanmgr": "Abrir el Liberador de espacio",
+    "shadow": {
+      "title": "Puntos de restauración y copias shadow",
+      "count_one": "{count} volumen",
+      "count_other": "{count} volúmenes",
+      "explanation": "Windows guarda versiones anteriores de tus archivos y puntos de restauración en un área reservada de cada unidad. Leer el espacio que usan requiere permisos de administrador.",
+      "risk": "Borrar los puntos de restauración quita tu vía de vuelta tras una actualización o un controlador fallido. ScanCleaner no los borra ni cambia la protección del sistema.",
+      "none": "Windows no informa de espacio reservado para copias shadow.",
+      "entry": "{drive}: {used} usados, máximo {max}",
+      "noDrive": "Volumen sin letra",
+      "unlimited": "sin límite",
+      "openProtection": "Abrir Protección del sistema",
+      "howTo": "Para liberar espacio: abre el Liberador de espacio, elige \"Limpiar archivos del sistema\", luego la pestaña \"Más opciones\" y \"Limpiar\" en Restaurar sistema y Instantáneas."
+    },
+    "windowsOld": {
+      "title": "Windows.old e instalaciones anteriores",
+      "absent": "No existe",
+      "sizeUnknown": "Existe, tamaño sin indexar",
+      "explanation": "Tras una actualización grande de Windows se conserva la instalación anterior durante un tiempo para poder volver. Windows la elimina solo pasados unos días.",
+      "risk": "No la borres a mano: contiene archivos del sistema que solo Windows puede quitar de forma segura. Usa Configuración > Almacenamiento > Archivos temporales.",
+      "openSettings": "Abrir Configuración de almacenamiento"
+    },
+    "compactOs": {
+      "title": "Compresión NTFS y CompactOS",
+      "read": "Leído",
+      "toolSays": "Windows indica:",
+      "explanation": "Windows puede comprimir archivos del sistema (CompactOS) y tú puedes comprimir carpetas que casi no usas. El resultado son los mismos archivos ocupando menos.",
+      "risk": "Los archivos comprimidos gastan más CPU al leerse y el ahorro es variable. No se recomienda para juegos ni carpetas de uso diario.",
+      "folderHint": "Para comprimir una carpeta, haz clic derecho sobre ella en el treemap del Explorador y elige \"Comprimir carpeta\"."
+    },
+    "cleanmgr": {
+      "title": "Liberador de espacio clásico",
+      "status": "Disponible",
+      "explanation": "La herramienta de limpieza de disco de Windows quita temporales, actualizaciones antiguas y archivos del sistema que ScanCleaner no toca.",
+      "risk": "Revisa cada casilla antes de limpiar: es una herramienta de Windows y pide su propia confirmación."
+    },
+    "compress": {
+      "title": "Comprimir carpeta",
+      "confirm": "Comprimir",
+      "checking": "Comprobando la carpeta en el disco...",
+      "summary_one": "{count} archivo, {size} en el disco ahora. Los archivos se comprimen en su sitio con LZX.",
+      "summary_other": "{count} archivos, {size} en el disco ahora. Los archivos se comprimen en su sitio con LZX.",
+      "tradeoff": "Los archivos comprimidos gastan más CPU al leerse y el ahorro varía según el tipo de archivo. Puedes cancelar mientras se ejecuta; lo ya comprimido se queda comprimido.",
+      "understood": "Entiendo el compromiso y quiero comprimir esta carpeta",
+      "running": "Comprimiendo... {time}",
+      "before": "En el disco antes",
+      "after": "En el disco después",
+      "status": {
+        "completed": "Compresión terminada.",
+        "cancelled": "Compresión cancelada.",
+        "failed": "La compresión falló.",
+        "partial": "La compresión terminó dejando algunos archivos como estaban."
+      },
+      "restore": "Mostrar",
+      "measuring": "Midiendo el tamaño real...",
+      "sizeUnavailable": "no disponible",
+      "indexNote": "El resto de la app puede mostrar menos tamaño del real en esta carpeta."
+    }
+  },
+  "community": {
+    "discord-cache": {
+      "name": "Caché de Discord",
+      "loses": "Discord recrea su caché la próxima vez que se abre; al principio puede tardar un poco más en cargar. Tu cuenta, tus mensajes y tus ajustes no se tocan.",
+      "evidence": "Carpetas vistas en Windows 10 (19045.6466) dentro de la carpeta de datos de un Discord instalado: Cache, Code Cache, GPUCache y cachés de shaders, todas cachés de Chromium. Aún no se ha probado la limpieza en un uso real."
+    },
+    "spotify-cache": {
+      "name": "Caché de Spotify",
+      "loses": "Spotify vuelve a descargar las canciones que necesita.",
+      "evidence": "Sin verificar: mira el TODO en cleaners/apps/spotify.json."
+    },
+    "slack-cache": {
+      "name": "Caché de Slack",
+      "loses": "Slack vuelve a descargar imágenes y archivos cuando los abres.",
+      "evidence": "Sin verificar: mira el TODO en cleaners/apps/slack.json."
+    },
+    "teams-cache": {
+      "name": "Caché de Microsoft Teams",
+      "loses": "Teams recrea su caché la próxima vez que se abre.",
+      "evidence": "Sin verificar: mira el TODO en cleaners/apps/teams.json."
+    },
+    "zoom-cache": {
+      "name": "Caché de Zoom",
+      "loses": "Zoom recrea su caché la próxima vez que se abre.",
+      "evidence": "Sin verificar: mira el TODO en cleaners/apps/zoom.json."
+    },
+    "origin": {
+      "catalog": "Catálogo comunitario",
+      "winapp2": "winapp2 (comunidad)"
+    },
+    "warning": {
+      "path": "{name} se dejó fuera o se redujo: una carpeta de su ruta tiene caracteres que no se pueden escribir con seguridad."
+    },
+    "winapp2": {
+      "loses": "winapp2 no dice qué se pierde. Los archivos sobrantes suelen volver a crearse; revisa la carpeta antes de limpiar."
+    },
+    "title": "Limpiadores de apps",
+    "subtitle": "Limpiadores de las apps que tienes instaladas, escritos por la comunidad. Siempre son para revisar: nada viene marcado.",
+    "empty": "Ningún limpiador comunitario aplica a este equipo.",
+    "waiting": "{{count}} limpiadores esperan verificación y no se ofrecen.",
+    "scan": "Buscar",
+    "importWinapp2": "Importar winapp2.ini",
+    "importHint": "Elige tu propio winapp2.ini. Solo se conservan entradas de carpetas y nunca se toca el registro.",
+    "imported": "{{imported}} entradas importadas, {{discarded}} descartadas.",
+    "clearImport": "Quitar importación",
+    "clean": "Limpiar lo marcado",
+    "loses": "Qué pierdes",
+    "running": "Cierra primero {{processes}}.",
+    "done": "{{count}} carpetas limpiadas."
+  },
+  "browsers": {
+    "rule": {
+      "name": "{browser} - {profile}",
+      "all": "{browser} - todos los perfiles"
+    },
+    "loses": "{browser} vuelve a descargar las páginas, imágenes y scripts que necesita, así que las primeras páginas pueden cargar un poco más lento. No se tocan cookies, historial, contraseñas, sesiones, extensiones ni datos de sitios.",
+    "warning": {
+      "profiles": "No se pudieron leer los perfiles de {browser}, así que no se ofrece ninguno.",
+      "path": "{name} se dejó fuera o se redujo: una carpeta de su ruta tiene caracteres que no se pueden escribir con seguridad.",
+      "open": "{name} se dejó fuera porque {processes} está abierto. Ciérralo tú y vuelve a limpiar; ScanCleaner nunca cierra un navegador."
+    },
+    "title": "Caché de navegadores",
+    "subtitle": "Solo la caché de cada perfil de Chrome, Edge y Brave: Cache, Code Cache y GPUCache. Nunca se tocan cookies, historial, contraseñas, sesiones, extensiones ni datos de sitios. El navegador debe estar cerrado.",
+    "note": "La vista Limpieza también puede listar la caché del perfil predeterminado. No sumes ambos totales: el espacio es el mismo.",
+    "scan": "Buscar",
+    "clean": "Limpiar lo marcado",
+    "empty": "No hay caché de navegadores que limpiar en este equipo.",
+    "waiting": "{{count}} navegadores esperan verificación y no se ofrecen.",
+    "open": "Cierra primero {{processes}}: este perfil se deja fuera mientras esté abierto.",
+    "done": "{{count}} carpetas limpiadas."
   }
 }

@@ -8,18 +8,20 @@ use scancleaner_lib::index::snapshot::{
     encode_volume_snapshot, load_volume_snapshot_from_bytes, save_volume_snapshot,
 };
 use scancleaner_lib::scanner::model::{FileSystemType, ScanTree};
-use scancleaner_lib::service::client::{exchange, exchange_scan, verify_server};
+use scancleaner_lib::service::client::{exchange, exchange_scan, old_service_only, verify_server};
 use scancleaner_lib::service::pipe::{
-    connect_client, create_server_instance, PipeError, PipeStream, StopSignal,
+    connect_client, create_server_instance, pipe_exists, PipeError, PipeStream, StopSignal,
 };
 use scancleaner_lib::service::protocol::{
-    build_pipe_sddl, encode_frame, ServiceRequest, ServiceResponse, MAX_REQUEST_FRAME_BYTES,
-    PIPE_CLIENT_ACCESS, PROTOCOL_VERSION,
+    build_pipe_sddl, encode_frame, ServiceRequest, ServiceResponse, LEGACY_PIPE_NAMES,
+    MAX_REQUEST_FRAME_BYTES, PIPE_CLIENT_ACCESS, PIPE_NAME, PROTOCOL_VERSION,
 };
 use scancleaner_lib::service::security::current_user_sid_string;
 use scancleaner_lib::service::server::{
     run_pipe_server, AuditEvent, PipeServerConfig, MAX_CLIENTS,
 };
+
+const PIPE_PREFIX: &str = "\\\\.\\pipe\\";
 
 const CONNECT: Duration = Duration::from_secs(2);
 
@@ -72,7 +74,12 @@ fn soon() -> Instant {
 }
 
 fn assert_ping_works(cfg: &PipeServerConfig) {
-    let resp = exchange(&connect(cfg), &ServiceRequest::Ping, soon()).unwrap();
+    assert_ping_works_by(cfg, CONNECT, soon());
+}
+
+fn assert_ping_works_by(cfg: &PipeServerConfig, connect_timeout: Duration, deadline: Instant) {
+    let stream = connect_client(&cfg.pipe_name, connect_timeout).unwrap();
+    let resp = exchange(&stream, &ServiceRequest::Ping, deadline).unwrap();
     assert!(
         matches!(
             resp,
@@ -140,26 +147,38 @@ fn client_refuses_a_server_that_is_not_the_registered_service() {
 
 #[test]
 fn silent_clients_neither_block_others_nor_hold_their_slot() {
-    let cfg = test_config(&current_user_sid_string().unwrap());
+    // On a saturated machine Windows can take seconds to run a new worker thread, so this
+    // relies on which events happened and not on a short stopwatch.
+    const PATIENCE: Duration = Duration::from_secs(10);
+
+    // Far beyond the patience: a ping that had to wait for a silent client would fail.
+    let mut cfg = test_config(&current_user_sid_string().unwrap());
+    cfg.request_timeout = 6 * PATIENCE;
     let events = with_server(&cfg, || {
         // Three on purpose, not derived from the limit under test.
         let _silent: Vec<_> = (0..3).map(|_| connect(&cfg)).collect();
         std::thread::sleep(Duration::from_millis(150));
-        let started = Instant::now();
-        assert_ping_works(&cfg);
-        assert!(
-            started.elapsed() < Duration::from_millis(400),
-            "was blocked"
-        );
-
-        // One more than the limit: served as soon as the idle ones time out.
-        let _more: Vec<_> = (0..MAX_CLIENTS).map(|_| connect(&cfg)).collect();
-        std::thread::sleep(cfg.request_timeout + Duration::from_millis(400));
-        assert_ping_works(&cfg);
+        assert_ping_works_by(&cfg, CONNECT, Instant::now() + PATIENCE);
     });
-    assert!(events.contains(&AuditEvent::RequestRejected {
-        reason: "no request in time".to_string()
-    }));
+    // None was dropped: all of them still held their slot when the ping was served.
+    assert_eq!(events, vec![]);
+
+    let cfg = test_config(&current_user_sid_string().unwrap());
+    let events = with_server(&cfg, || {
+        // One deadline for everything: all slots must be released twice before the ping.
+        let deadline = Instant::now() + PATIENCE;
+        let left = || deadline.saturating_duration_since(Instant::now());
+        let _idle: Vec<_> = (0..2 * MAX_CLIENTS)
+            .map(|_| connect_client(&cfg.pipe_name, left()).unwrap())
+            .collect();
+        assert_ping_works_by(&cfg, left(), deadline);
+    });
+    let timed_out = AuditEvent::RequestRejected {
+        reason: "no request in time".to_string(),
+    };
+    // The idle clients never left, so only their timeout can have freed the slots.
+    assert!(events.len() > MAX_CLIENTS as usize, "{events:?}");
+    assert!(events.iter().all(|e| *e == timed_out), "{events:?}");
 }
 
 #[test]
@@ -361,4 +380,43 @@ fn manual_installed_service_works_end_to_end() {
     assert!(next > before.next_usn);
     assert!(events.iter().any(|e| e.file_name == name));
     assert!(ping_service());
+}
+
+/// The pipe carries the version, so a service of another version is never spoken to.
+#[test]
+fn the_pipe_name_carries_the_protocol_version_and_the_old_ones_are_only_looked_at() {
+    assert_eq!(
+        PIPE_NAME,
+        format!(r"{}ScanCleanerIndexSvc_v{PROTOCOL_VERSION}", PIPE_PREFIX)
+    );
+    assert!(!LEGACY_PIPE_NAMES.contains(&PIPE_NAME));
+}
+
+/// A service of an older version listens on its own pipe: the app sees it, does not use it and
+/// says it has to be reinstalled. Nothing here touches the service of the machine.
+#[test]
+fn an_old_service_is_noticed_without_being_spoken_to() {
+    let sid = current_user_sid_string().unwrap();
+    let (old, current) = (test_config(&sid), test_config(&sid));
+    let legacy = [old.pipe_name.as_str()];
+
+    assert!(!pipe_exists(&old.pipe_name));
+    assert!(
+        !old_service_only(&current.pipe_name, &legacy),
+        "nothing runs"
+    );
+    let events = with_server(&old, || {
+        assert!(pipe_exists(&old.pipe_name));
+        assert!(old_service_only(&current.pipe_name, &legacy));
+        with_server(&current, || {
+            assert!(
+                !old_service_only(&current.pipe_name, &legacy),
+                "once the current one answers, the old one does not matter"
+            );
+            assert_ping_works(&current);
+        });
+    });
+    // The look at the old pipe does not count as a client: it never connected.
+    assert!(events.is_empty(), "{events:?}");
+    assert!(!pipe_exists(&old.pipe_name), "gone once it stops");
 }

@@ -2,7 +2,7 @@
 
 use tauri::{AppHandle, Manager};
 
-use crate::background::tray;
+use crate::background::{explorer_menu, tray};
 use crate::diagnostics::log_warn;
 use crate::i18n;
 use crate::scheduled::profile::ScheduledConfig;
@@ -24,6 +24,7 @@ pub fn apply(app: &AppHandle, setting: &str) {
         let _ = w.set_title(&crate::t!("app.windowTitle"));
     }
     tray::refresh(app);
+    explorer_menu::on_language();
     let app = app.clone();
     let _ = std::thread::Builder::new()
         .name("task-descriptions".to_string())

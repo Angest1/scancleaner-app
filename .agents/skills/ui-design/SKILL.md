@@ -28,6 +28,11 @@ src/lib/messages.ts                  `tx()`: textos que envía el motor
 src/lib/labels.ts                    nombres de los códigos del motor y del log
 src/lib/format.ts                    tamaños, fechas y porcentajes en el idioma activo
 src/components/settings/             idioma (Ajustes)
+src/components/search/               búsqueda global (`Ctrl+F`): barra, filtros, lista virtualizada, acciones y guardadas
+src/hooks/useSearch.ts               debounce de 150 ms, descarta respuestas viejas y pide filas por página
+src/components/duplicates/           alcance, grupos virtualizados y diálogo de hardlinks
+src/hooks/useDuplicates.tsx          escaneo de duplicados, en un proveedor alrededor de `App`
+src/lib/searchModel.ts               consulta vacía, tamaños, fechas y `dropNested`
 src/test/setup.ts                    las pruebas corren en español
 src/components/ui/                   primitivos
 src/components/home/                 launcher y Bento
@@ -56,6 +61,7 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 
 ## Rules
 
+- `SearchHost` se queda montado aunque esté cerrado (así conserva la última consulta) y se aparta mientras la vista previa de limpieza está encima. Los filtros se reinician cambiando su `key`, sin efectos. La selección de la búsqueda nunca borra: entrega las rutas a `openCleanupPreview`. Un cambio del índice (`syncRevision`, hasta 4 Hz) repite la misma consulta como mucho cada `SEARCH_REFRESH_MS` y **no** vacía nada: las filas del scroll llegan con la respuesta y se cambian de golpe, la selección se conserva por ruta (`rowKey`) y se descarta lo que ya no es resultado (mientras se comprueba, las acciones esperan: `settling`); solo una consulta nueva (`generation`) la limpia. Vaciar el texto o cerrar lanza una consulta vacía para parar el motor, una página que falla se reintenta un máximo de veces y proteger añade solo los elementos más externos (máximo `MAX_PROTECT_AT_ONCE`).
 - Ningún archivo de `src/` supera 400 líneas; los primitivos van en `src/components/ui/`.
 - En tareas de UI no se tocan `src/lib/ipc.ts`, `src-tauri/` ni `src/lib/treemapLayout.ts`.
 - Ningún texto visible se escribe en el código: clave nueva en `locales/en.json` y `locales/es.json`, y `t("área.clave")`. Frases enteras con variables con nombre, plurales `_one`/`_other` y `<Trans>` si llevan un elemento dentro. Nada de fragmentos unidos.
@@ -103,13 +109,15 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 - `DESIGN.md` dice que no hay sidebar fijo, pero `AppSidebar.tsx` se muestra a partir de `xl`. Pregunta cuál manda antes de tocar el layout.
 - La CSP no admite etiquetas `<style>` inyectadas: evita librerías CSS-in-JS.
 - La raíz mide 13px: `h-11` son 36px. Los tamaños en pantalla ancha (`2xl:`) del sidebar van en píxeles.
-- Los colores de `TreemapLegend` repiten los de `treemapRenderer`: cambian juntos.
+- Los colores de `TreemapLegend` repiten los de `treemapRenderer`: cambian juntos. El modo Crecimiento (`growthColors.ts`) añade una flecha y el delta con signo en cada mosaico: el color nunca va solo.
+- La vista Cambios (`ChangesView`) pide abrir una carpeta con `requestExplorerFolder` (evento `scancleaner:page` en `useBackgroundRequests`); `App.tsx` e `ipc.ts` están en el límite de 400 líneas: las llamadas del historial viven en `ipcHistory.ts`.
 - `@starting-style` no vence a un `transform` en línea: una barra con `style={{ transform }}` no crecía. Usa `sc-bar-grow`.
 - Un relleno `both`/`forwards` con `transform` deja atrapado a cualquier `position: fixed` de dentro.
 - No mezcles una transición de entrada (`@starting-style`) y `sc-stagger` en el mismo elemento: la transición gana a la animación y parpadea.
 - `useExitGhost` copia el nodo: un `<canvas>` dentro de un modal saldría en blanco.
 - Un `id` de degradado SVG repetido toma el de la primera copia; si está oculta (sidebar o header), no pinta. Usa `useId`, como `BrandMark`.
 - Comprueba siempre los dos temas; las superficies translúcidas cambian el contraste.
+- Vista previa (`QuickLookProvider`, `QuickLookPanel`, `previewRow(path)`): una fila de lista se hace previsualizable con `{...previewRow(path)}` (`data-preview-path` + `tabIndex`). Espacio actúa solo con la fila enfocada, nunca en un checkbox, botón, input o diálogo, así que donde Espacio marca la casilla sigue marcándola. Solo hay archivos: carpetas sin atributo. Las flechas recorren las filas pintadas de la lista (virtualizada: la siguiente pulsación encuentra más tras el scroll). El motor es `src-tauri/src/preview/`: no ejecuta nada, y "abrir" nunca se ofrece para ejecutables o scripts.
 
 ## Upstream candidates
 

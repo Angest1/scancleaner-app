@@ -480,7 +480,7 @@ mod tests {
     use super::*;
 
     fn catalog() -> ScheduledCatalog {
-        ScheduledCatalog::load().unwrap()
+        ScheduledCatalog::load_with(&crate::scheduled::rules::NoComputer).unwrap()
     }
 
     #[test]

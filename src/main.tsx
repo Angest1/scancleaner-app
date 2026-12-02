@@ -8,6 +8,11 @@ import "@fontsource/jetbrains-mono/600.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { QuickLookPanel } from "./components/preview/QuickLookPanel";
+import { CompressFolderModal } from "./components/tools/CompressFolderModal";
+import { CompressProvider } from "./hooks/useCompressFolder";
+import { DuplicatesProvider } from "./hooks/useDuplicates";
+import { QuickLookProvider } from "./hooks/useQuickLook";
 import { BASE_LANGUAGE, setLanguage } from "./lib/i18n";
 import { api } from "./lib/ipc";
 import "./styles.css";
@@ -22,7 +27,15 @@ if (rootEl) {
     .finally(() => {
       createRoot(rootEl).render(
         <StrictMode>
-          <App />
+          <DuplicatesProvider>
+            <CompressProvider>
+              <QuickLookProvider>
+                <App />
+                <CompressFolderModal />
+                <QuickLookPanel />
+              </QuickLookProvider>
+            </CompressProvider>
+          </DuplicatesProvider>
         </StrictMode>,
       );
     });
