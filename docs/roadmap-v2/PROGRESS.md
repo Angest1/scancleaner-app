@@ -14,7 +14,7 @@ Rama de integración: `roadmap/v2`
 | 8 | P1-05 Integración Explorador | `phase/p1-05-explorador` | phase-implementer-opus | completada | `4581aed` | 4 TODO: verificar (ver Registro) |
 | 9 | P2-01 Vacíos y enlaces rotos | `phase/p2-01-vacios-enlaces` | phase-implementer | completada | `fbe3870` | 5 TODO: verificar (ver Registro); enlaces rotos solo listados por decisión del usuario |
 | 10 | P2-02 Descargas viejas | `phase/p2-02-descargas` | phase-implementer | completada | `42f281d` | 6 TODO: verificar (ver Registro) |
-| 11 | P2-04 Vista previa | `phase/p2-04-vista-previa` | phase-implementer | en revisión (ronda 2) | | |
+| 11 | P2-04 Vista previa | `phase/p2-04-vista-previa` | phase-implementer | completada | `de8bdf7` | 6 TODO: verificar (ver Registro) |
 
 Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al usuario)` · `completada`
 
@@ -111,3 +111,10 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 - Incidencia: el implementador usó `git stash` una vez; no quedó nada pendiente.
 - TODO: verificar (6): vista con Descargas reales en 10/11; Descargas en otra unidad física; incompletas reales con navegadores abiertos y cerrados; información de versión de instaladores variados; «ya instalado» en `.msi/.msix/.appx`; Descargas en OneDrive.
 - No bloqueantes pendientes: `free_to_open` en el escaneo sin `OPEN_NO_RECALL` con índice atrasado; navegador no listado con descarga interrumpida; «ya instalado» exige la misma versión principal (7-Zip 24 frente a 23 no se marca); antigüedad en localStorage.
+
+### 2026-12-01 — P2-04 Vista previa: completada (merge `de8bdf7`)
+- CI en la rama: las 11 comprobaciones pasan (Vitest 167). Tras el merge: build, Vitest y `cargo test` en verde (592 correctos, 0 fallos, 5 ignorados).
+- Sin cambios de CSP, capacidades ni dependencias. PDF: miniatura de Windows y propiedades, sin render. Funciona en búsqueda, tabla del Explorador, duplicados, descargas y vacíos.
+- Revisión corta: 4 bloqueantes en la primera (sesión de cancelación, buscador, lista de «abrir», test de cloud vacío), 1 en la segunda (mayúsculas), 0 en la última.
+- TODO: verificar (6): miniatura y metadatos reales; placeholder cloud real; PDF con miniatura; imagen de 50 MB en base64; flechas en el borde de listas virtualizadas; Windows 11.
+- No bloqueantes pendientes: `ShellExecuteW` sin `SEE_MASK_NOASYNC`; miniatura por ruta tras soltar el handle; el manejador lo elige la extensión; mantener Espacio puede enfocar «Cerrar»; dos ventanas no previstas (solo existe `main`).
