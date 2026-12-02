@@ -759,6 +759,8 @@
       "notReadable": "Es un enlace o un archivo en la nube que no está en este equipo.",
       "nothing": "No hay ninguna copia seleccionada.",
       "otherVolume": "No hay ninguna copia para conservar en la misma unidad.",
+      "otherSecurity": "Tiene otro propietario u otros permisos que la copia que se conserva.",
+      "otherZone": "Su marca de descarga (Zone.Identifier) no coincide con la de la copia que se conserva.",
       "special": "Es un archivo de sistema, de solo lectura o cifrado, o tiene flujos de datos adicionales.",
       "systemPlace": "Pertenece a Windows o a un programa.",
       "throughLink": "Su ruta atraviesa un enlace."

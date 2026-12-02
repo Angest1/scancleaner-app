@@ -9,5 +9,6 @@ pub mod cache;
 pub mod export;
 pub mod files;
 pub mod hardlink;
+pub mod link_guard;
 pub mod scan;
 pub mod select;

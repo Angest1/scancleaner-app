@@ -535,3 +535,42 @@ fn measure_a_synthetic_set() {
         );
     }
 }
+
+#[test]
+fn a_hard_link_is_refused_when_owner_access_list_or_download_mark_differ() {
+    let dir = TempDir::new().unwrap();
+    let a = write(dir.path(), "a.bin", &content(1));
+    let b = write(dir.path(), "b.bin", &content(1));
+    let groups = scan(&[&a, &b]);
+    let chosen = choose(&groups, &[pick(&groups[0], &[&b])]).unwrap();
+    let going = HashSet::from([key(&b)]);
+
+    // A download mark on the copy only: the preview says why, nothing is planned.
+    let zone = format!("{}:Zone.Identifier", b.display());
+    fs::write(&zone, b"[ZoneTransfer]\r\nZoneId=3\r\n").unwrap();
+    let (items, blocked) = hardlink::plan(&chosen);
+    assert!(items.is_empty());
+    assert_eq!(blocked[0].1, "[[errors.duplicates.otherZone]]");
+    fs::remove_file(&zone).unwrap();
+
+    // Planned while alike; the access list of the copy changes before the run.
+    let (items, blocked) = hardlink::plan(&chosen);
+    assert!(blocked.is_empty(), "{blocked:?}");
+    let ok = std::process::Command::new("icacls")
+        .arg(&b)
+        .args(["/grant", "*S-1-1-0:(R)"])
+        .output()
+        .unwrap()
+        .status
+        .success();
+    assert!(ok);
+    assert_eq!(
+        hardlink::replace(&items[0], &going).unwrap_err(),
+        "[[errors.duplicates.otherSecurity]]"
+    );
+    assert_ne!(key(&a), key(&b));
+    assert_eq!(fs::read(&b).unwrap(), content(1));
+    let (items, blocked) = hardlink::plan(&chosen);
+    assert!(items.is_empty());
+    assert_eq!(blocked[0].1, "[[errors.duplicates.otherSecurity]]");
+}
