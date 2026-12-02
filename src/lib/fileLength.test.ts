@@ -1,22 +1,20 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** AGENTS.md: no file in `src/` goes over 400 lines. */
 const LIMIT = 400;
 
-function files(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return files(path);
-    return /\.(ts|tsx)$/.test(name) ? [path] : [];
-  });
-}
+const sources = import.meta.glob<string>("/src/**/*.{ts,tsx}", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
 describe("source files", () => {
   it(`stay at ${LIMIT} lines or fewer`, () => {
-    const over = files("src")
-      .map((path) => ({ path, lines: readFileSync(path, "utf8").split("\n").length - 1 }))
+    const all = Object.entries(sources);
+    expect(all.length).toBeGreaterThan(100);
+    const over = all
+      .map(([path, text]) => ({ path, lines: text.split("\n").length - 1 }))
       .filter((f) => f.lines > LIMIT);
     expect(over).toEqual([]);
   });
