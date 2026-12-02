@@ -616,7 +616,7 @@ fn the_plan_is_checked_again_against_the_rules_found_now() {
 }
 
 #[test]
-fn rules_are_written_as_percent_templates_and_non_ascii_folders_are_left_out() {
+fn rules_are_written_as_percent_templates_and_non_ascii_folders_are_kept() {
     let fake = Fake::new();
     fake.file("Local/Demo/Cache/a.bin");
     fake.file("Local/Demo/Caché/b.bin");
@@ -628,8 +628,12 @@ fn rules_are_written_as_percent_templates_and_non_ascii_folders_are_left_out() {
     let rules = active_rules(&[file], &fake, &spec());
     assert_eq!(rules[0].ubicacion.env_fallback.len(), 2);
     let (rule, skipped) = portable_rule(rules[0].clone(), &fake);
-    assert_eq!(rule.ubicacion.env_fallback, [r"%LOCALAPPDATA%\Demo\Cache"]);
-    assert_eq!(skipped, 1);
+    // The expansion keeps `é` intact, so the non-ASCII folder is not left out.
+    assert_eq!(
+        rule.ubicacion.env_fallback,
+        [r"%LOCALAPPDATA%\Demo\Cache", r"%LOCALAPPDATA%\Demo\Caché"]
+    );
+    assert_eq!(skipped, 0);
     // A folder outside every root cannot be written as a template.
     let mut elsewhere = rules[0].clone();
     elsewhere.ubicacion.env_fallback =

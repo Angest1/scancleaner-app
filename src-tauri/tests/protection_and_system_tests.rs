@@ -353,3 +353,45 @@ fn system_tools_launcher_mocks_virtual_memory_fallback_power_options_and_powercf
         ]
     );
 }
+
+#[test]
+fn a_protected_non_ascii_folder_still_protects_a_child_whose_name_has_a_percent() {
+    let tmp = TempDir::new().unwrap();
+    let mut engine = ProtectionEngine::load_with_user_file(&tmp.path().join("none.json"));
+    engine.user_entries.push(ProtectedEntry {
+        id: "user-jose-docs".to_string(),
+        patron: r"C:\Users\José\Docs".to_string(),
+        tipo: ProtectionType::CarpetaRecursiva,
+        origen: ProtectionOrigin::Usuario,
+        motivo: "Documentos de José".to_string(),
+        todas_las_unidades: false,
+    });
+    // Control: without `%` the path is never expanded and is recognized.
+    assert!(
+        engine
+            .is_protected(Path::new(r"C:\Users\José\Docs\50.txt"))
+            .protected
+    );
+    // With `%` the path goes through the variable expansion, which must keep `é` intact.
+    assert!(
+        engine
+            .is_protected(Path::new(r"C:\Users\José\Docs\50%.txt"))
+            .protected,
+        "a `%` in the name must not break the non-ASCII part of the path"
+    );
+    // A pattern with `%` and a non-ASCII part protects the same file.
+    let mut by_pattern = ProtectionEngine::load_with_user_file(&tmp.path().join("none.json"));
+    by_pattern.user_entries.push(ProtectedEntry {
+        id: "user-jose-file".to_string(),
+        patron: r"C:\Users\José\Docs\50%.txt".to_string(),
+        tipo: ProtectionType::Archivo,
+        origen: ProtectionOrigin::Usuario,
+        motivo: "Archivo de José".to_string(),
+        todas_las_unidades: false,
+    });
+    assert!(
+        by_pattern
+            .is_protected(Path::new(r"C:\Users\José\Docs\50%.txt"))
+            .protected
+    );
+}

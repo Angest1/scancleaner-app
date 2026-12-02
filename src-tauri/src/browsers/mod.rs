@@ -339,7 +339,7 @@ pub fn active_rules_in(browsers: &[Browser], env: &dyn Env, spec: &BlacklistNeve
 }
 
 /// The rules for the engine: folders written as `%ROOT%\...`, and a warning for a profile left
-/// out (or reduced) because a folder has a non-ASCII name.
+/// out (or reduced) because a folder cannot be written so (see `community::portable_rule`).
 pub fn active_rules(env: &dyn Env, spec: &BlacklistNeverSpec) -> Found {
     let mut found = active_rules_in(&BROWSERS, env, spec);
     let mut rules = Vec::new();
