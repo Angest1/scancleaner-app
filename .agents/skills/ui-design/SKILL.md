@@ -117,6 +117,7 @@ scripts/bench-ui.mjs                 auditoría de compositor y FPS
 - `useExitGhost` copia el nodo: un `<canvas>` dentro de un modal saldría en blanco.
 - Un `id` de degradado SVG repetido toma el de la primera copia; si está oculta (sidebar o header), no pinta. Usa `useId`, como `BrandMark`.
 - Comprueba siempre los dos temas; las superficies translúcidas cambian el contraste.
+- Vista previa (`QuickLookProvider`, `QuickLookPanel`, `previewRow(path)`): una fila de lista se hace previsualizable con `{...previewRow(path)}` (`data-preview-path` + `tabIndex`). Espacio actúa solo con la fila enfocada, nunca en un checkbox, botón, input o diálogo, así que donde Espacio marca la casilla sigue marcándola. Solo hay archivos: carpetas sin atributo. Las flechas recorren las filas pintadas de la lista (virtualizada: la siguiente pulsación encuentra más tras el scroll). El motor es `src-tauri/src/preview/`: no ejecuta nada, y "abrir" nunca se ofrece para ejecutables o scripts.
 
 ## Upstream candidates
 

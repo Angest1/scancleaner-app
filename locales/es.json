@@ -972,6 +972,16 @@
       "notAFile": "Eso no es un archivo normal.",
       "tooBig": "Ese archivo es demasiado grande para ser un winapp2.ini.",
       "changed": "Una carpeta cambió desde la vista previa. Vuelve a buscar."
+    },
+    "preview": {
+      "badPath": "Esa no es una ruta que esta vista pueda abrir.",
+      "denied": "Windows no deja que esta app lea el archivo (acceso denegado).",
+      "locked": "Otro programa tiene el archivo bloqueado y no deja leerlo.",
+      "notFile": "Es una carpeta, no un archivo.",
+      "cannotOpen": "Desde aquí no se abren programas, scripts ni archivos en la nube.",
+      "openFailed": "Windows no pudo abrir el archivo.",
+      "superseded": "Se eligió otro archivo.",
+      "failed": "No se pudo leer el archivo: {e}"
     }
   },
   "explorer": {
@@ -1818,6 +1828,48 @@
     "uninstallSelected_other": "Desinstalar seleccionadas ({count})",
     "viewInStore": "Ver en Microsoft Store",
     "viewInStoreOf": "Ver {name} en Microsoft Store"
+  },
+  "preview": {
+    "title": "Vista previa",
+    "keys": "Las flechas cambian de archivo. Esc cierra.",
+    "loading": "Leyendo el archivo...",
+    "previous": "Archivo anterior",
+    "next": "Archivo siguiente",
+    "position": "{index} de {count}",
+    "open": "Abrir con la app predeterminada",
+    "openBlocked": "Este tipo de archivo no se abre desde aquí. Usa Mostrar en el Explorador.",
+    "openCloud": "Desde aquí no se descarga un archivo en la nube.",
+    "reveal": "Mostrar en el Explorador",
+    "cloudTitle": "Archivo en la nube",
+    "cloudHint": "No está guardado en este equipo. No se leyó nada, así que no se descargó.",
+    "linkTitle": "Vínculo",
+    "linkHint": "Es un vínculo o un archivo especial, así que no se lee.",
+    "notAvailable": "No disponible",
+    "empty": "El archivo está vacío.",
+    "truncated": "Se muestran los primeros {size}.",
+    "noPreview": "No hay vista previa de este tipo. Estas son sus propiedades.",
+    "imageAlt": "Vista previa de {name}",
+    "thumbnailAlt": "Miniatura de {name}",
+    "pdfHint": "Los PDF no se dibujan aquí. Miniatura y propiedades de Windows:",
+    "mediaHint": "Datos de Windows:",
+    "prop": {
+      "path": "Ruta",
+      "size": "Tamaño",
+      "allocated": "Tamaño en disco",
+      "created": "Creado",
+      "modified": "Modificado",
+      "accessed": "Último acceso",
+      "encoding": "Codificación",
+      "dimensions": "Dimensiones",
+      "duration": "Duración",
+      "codec": "Códec",
+      "bitrate": "Tasa de bits"
+    },
+    "note": {
+      "imageTooBig": "La imagen pesa más de 50 MB, así que no se carga.",
+      "imageHuge": "La imagen tiene demasiados píxeles para mostrarla con seguridad.",
+      "imageUnreadable": "No se pudo leer la imagen."
+    }
   },
   "protection": {
     "critical": {
