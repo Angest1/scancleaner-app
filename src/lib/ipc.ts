@@ -106,6 +106,7 @@ export type {
   UninstallLeftoverSuggestion,
 } from "./ipcTypes";
 
+import { snapshotCalls } from "./ipcHistory";
 import type {
   CategoryBreakdown,
   CleanupCandidatesReport,
@@ -117,9 +118,7 @@ import type {
   DriveInfo,
   InstalledApp,
   ScanProgress,
-  ScanSnapshot,
   ScanSummary,
-  SnapshotDiff,
   TopEntryDto,
   TreemapViewDto,
 } from "./ipcScanTypes";
@@ -285,10 +284,7 @@ export const api = {
   cancelDeletionJob: (jobId: string) => invoke<boolean>("cmd_cancel_deletion_job", { jobId }),
   relaunchAsAdmin: (activeDrive: string | null) =>
     invoke<void>("cmd_relaunch_as_admin", { activeDrive }),
-  listSnapshots: (driveRoot: string | null) =>
-    invoke<ScanSnapshot[]>("cmd_list_snapshots", { driveRoot }),
-  diffSnapshots: (olderId: number, newerId: number) =>
-    invoke<SnapshotDiff>("cmd_diff_snapshots", { olderId, newerId }),
+  ...snapshotCalls,
   listCleanupLogs: (limit = 200) => invoke<CleanupLogEntry[]>("cmd_list_cleanup_logs", { limit }),
   devGetConfig: () => invoke<DevCleanerConfig>("cmd_dev_get_config"),
   devSaveConfig: (config: DevCleanerConfig) =>
