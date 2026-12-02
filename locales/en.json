@@ -653,7 +653,11 @@
     "delete": "Send to Recycle Bin",
     "select": "Select {path}",
     "pointsTo": "Points to {target}",
-    "linksNote": "Broken symbolic links and junctions are only listed: they cannot be deleted from here.",
+    "linksNote": "Broken symbolic links and junctions are removed as links, never their target, and always permanently: they do not go to the Recycle Bin.",
+    "confirmLinks": "I confirm that broken links are removed permanently, without the Recycle Bin. Only the link is removed; its target is not touched.",
+    "warning": {
+      "linksPermanent": "The broken links in this plan are removed permanently (only the link, never its target): the Recycle Bin cannot take them safely."
+    },
     "changed": "It changed since the search: it is no longer empty or broken.",
     "notDeletable": "This item can only be listed, not deleted.",
     "kind": {
@@ -667,7 +671,6 @@
       "unavailable": "Destination unavailable"
     },
     "hint": {
-      "link": "Symbolic links and junctions are only listed for now.",
       "unavailable": "Its destination is on a drive that is not available, so it is not known to be broken."
     }
   },

@@ -101,6 +101,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `bloqueada (pregunta al 
 ### 2026-12-01 — P2-01 Vacíos y enlaces rotos: completada (merge `fbe3870`)
 - CI en la rama: las 11 comprobaciones pasan (Vitest 154). Tras el merge: build, Vitest y `cargo test` en verde (523 correctos, 0 fallos, 5 ignorados).
 - Decisión del usuario: symlinks y junctions rotos solo se listan; el pipeline actual no puede borrarlos (desviación aceptada frente a «se elimina por el pipeline existente»).
+- Actualización (rama `fix/roadmap-v2-pendientes`): los symlinks y junctions rotos ya se borran. Rama aditiva del pipeline de Vacíos (`empties/unlink.rs`): tras `disk::recheck`, `validate_target_path` sobre la ruta del enlace, `symlink_metadata` y `RemoveDirectoryW` (junction o symlink de carpeta) o `DeleteFileW` (symlink de archivo), sin seguirlo nunca, con log JSONL. Siempre permanente (no pasan por la Papelera) y con confirmación explícita en la ventana y en Rust.
 - Revisión corta: 4 bloqueantes, corregidos en `d25e5b9` y confirmados por lectura.
 - TODO: verificar (5): vista en la app real; carpetas redirigidas a OneDrive; `.lnk` con UWP o PIDL; unidades `subst` y de red; Windows 11.
 - No bloqueantes pendientes: en modo permanente se revalida el lote antes de entregarlo al pipeline, así que algo creado entre revalidar y borrar se perdería (con la Papelera es recuperable; cerrarlo exige tocar el ejecutor); marcadores en localStorage y no en la configuración; destinos tras carpetas reparse quedan «no disponible»; no se comprobó que los tests fallen sin el arreglo.

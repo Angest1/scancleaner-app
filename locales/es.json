@@ -653,7 +653,11 @@
     "delete": "Enviar a la Papelera",
     "select": "Seleccionar {path}",
     "pointsTo": "Apunta a {target}",
-    "linksNote": "Los enlaces simbólicos y las uniones rotos solo se listan: no se pueden borrar desde aquí.",
+    "linksNote": "Los enlaces simbólicos y las uniones rotos se borran como enlace, nunca su destino, y siempre de forma permanente: no pasan por la Papelera.",
+    "confirmLinks": "Confirmo que los enlaces rotos se eliminan de forma permanente, sin pasar por la Papelera. Solo se borra el enlace; su destino no se toca.",
+    "warning": {
+      "linksPermanent": "Los enlaces rotos de este plan se eliminan de forma permanente (solo el enlace, nunca su destino): la Papelera no los admite con seguridad."
+    },
     "changed": "Cambió desde la búsqueda: ya no está vacío ni roto.",
     "notDeletable": "Este elemento solo se puede listar, no borrar.",
     "kind": {
@@ -667,7 +671,6 @@
       "unavailable": "Destino no disponible"
     },
     "hint": {
-      "link": "Por ahora los enlaces simbólicos y las uniones solo se listan.",
       "unavailable": "Su destino está en una unidad no disponible, así que no se sabe si está roto."
     }
   },

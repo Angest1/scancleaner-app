@@ -140,6 +140,11 @@ export function EmptiesView() {
           onChangeMode={empties.preview}
           onExecute={empties.execute}
           onClose={empties.close}
+          confirmText={
+            empties.plan.items.some((i) => i.category === "broken_link")
+              ? t("empties.confirmLinks")
+              : undefined
+          }
         />
       )}
     </div>
