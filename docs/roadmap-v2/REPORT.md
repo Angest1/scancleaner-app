@@ -30,7 +30,7 @@ Antes de la primera fase se corrigieron, con permiso del usuario, un error de cl
 | P1-06 Catálogo comunitario | `cfff816` | 2 → 0 | — |
 | P2-03 Navegadores | `252ce22` | 2 → 0 | La regla nueva cubre todos los perfiles; la limpieza antigua no se toca |
 | P1-05 Integración Explorador | `4581aed` | 0 | Menú apagado por defecto en el portable |
-| P2-01 Vacíos y enlaces rotos | `fbe3870` | 4 → 0 | Symlinks y junctions rotos solo se listan |
+| P2-01 Vacíos y enlaces rotos | `fbe3870` | 4 → 0 | Symlinks y junctions rotos solo se listaban; ya se borran (solo el enlace), ver «Correcciones posteriores» |
 | P2-02 Descargas viejas | `42f281d` | 1 → 0 | Mantener el merge pese a un fallo puntual de un test de Gaming |
 | P2-04 Vista previa | `de8bdf7` | 4 → 1 → 0 | — |
 
@@ -57,7 +57,7 @@ Comunes a casi todas las fases: probar en la app real y en Windows 11.
 - **P1-05 (4):** menús en Windows 10/11; instalador y desinstalador reales; `%V` largo; `Drive` en el menú moderno.
 - **P2-01 (5):** vista en la app real; carpetas redirigidas a OneDrive; `.lnk` UWP/PIDL; unidades `subst` y de red; Windows 11.
 - **P2-02 (6):** Descargas reales; Descargas en otra unidad; incompletas con navegadores abiertos y cerrados; versión de instaladores variados; «ya instalado» en `.msi/.msix/.appx`; Descargas en OneDrive.
-- **P2-04 (6):** miniatura y metadatos reales; placeholder cloud real; PDF con miniatura; imagen de 50 MB; flechas en el borde de listas virtualizadas; Windows 11.
+- **P2-04 (6):** miniatura y metadatos reales; placeholder cloud real; PDF real (primera página y miniatura de respaldo); imagen de 50 MB; flechas en el borde de listas virtualizadas; Windows 11.
 
 ## Hallazgos no bloqueantes pendientes
 
@@ -70,6 +70,23 @@ Están detallados por fase en el Registro de `PROGRESS.md`. Los más relevantes:
 5. **Ajustes (P1-02):** `cmd_save_app_settings` puede pisar `saved_searches`. El orden por ruta agrupa por carpeta y luego por nombre.
 6. **Tests:** `src/lib/ipc.ts` tiene 401 líneas (límite 400). `GamingView.test.tsx` («saves the chosen days once») falló de forma intermitente y es ajeno a las fases. Dos tests de `service_pipe_tests.rs` son inestables solo con la CPU saturada.
 7. **Navegadores (P2-03):** la limpieza programada descarta carpetas no ASCII sin avisar.
+
+Estado tras la rama `fix/roadmap-v2-pendientes` (ver la sección siguiente): resueltos 1, 2, 3, 5 (`saved_searches`), 6 (`ipc.ts` y el test de Gaming) y 7. Siguen abiertos el 4, el orden por ruta del 5 y los dos tests de `service_pipe_tests.rs`.
+
+## Correcciones posteriores (`fix/roadmap-v2-pendientes`)
+
+| Punto | Commit | Qué cambió |
+|---|---|---|
+| `expand_env_vars` no ASCII | `2083b1c` | Copia fragmentos `&str`; test de `is_protected` con `C:\Users\José\Docs\50%.txt` (falla sin el arreglo). Navegadores y comunidad ya no omiten carpetas no ASCII (canónica = declarada se mantiene); el aviso queda solo para `%` en el nombre o raíz tras un enlace. |
+| Borrar enlaces rotos (P2-01) | `30abf57` | Rama aditiva `empties/unlink.rs`: `disk::recheck`, `validate_target_path` sobre el enlace, `symlink_metadata`, `RemoveDirectoryW`/`DeleteFileW`, log JSONL. Desviación: los enlaces nunca van a la Papelera (el shell los leería a través del enlace); siempre permanentes, con confirmación explícita en la ventana y en Rust. |
+| 3a Vacíos permanente | `71a22a3` | Planes de un elemento al pipeline (`empties/one_by_one.rs`), cada uno tras `disk::recheck`; el ejecutor no cambia. |
+| 3b Hardlink | `3a5d4f8` | Rechazo si difieren propietario, DACL (SDDL) o `Zone.Identifier`; al planear (motivo en la vista previa) y en `replace`. |
+| 3c Ajustes | `1dbe7dd` | `cmd_save_app_settings` conserva `saved_searches` del archivo, con el bloqueo de ajustes tomado. |
+| 3d `ipc.ts` | `9162f0b`, `1820392` | 397 líneas; test que mantiene todo `src/` en 400 líneas o menos. |
+| 3e Test de Gaming | `a92c983` | Causa: el `useEffect` de montaje que copiaba `days` al borrador quedaba pendiente y, con la CPU cargada, deshacía lo escrito. El borrador sigue a `days` durante el render. Con carga: antes 4 de 12 fallos; después 20 de 20 en verde. |
+| PDF (P2-04) | `6756442` | Primera página a PNG con `Windows.Data.Pdf` desde los bytes del handle comprobado, límites de imagen, hilo COM con tiempo límite; si falla, miniatura y propiedades. Features `Data_Pdf` y `Storage_Streams` del `windows` 0.58 existente; `Cargo.lock` y CSP sin cambios. |
+
+No hecho o sin verificar: navegación entre páginas del PDF; el test de symlinks de archivo y carpeta se salta en esta máquina (sin privilegio para crearlos; los de junction sí se ejecutan); nada probado aún en la app real ni en Windows 11.
 
 ## Métricas (`docs/PERFORMANCE.md`)
 
