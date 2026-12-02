@@ -46,8 +46,8 @@ pub fn plan_links(links: &[Finding]) -> (Vec<PlannedItem>, Vec<BlockedItem>) {
     (items, blocked)
 }
 
-/// Removes links that passed `disk::recheck` right before, each after the gate again, and writes
-/// one log line per link in `logs`.
+/// Removes links, each right after `disk::recheck` and the gate again, and writes one log line
+/// per link in `logs`.
 pub fn execute_links(plan_id: &str, links: &[Finding], logs: &Path) -> Vec<CleanupItemOutcome> {
     links
         .iter()
@@ -56,8 +56,9 @@ pub fn execute_links(plan_id: &str, links: &[Finding], logs: &Path) -> Vec<Clean
             let res = if crate::deletion::stop_signal::requested() {
                 Err(crate::deletion::stop_signal::STOPPED_DETAIL.to_string())
             } else {
-                validate_target_path(&f.path)
-                    .map_err(|v| v.reason)
+                // Right before it goes: still a broken link, and still allowed.
+                super::disk::recheck(f)
+                    .and_then(|()| validate_target_path(&f.path).map_err(|v| v.reason))
                     .and_then(|()| remove_link(&f.path))
             };
             let (status, detail) = match res {

@@ -4,6 +4,7 @@
 
 pub mod disk;
 pub mod links;
+pub mod one_by_one;
 pub mod policy;
 pub mod scan;
 pub mod unlink;

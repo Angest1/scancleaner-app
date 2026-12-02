@@ -21,7 +21,7 @@ use crate::duplicates::scan::outermost;
 use crate::duplicates::select::restrict;
 use crate::empties::scan::{scan_folder, Found};
 use crate::empties::{
-    disk, links, policy, unlink, Finding, Kind, State as Verdict, DEFAULT_MARKERS,
+    disk, links, one_by_one, policy, unlink, Finding, Kind, State as Verdict, DEFAULT_MARKERS,
 };
 use crate::scanner::derived::{normalize_volume_key, volume_root_of_path};
 use crate::state::AppState;
@@ -456,16 +456,34 @@ pub async fn cmd_empties_execute(
     .await
     .map_err(|e| crate::msg!("errors.cleanup.run", e = e))?;
 
-    let mode_name = format!("{:?}", plan.mode).to_ascii_lowercase();
-    for (path, category, reason) in &refused {
-        log_refused(&plan_id, path, category, &mode_name, reason);
-    }
+    let mut refused = refused;
     let (links_ok, approved): (Vec<Finding>, Vec<Finding>) =
         approved.into_iter().partition(|f| f.kind == Kind::Link);
-    let approved: Vec<PathBuf> = approved.into_iter().map(|f| f.path).collect();
-    let remaining = restrict(&plan, &approved);
+    let approved_paths: Vec<PathBuf> = approved.iter().map(|f| f.path.clone()).collect();
+    let remaining = restrict(&plan, &approved_paths);
     let plan_id_for_links = plan_id.clone();
-    let mut result = if remaining.items.is_empty() {
+    let mut result = if plan.mode == CleanupMode::Permanent && !remaining.items.is_empty() {
+        // Nothing comes back from here: each item is checked again right before it goes.
+        let (result, late) = one_by_one::run(
+            &remaining,
+            approved,
+            empty_result(&plan_id, plan.mode),
+            |one| {
+                let (app, plan_id) = (app.clone(), plan_id.clone());
+                async move {
+                    app.state::<AppState>()
+                        .pending_plans
+                        .lock()
+                        .map_err(|e| e.to_string())?
+                        .insert(plan_id.clone(), one);
+                    cmd_execute_cleanup(plan_id, true, app.clone(), app.state::<AppState>()).await
+                }
+            },
+        )
+        .await;
+        refused.extend(late);
+        result
+    } else if remaining.items.is_empty() {
         empty_result(&plan_id, plan.mode)
     } else {
         state
@@ -481,6 +499,10 @@ pub async fn cmd_empties_execute(
         )
         .await?
     };
+    let mode_name = format!("{:?}", plan.mode).to_ascii_lowercase();
+    for (path, category, reason) in &refused {
+        log_refused(&plan_id_for_links, path, category, &mode_name, reason);
+    }
     let link_plan_id = plan_id_for_links.clone();
     let link_outcomes = tauri::async_runtime::spawn_blocking(move || {
         unlink::execute_links(&link_plan_id, &links_ok, &logs_dir())
@@ -494,7 +516,7 @@ pub async fn cmd_empties_execute(
             result.failed_count += 1;
         }
     }
-    let approved: Vec<PathBuf> = approved
+    let approved: Vec<PathBuf> = approved_paths
         .into_iter()
         .chain(link_outcomes.iter().map(|o| PathBuf::from(&o.path)))
         .collect();
