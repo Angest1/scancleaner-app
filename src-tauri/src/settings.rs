@@ -193,4 +193,11 @@ impl AppSettings {
     pub fn save(&self) -> Result<(), String> {
         self.save_to(&settings_path())
     }
+
+    /// Writes the settings to `path` with the saved searches the file already has: only the
+    /// commands of the saved searches change them, never a save of the whole settings.
+    pub fn save_keeping_searches_to(&mut self, path: &Path) -> Result<(), String> {
+        self.saved_searches = Self::load_from(path).saved_searches;
+        self.save_to(path)
+    }
 }
