@@ -4,8 +4,11 @@
 
 pub mod disk;
 pub mod links;
+#[cfg(feature = "gui")]
+pub mod one_by_one;
 pub mod policy;
 pub mod scan;
+pub mod unlink;
 
 use std::path::PathBuf;
 
@@ -45,11 +48,10 @@ pub struct Finding {
 }
 
 impl Finding {
-    /// Only what is known to be empty or broken can be deleted. Symbolic links and junctions are
-    /// listed but not deleted: the cleanup pipeline drops a dangling one (`exists()` follows it)
-    /// and rejects a live one, and it must not change for this.
+    /// Only what is known to be empty or broken can be deleted. A broken symbolic link or
+    /// junction is removed by [`unlink`], never by the usual pipeline (`exists()` follows it).
     pub fn deletable(&self) -> bool {
-        self.state != State::Unavailable && self.kind != Kind::Link
+        self.state != State::Unavailable
     }
 
     pub fn category(&self) -> &'static str {
@@ -115,6 +117,21 @@ pub fn plain_path(path: &std::path::Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_broken_link_can_be_deleted_and_one_whose_target_is_unavailable_cannot() {
+        let f = |kind, state| Finding {
+            id: 0,
+            path: PathBuf::from(r"C:\l"),
+            kind,
+            state,
+            target: None,
+            modified_ts: 0,
+        };
+        assert!(f(Kind::Link, State::Broken).deletable());
+        assert!(!f(Kind::Link, State::Unavailable).deletable());
+        assert!(f(Kind::Shortcut, State::Broken).deletable());
+    }
 
     #[test]
     fn names_windows_would_read_as_another_are_odd() {

@@ -653,7 +653,11 @@
     "delete": "Send to Recycle Bin",
     "select": "Select {path}",
     "pointsTo": "Points to {target}",
-    "linksNote": "Broken symbolic links and junctions are only listed: they cannot be deleted from here.",
+    "linksNote": "Broken symbolic links and junctions are removed as links, never their target, and always permanently: they do not go to the Recycle Bin.",
+    "confirmLinks": "I confirm that broken links are removed permanently, without the Recycle Bin. Only the link is removed; its target is not touched.",
+    "warning": {
+      "linksPermanent": "The broken links in this plan are removed permanently (only the link, never its target): the Recycle Bin cannot take them safely."
+    },
     "changed": "It changed since the search: it is no longer empty or broken.",
     "notDeletable": "This item can only be listed, not deleted.",
     "kind": {
@@ -667,7 +671,6 @@
       "unavailable": "Destination unavailable"
     },
     "hint": {
-      "link": "Symbolic links and junctions are only listed for now.",
       "unavailable": "Its destination is on a drive that is not available, so it is not known to be broken."
     }
   },
@@ -756,6 +759,8 @@
       "notReadable": "It is a link or a cloud file that is not on this computer.",
       "nothing": "No copy is selected.",
       "otherVolume": "There is no copy to keep on the same drive.",
+      "otherSecurity": "It has another owner or other permissions than the copy that stays.",
+      "otherZone": "Its download mark (Zone.Identifier) does not match the one of the copy that stays.",
       "special": "It is a system, read-only or encrypted file, or has additional data streams.",
       "systemPlace": "It belongs to Windows or to a program.",
       "throughLink": "Its path crosses a link."
@@ -1850,7 +1855,8 @@
     "noPreview": "There is no preview for this type. These are its properties.",
     "imageAlt": "Preview of {name}",
     "thumbnailAlt": "Thumbnail of {name}",
-    "pdfHint": "PDF files are not drawn here. Windows thumbnail and properties:",
+    "pdfHint": "The first page could not be drawn. Windows thumbnail and properties:",
+    "pdfPageAlt": "First page of {name}",
     "mediaHint": "Details from Windows:",
     "prop": {
       "path": "Path",

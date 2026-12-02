@@ -102,6 +102,18 @@ export function PreviewBody({ data }: { data: FilePreview }) {
       </>
     );
   }
+  if (data.kind === "pdf" && data.image) {
+    return (
+      <>
+        <img
+          src={data.image}
+          alt={t("preview.pdfPageAlt", { name: data.name })}
+          className="max-h-[48vh] max-w-full object-contain self-center rounded-[8px] bg-canvas"
+        />
+        <Props rows={base} />
+      </>
+    );
+  }
   if (data.kind === "media" || data.kind === "pdf") {
     return (
       <>

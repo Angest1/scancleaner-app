@@ -20,6 +20,8 @@ interface CleanupModalProps {
   onChangeMode: (mode: CleanupMode) => void;
   onExecute: (confirmedPermanent: boolean) => void;
   onClose: () => void;
+  /** Asks for the explicit confirmation even out of the permanent mode, with this text. */
+  confirmText?: string;
 }
 
 export function CleanupModal({
@@ -29,12 +31,13 @@ export function CleanupModal({
   onChangeMode,
   onExecute,
   onClose,
+  confirmText,
 }: CleanupModalProps) {
   const { t } = useTranslation();
   const [confirmPermanent, setConfirmPermanent] = useState(false);
   const [liveProgress, setLiveProgress] = useState<CleanupProgressEvent | null>(null);
-  const canExecute =
-    plan.items.length > 0 && !executing && (plan.mode !== "permanent" || confirmPermanent);
+  const needsConfirm = plan.mode === "permanent" || confirmText !== undefined;
+  const canExecute = plan.items.length > 0 && !executing && (!needsConfirm || confirmPermanent);
 
   useEffect(() => {
     if (!executing) {
@@ -233,7 +236,7 @@ export function CleanupModal({
             ))}
           </div>
 
-          {plan.mode === "permanent" && (
+          {needsConfirm && (
             <label className="flex items-start gap-2.5 px-3 py-2.5 rounded-[8px] bg-danger-soft border border-danger-border text-[12.5px] text-danger-text cursor-pointer">
               <input
                 type="checkbox"
@@ -241,7 +244,9 @@ export function CleanupModal({
                 checked={confirmPermanent}
                 onChange={(e) => setConfirmPermanent(e.target.checked)}
               />
-              <span>{t("cleanup.modal.confirmPermanent")}</span>
+              <span>
+                {plan.mode === "permanent" ? t("cleanup.modal.confirmPermanent") : confirmText}
+              </span>
             </label>
           )}
         </div>

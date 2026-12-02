@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useEntrance } from "../../hooks/useEntrance";
 import { formatBytes, formatUnixTs } from "../../lib/format";
@@ -36,7 +36,13 @@ export function UnplayedGames({
 }: UnplayedGamesProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<number | null>(days);
-  useEffect(() => setDraft(days), [days]);
+  // A new value from the app replaces the draft during the render, not in an effect: an effect
+  // still pending on mount would undo what the user typed first.
+  const [shownDays, setShownDays] = useState(days);
+  if (days !== shownDays) {
+    setShownDays(days);
+    setDraft(days);
+  }
   const rowsIn = useEntrance(games.length > 0);
 
   const commit = () => {

@@ -546,7 +546,7 @@ fn jose(profiles: &[&str]) -> Jose {
 }
 
 #[test]
-fn the_engine_gets_percent_templates_so_a_non_ascii_user_or_profile_does_not_break_it() {
+fn the_engine_gets_percent_templates_and_a_non_ascii_user_or_profile_is_kept() {
     // The premise: the engine inserts the value of the variable whole, so `José` survives there.
     std::env::set_var("SC_TEST_BROWSERS_ROOT", r"C:\Users\José\AppData\Local");
     let expanded = crate::dev_cleaner::resolver::expand_env_vars(r"%SC_TEST_BROWSERS_ROOT%\Cache");
@@ -557,24 +557,24 @@ fn the_engine_gets_percent_templates_so_a_non_ascii_user_or_profile_does_not_bre
     // User `José` (non-ASCII root) and a profile with a non-ASCII folder.
     let pc = jose(&["Default", "Perfil é"]);
     let found = active_rules(&pc, &spec());
-    assert_eq!(names(&found), ["browser-chrome-default"]);
-    let folders = &found.rules[0].ubicacion.env_fallback;
     assert_eq!(
-        folders,
-        &[
+        names(&found),
+        ["browser-chrome-default", "browser-chrome-perfil--"]
+    );
+    assert_eq!(
+        found.rules[0].ubicacion.env_fallback,
+        [
             r"%LOCALAPPDATA%\Google\Chrome\User Data\Default\Cache",
             r"%LOCALAPPDATA%\Google\Chrome\User Data\Default\Code Cache",
             r"%LOCALAPPDATA%\Google\Chrome\User Data\Default\GPUCache",
         ]
     );
-    assert!(folders.iter().all(|f| f.is_ascii()));
-    // The profile left out is said, not silent.
-    assert_eq!(found.warnings.len(), 1, "{:?}", found.warnings);
-    assert!(found.warnings[0].contains("browsers.warning.path"));
-    // Control: with only ASCII profiles there is no warning.
-    assert!(active_rules(&jose(&["Default"]), &spec())
-        .warnings
-        .is_empty());
+    // The non-ASCII profile is kept: the expansion leaves `é` intact, nothing is left out.
+    assert_eq!(
+        found.rules[1].ubicacion.env_fallback[0],
+        r"%LOCALAPPDATA%\Google\Chrome\User Data\Perfil é\Cache"
+    );
+    assert!(found.warnings.is_empty(), "{:?}", found.warnings);
 }
 
 #[test]

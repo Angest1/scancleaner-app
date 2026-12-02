@@ -45,11 +45,7 @@ export function EmptiesList({ items, chosen, onToggle }: EmptiesListProps) {
                   className="accent-accent w-4 h-4 shrink-0"
                   checked={chosen.has(item.path)}
                   disabled={!item.deletable}
-                  title={
-                    item.deletable
-                      ? undefined
-                      : t(item.kind === "link" ? "empties.hint.link" : "empties.hint.unavailable")
-                  }
+                  title={item.deletable ? undefined : t("empties.hint.unavailable")}
                   aria-label={t("empties.select", { path: item.path })}
                   onChange={() => onToggle(item.path)}
                 />

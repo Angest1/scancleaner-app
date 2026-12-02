@@ -19,26 +19,27 @@ const CLI_QUERY_TIMEOUT: Duration = Duration::from_secs(5);
 /// Returns `None` if any referenced variable is missing or empty.
 pub fn expand_env_vars(template: &str) -> Option<PathBuf> {
     let mut result = String::with_capacity(template.len());
-    let bytes = template.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' {
-            if let Some(rel_end) = template[i + 1..].find('%') {
-                let var_name = &template[i + 1..i + 1 + rel_end];
-                if !var_name.is_empty() {
-                    let val = std::env::var(var_name).ok()?;
-                    if val.trim().is_empty() {
-                        return None;
-                    }
-                    result.push_str(val.trim_end_matches('\\'));
-                    i += rel_end + 2;
-                    continue;
+    let mut rest = template;
+    while let Some(start) = rest.find('%') {
+        let after = &rest[start + 1..];
+        match after.find('%') {
+            Some(rel_end) if rel_end > 0 => {
+                result.push_str(&rest[..start]);
+                let val = std::env::var(&after[..rel_end]).ok()?;
+                if val.trim().is_empty() {
+                    return None;
                 }
+                result.push_str(val.trim_end_matches('\\'));
+                rest = &after[rel_end + 1..];
+            }
+            _ => {
+                // A lone `%` or an empty `%%` is copied as text, like any other character.
+                result.push_str(&rest[..=start]);
+                rest = after;
             }
         }
-        result.push(bytes[i] as char);
-        i += 1;
     }
+    result.push_str(rest);
     if result.trim().is_empty() {
         None
     } else {

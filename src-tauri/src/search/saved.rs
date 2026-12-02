@@ -149,6 +149,34 @@ mod tests {
     }
 
     #[test]
+    fn saving_the_settings_keeps_the_saved_searches_of_the_file() {
+        use crate::settings::AppSettings;
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("settings.json");
+        let mut stored = AppSettings::default();
+        upsert(&mut stored.saved_searches, "Kept", query("log"), 0).unwrap();
+        stored.save_to(&path).unwrap();
+
+        // The window sends the settings it had before the search was saved, or a changed list.
+        let mut stale = AppSettings {
+            include_ads: true,
+            ..AppSettings::default()
+        };
+        upsert(&mut stale.saved_searches, "Sent", query("tmp"), 0).unwrap();
+        stale.save_keeping_searches_to(&path).unwrap();
+        let loaded = AppSettings::load_from(&path);
+        assert!(loaded.include_ads);
+        let names: Vec<&str> = loaded
+            .saved_searches
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect();
+        assert_eq!(names, ["Kept"]);
+        assert_eq!(stale.saved_searches.len(), 1);
+        assert_eq!(stale.saved_searches[0].name, "Kept");
+    }
+
+    #[test]
     fn saved_searches_live_in_the_settings_file_and_old_files_still_load() {
         use crate::settings::AppSettings;
         let dir = tempfile::TempDir::new().unwrap();

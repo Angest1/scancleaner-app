@@ -378,10 +378,10 @@ pub fn engine_rule(
     }
 }
 
-/// `%ROOT%\...` for a checked folder, so the engine expands the variable itself: its own path
-/// expansion copies the literal text byte by byte and breaks any non-ASCII character in it (the
-/// value of the variable is inserted whole). `None`: the folder is not strictly inside one of the
-/// roots, the root is not what the variable says, or the part after the root is not plain ASCII.
+/// `%ROOT%\...` for a checked folder, so the engine expands the variable itself (the expansion
+/// keeps any non-ASCII text intact). `None`: the folder is not strictly inside one of the roots,
+/// the root is not what the variable says, or the part after the root has a `%` (it would be read
+/// as another variable).
 fn template_of(folder: &str, env: &dyn Env) -> Option<String> {
     let norm_folder = paths::norm(Path::new(folder));
     paths::ROOTS.iter().find_map(|name| {
@@ -396,14 +396,13 @@ fn template_of(folder: &str, env: &dyn Env) -> Option<String> {
             return None;
         }
         let rel = folder.trim_end_matches('\\').get(root.len() + 1..)?;
-        (rel.is_ascii() && !rel.contains('%') && !rel.is_empty())
-            .then(|| format!("%{name}%\\{rel}"))
+        (!rel.contains('%') && !rel.is_empty()).then(|| format!("%{name}%\\{rel}"))
     })
 }
 
 /// The rule with its folders written as `%ROOT%\...` (see `template_of`) and how many folders
-/// were left out because they cannot be written so (a non-ASCII name): never cleaned, the caller
-/// says so.
+/// were left out because they cannot be written so (a `%` in the name, a root behind a link):
+/// never cleaned, the caller says so.
 pub fn portable_rule(mut rule: DevRule, env: &dyn Env) -> (DevRule, usize) {
     let all = std::mem::take(&mut rule.ubicacion.env_fallback);
     let kept: Vec<String> = all.iter().filter_map(|f| template_of(f, env)).collect();

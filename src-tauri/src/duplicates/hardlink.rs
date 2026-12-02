@@ -66,11 +66,15 @@ fn linkable(c: &Chosen, target: &Member) -> Result<Vec<Member>, String> {
     let mut refusal = String::new();
     let keep: Vec<Member> = same_volume
         .into_iter()
-        .filter(|k| match allowed_place(&k.path) {
-            Ok(()) => true,
-            Err(e) => {
-                refusal = e;
-                false
+        .filter(|k| {
+            match allowed_place(&k.path)
+                .and_then(|()| super::link_guard::same_guard(&target.path, &k.path))
+            {
+                Ok(()) => true,
+                Err(e) => {
+                    refusal = e;
+                    false
+                }
             }
         })
         .cloned()
@@ -197,6 +201,8 @@ pub fn replace(item: &LinkItem, going: &HashSet<super::files::FileKey>) -> Resul
     {
         return Err("[[errors.duplicates.special]]".into());
     }
+    // The link would give the copy the owner, the access list and the streams of the other.
+    super::link_guard::same_guard(&target.path, &member.path)?;
     keeper.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
     if !same_content(&mut keeper, &mut copy, stop_signal::requested)? {
         return Err("[[errors.duplicates.changed]]".into());

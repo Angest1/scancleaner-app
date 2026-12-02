@@ -1,6 +1,7 @@
 // Types and calls of the disk-usage history: they mirror `src-tauri/src/commands/history.rs`.
 
 import { invoke } from "@tauri-apps/api/core";
+import type { ScanSnapshot, SnapshotDiff } from "./ipcScanTypes";
 
 /** What to compare the newest snapshot with. `day` is days since 1970-01-01. */
 export type HistorySince =
@@ -78,3 +79,11 @@ export function dayOfDateInput(value: string): number | null {
   if (!m) return null;
   return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000);
 }
+
+/** Scan snapshots, part of `api` in `ipc.ts`. */
+export const snapshotCalls = {
+  listSnapshots: (driveRoot: string | null) =>
+    invoke<ScanSnapshot[]>("cmd_list_snapshots", { driveRoot }),
+  diffSnapshots: (olderId: number, newerId: number) =>
+    invoke<SnapshotDiff>("cmd_diff_snapshots", { olderId, newerId }),
+};

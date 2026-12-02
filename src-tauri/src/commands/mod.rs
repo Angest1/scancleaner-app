@@ -2133,8 +2133,10 @@ pub fn cmd_save_app_settings(
     }
     let prev_menu = state.settings.read().ok().and_then(|g| g.explorer_menu);
     explorer_menu::on_save(prev_menu, settings.explorer_menu)?;
-    settings.save()?;
-    if let Ok(mut g) = state.settings.write() {
+    {
+        // Held across the read and the write, as the saved-search commands do.
+        let mut g = state.settings.write().map_err(|e| e.to_string())?;
+        settings.save_keeping_searches_to(&crate::settings::settings_path())?;
         *g = settings.clone();
     }
     language::apply(&app, &settings.language);

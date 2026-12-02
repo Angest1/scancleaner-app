@@ -149,6 +149,27 @@ describe("quick look", () => {
     expect(openDefault).not.toHaveBeenCalled();
   });
 
+  it("shows the first page of a PDF the engine drew, and the thumbnail when it could not", async () => {
+    const page = "data:image/png;base64,iVBORw0KGgo=";
+    file.mockImplementation(async (path: string) =>
+      preview(path, {
+        kind: "pdf",
+        text: null,
+        image: path === PATHS[0] ? page : null,
+        thumbnail: path === PATHS[0] ? null : "data:image/bmp;base64,Qk0=",
+      }),
+    );
+    render(<Harness />);
+    const row = screen.getByTestId(PATHS[0]);
+    row.focus();
+    fireEvent.keyDown(row, { key: " " });
+    const img = (await screen.findByAltText("Primera página de a.txt")) as HTMLImageElement;
+    expect(img.src).toBe(page);
+    expect(screen.queryByText(/No se pudo dibujar la primera página/)).toBeNull();
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect(await screen.findByText(/No se pudo dibujar la primera página/)).toBeTruthy();
+  });
+
   it("shows a clear error for a locked file", async () => {
     file.mockRejectedValue("Another program has the file locked");
     render(<Harness />);

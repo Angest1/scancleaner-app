@@ -20,7 +20,9 @@ use crate::dev_cleaner::schema::DevCleanerConfig;
 use crate::duplicates::scan::outermost;
 use crate::duplicates::select::restrict;
 use crate::empties::scan::{scan_folder, Found};
-use crate::empties::{disk, links, policy, Finding, Kind, State as Verdict, DEFAULT_MARKERS};
+use crate::empties::{
+    disk, links, one_by_one, policy, unlink, Finding, Kind, State as Verdict, DEFAULT_MARKERS,
+};
 use crate::scanner::derived::{normalize_volume_key, volume_root_of_path};
 use crate::state::AppState;
 use crate::storage::{append_cleanup_log, logs_dir, CleanupLogEntry};
@@ -347,8 +349,12 @@ pub async fn cmd_empties_preview(
                 }),
             }
         }
+        // Links never go to the usual pipeline: it would follow them.
+        let (link_items, others): (Vec<&Finding>, Vec<&Finding>) =
+            kept.iter().partition(|f| f.kind == Kind::Link);
+        let link_items: Vec<Finding> = link_items.into_iter().cloned().collect();
         let mut plan = build_cleanup_plan(PreviewCleanupRequest {
-            targets: kept
+            targets: others
                 .iter()
                 .map(|f| CleanupTargetInput {
                     path: f.path.to_string_lossy().into_owned(),
@@ -359,6 +365,12 @@ pub async fn cmd_empties_preview(
             mode,
         });
         plan.blocked_items.extend(changed);
+        let (links_planned, links_blocked) = unlink::plan_links(&link_items);
+        if !links_planned.is_empty() {
+            plan.warnings.push(unlink::WARNING.to_string());
+        }
+        plan.items.extend(links_planned);
+        plan.blocked_items.extend(links_blocked);
         (plan, kept)
     })
     .await
@@ -422,7 +434,8 @@ pub async fn cmd_empties_execute(
     let (plan, items) = lock(&empties.plans)
         .remove(&plan_id)
         .ok_or_else(|| "[[errors.cleanup.planExpired]]".to_string())?;
-    if plan.mode == CleanupMode::Permanent && !confirmed_permanent {
+    let has_links = plan.items.iter().any(|i| i.category == unlink::CATEGORY);
+    if (plan.mode == CleanupMode::Permanent || has_links) && !confirmed_permanent {
         return Err("[[errors.cleanup.permanentNeedsConfirmation]]".to_string());
     }
     let planned: HashSet<String> = plan.items.iter().map(|i| i.path.clone()).collect();
@@ -434,7 +447,7 @@ pub async fn cmd_empties_execute(
                 continue;
             }
             match disk::recheck(&f) {
-                Ok(()) => approved.push(f.path),
+                Ok(()) => approved.push(f),
                 Err(reason) => refused.push((path, f.category(), reason)),
             }
         }
@@ -443,12 +456,34 @@ pub async fn cmd_empties_execute(
     .await
     .map_err(|e| crate::msg!("errors.cleanup.run", e = e))?;
 
-    let mode_name = format!("{:?}", plan.mode).to_ascii_lowercase();
-    for (path, category, reason) in &refused {
-        log_refused(&plan_id, path, category, &mode_name, reason);
-    }
-    let remaining = restrict(&plan, &approved);
-    let mut result = if remaining.items.is_empty() {
+    let mut refused = refused;
+    let (links_ok, approved): (Vec<Finding>, Vec<Finding>) =
+        approved.into_iter().partition(|f| f.kind == Kind::Link);
+    let approved_paths: Vec<PathBuf> = approved.iter().map(|f| f.path.clone()).collect();
+    let remaining = restrict(&plan, &approved_paths);
+    let plan_id_for_links = plan_id.clone();
+    let mut result = if plan.mode == CleanupMode::Permanent && !remaining.items.is_empty() {
+        // Nothing comes back from here: each item is checked again right before it goes.
+        let (result, late) = one_by_one::run(
+            &remaining,
+            approved,
+            empty_result(&plan_id, plan.mode),
+            |one| {
+                let (app, plan_id) = (app.clone(), plan_id.clone());
+                async move {
+                    app.state::<AppState>()
+                        .pending_plans
+                        .lock()
+                        .map_err(|e| e.to_string())?
+                        .insert(plan_id.clone(), one);
+                    cmd_execute_cleanup(plan_id, true, app.clone(), app.state::<AppState>()).await
+                }
+            },
+        )
+        .await;
+        refused.extend(late);
+        result
+    } else if remaining.items.is_empty() {
         empty_result(&plan_id, plan.mode)
     } else {
         state
@@ -464,6 +499,28 @@ pub async fn cmd_empties_execute(
         )
         .await?
     };
+    let mode_name = format!("{:?}", plan.mode).to_ascii_lowercase();
+    for (path, category, reason) in &refused {
+        log_refused(&plan_id_for_links, path, category, &mode_name, reason);
+    }
+    let link_plan_id = plan_id_for_links.clone();
+    let link_outcomes = tauri::async_runtime::spawn_blocking(move || {
+        unlink::execute_links(&link_plan_id, &links_ok, &logs_dir())
+    })
+    .await
+    .map_err(|e| crate::msg!("errors.cleanup.run", e = e))?;
+    for o in &link_outcomes {
+        if o.status == "deleted_permanent" {
+            result.succeeded_count += 1;
+        } else {
+            result.failed_count += 1;
+        }
+    }
+    let approved: Vec<PathBuf> = approved_paths
+        .into_iter()
+        .chain(link_outcomes.iter().map(|o| PathBuf::from(&o.path)))
+        .collect();
+    result.outcomes.extend(link_outcomes);
     result.failed_count += refused.len();
     result.outcomes.extend(
         refused
