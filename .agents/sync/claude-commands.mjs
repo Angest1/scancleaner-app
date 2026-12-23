@@ -7,6 +7,9 @@ export const CLAUDE_COMMANDS = [
   { command: 'grill-me', skill: 'grill-me', description: 'Ask the user closed questions in rounds, each with a recommended option, until no material assumption remains.' },
   { command: 'planning', skill: 'planning', description: 'Write a phased implementation plan with dependencies, risks and rollback before coding.' },
   { command: 'security-audit', skill: 'security-audit', description: 'Audit this codebase for exploitable vulnerabilities, with evidence and the smallest fix.' },
+  { command: 'video-prod', skill: 'video-prod', description: 'Produce a video as code, audio first and headless (ads, Reels/Shorts, SaaS demos, explainers, game trailers, A/B variants), with deterministic QA.' },
+  { command: 'reframe-app', skill: 'reframe-app', description: 'Turn a vague web, SaaS or API request (speed, clutter, resilience, data races) into named techniques with budgets before coding.' },
+  { command: 'reframe-game', skill: 'reframe-game', description: 'Turn a vague game feel, combat, camera or HUD request into named techniques with starting numbers before coding.' },
   // Claude Code ships its own /code-review; the prefix keeps both available.
   { command: 'pingelo-code-review', skill: 'code-review', description: 'Review a change with the pingelo-skills checklist (blast radius, code smells, architecture, diff hygiene).' },
 ];

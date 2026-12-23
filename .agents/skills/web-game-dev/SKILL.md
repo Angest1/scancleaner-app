@@ -17,6 +17,9 @@ This skill sets those numbers, says who owns each one, and shows how to measure 
 
 It does not decide art direction. A stylized look may break a visual rule on purpose: record the exception and its reason in the project's decisions file.
 
+For mechanics design and juice passes, read `reframe-game` first (when installed): it turns vague feedback into named techniques with starting numbers.
+A new game starts from the genre presets in its lexicon (`#presets`). GAM-01.15 and GAM-01.27 still decide how they run here.
+
 Read these only when the task needs them:
 
 | Task | Read |

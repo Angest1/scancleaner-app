@@ -13,6 +13,9 @@ metadata:
 
 One entry point for the security guardrails. It complements `security-review` (threat modeling) and `security-audit` (deep audit) by providing concrete, checkable controls that every project in the portfolio meets by default.
 
+For vague requests, new modules and large refactors of a web, SaaS or API project, read `reframe-app` first (when installed): it turns them into named techniques with budgets.
+A new product starts from the presets in its lexicon (`#presets`). The controls below still decide whether the result is safe.
+
 ## Applies When
 
 Adding or changing any route, authentication or session flow, upload, webhook, queue consumer, cache, realtime stream, container or reverse-proxy configuration, or mobile client.

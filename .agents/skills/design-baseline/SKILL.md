@@ -13,6 +13,9 @@ metadata:
 
 Routes UI tasks to the single right design skill, defines conflict resolution when design skills overlap, and sets the non-negotiable UI baseline. Third-party design skills are vendored unmodified (`skills-lock.json`); project specifics belong in `DESIGN.md` and project skills.
 
+For vague requests, new modules and large refactors of a web, SaaS or API project, read `reframe-app` first (when installed): it turns them into named techniques with budgets.
+A new product starts from the presets in its lexicon (`#presets`). The controls below still decide how the interface is built.
+
 ## Applies When
 
 Any UI change (screens, restyling, components, motion, theming, UX copy, visual audits, design systems) across web, desktop, or mobile. Not for backend-only work.

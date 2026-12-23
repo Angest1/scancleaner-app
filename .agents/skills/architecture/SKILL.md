@@ -9,6 +9,9 @@ description: Define system architecture, layer boundaries, dependency inversion,
 
 Guide the design, organization, and structural governance of software systems. This skill enforces strict separation of concerns, single sources of truth, dependency inversion, clean layer boundaries, and formal recording of architectural decisions.
 
+For vague requests, new modules and large refactors of a web, SaaS or API project, read `reframe-app` first (when installed): it turns them into named techniques with budgets.
+A new product starts from the presets in its lexicon (`#presets`). Record costly choices taken from it in an ADR.
+
 ## When to Use
 
 - When structuring a greenfield application, library, microservice, or CLI tool.

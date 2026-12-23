@@ -17,6 +17,9 @@ The visual targets are the same as in `web-game-dev`, because they come from the
 
 Code that was compiled and run is in [snippets.md](snippets.md), with a table of names for older versions. Asset finishing is in `scripts/blender_polish.py`, shared byte for byte with `web-game-dev`.
 
+For mechanics design and juice passes, read `reframe-game` first (when installed): it turns vague feedback into named techniques with starting numbers.
+A new game starts from the genre presets in its lexicon (`#presets`). The controls below still decide how they run in each engine.
+
 The engine decides which controls and which reference apply. Read only the row in use:
 
 | Engine | Controls | Detail and code | Evidence |

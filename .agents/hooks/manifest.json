@@ -43,11 +43,11 @@
         ".agents/skills/project-discovery/SKILL.md",
         ".agents/skills/regression-analysis/SKILL.md",
         ".agents/skills/release-validation/SKILL.md",
-        ".agents/skills/requirements/SKILL.md",
+        ".agents/skills/reframe-app/SKILL.md", ".agents/skills/requirements/SKILL.md",
         ".agents/skills/response-protocol/SKILL.md",
         ".agents/skills/security-review/SKILL.md",
         ".agents/skills/skill-maintenance/SKILL.md",
-        ".agents/skills/specification/SKILL.md"
+        ".agents/skills/specification/SKILL.md", ".agents/skills/video-prod/SKILL.md"
       ],
       "remediations": [
         "prompts/remediation/30-reconcile-overlays.md",
@@ -368,7 +368,7 @@
       "ignorePatterns": [],
       "requiredReads": [".agents/skills/web-game-dev/SKILL.md"],
       "ruleModules": [],
-      "skills": [".agents/skills/web-game-dev/SKILL.md"],
+      "skills": [".agents/skills/web-game-dev/SKILL.md", ".agents/skills/reframe-game/SKILL.md"],
       "remediations": ["prompts/remediation/52-web-game-dev.md"]
     },
     "games-desktop": {
@@ -377,13 +377,13 @@
       "ignorePatterns": [],
       "requiredReads": [".agents/skills/desktop-game-dev/SKILL.md"],
       "ruleModules": [],
-      "skills": [".agents/skills/desktop-game-dev/SKILL.md"],
+      "skills": [".agents/skills/desktop-game-dev/SKILL.md", ".agents/skills/reframe-game/SKILL.md"],
       "remediations": ["prompts/remediation/53-desktop-game-dev.md", "prompts/remediation/54-godot-game.md", "prompts/remediation/55-unreal-game.md"]
     },
     "games-pipeline": {
       "description": "Games made by code: Blender generators and the game documents.", "ignorePatterns": [], "ruleModules": [],
       "filePatterns": ["**/tools/blender/**/*.py", "**/docs/{GDD,TDD,ASSET_CONTRACT}.md"],
-      "requiredReads": [".agents/skills/procedural-game-pipeline/SKILL.md"], "skills": [".agents/skills/procedural-game-pipeline/SKILL.md"],
+      "requiredReads": [".agents/skills/procedural-game-pipeline/SKILL.md"], "skills": [".agents/skills/procedural-game-pipeline/SKILL.md", ".agents/skills/reframe-game/SKILL.md"],
       "remediations": ["prompts/remediation/56-procedural-game-pipeline.md"]
     },
     "memory": {

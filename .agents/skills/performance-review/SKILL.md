@@ -9,6 +9,9 @@ description: Profile latency, diagnose memory leaks, optimize database queries, 
 
 Evaluate, measure, and optimize software system performance, latency budgets, throughput, memory consumption, and algorithmic complexity. This skill enforces measurement-driven optimization rather than premature or speculative performance hacks.
 
+For vague requests, new modules and large refactors of a web, SaaS or API project, read `reframe-app` first (when installed): it turns them into named techniques with budgets.
+A new product starts from the presets in its lexicon (`#presets`). Its budgets are hypotheses until this skill measures them.
+
 ## When to Use
 
 - When response times, query durations, or batch jobs exceed non-functional requirements.

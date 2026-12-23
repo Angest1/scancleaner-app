@@ -8,6 +8,7 @@ import {
   resolveDomains,
 } from './lib/matcher.mjs';
 import { isReadCurrent, readSessionState } from './lib/state.mjs';
+import { checkCraftSkill } from './lib/craft-router.mjs';
 import { guardHandoffWrite } from './lib/handoff-guard.mjs';
 import { t } from './lib/lang.mjs';
 
@@ -20,6 +21,7 @@ export function evaluateGate(ev, manifest) {
   }
 
   let state = null;
+  let warning = null;
 
   for (const rawTarget of ev.paths) {
     const rel = normalizePath(rawTarget, ev.projectRoot);
@@ -41,13 +43,20 @@ export function evaluateGate(ev, manifest) {
       }
     }
 
+    const reframe = checkCraftSkill(ev, rel, state);
     if (missing.length > 0) {
-      const reason = t(`BLOCKED [Read-Before-Write | domains: ${domains.join(', ')}]: Before editing "${rel}" you must read these required files: ${missing.join(', ')}. Read them in full, then retry the edit.`, `BLOQUEADO [Read-Before-Write | dominios: ${domains.join(', ')}]: Antes de editar "${rel}", debes leer primero los siguientes archivos obligatorios: ${missing.join(', ')}. Léelos completos y luego reintenta la edición.`);
+      let reason = t(`BLOCKED [Read-Before-Write | domains: ${domains.join(', ')}]: Before editing "${rel}" you must read these required files: ${missing.join(', ')}. Read them in full, then retry the edit.`, `BLOQUEADO [Read-Before-Write | dominios: ${domains.join(', ')}]: Antes de editar "${rel}", debes leer primero los siguientes archivos obligatorios: ${missing.join(', ')}. Léelos completos y luego reintenta la edición.`);
+      // One message with everything to read, so the agent does not hit a second block on the retry.
+      if (reframe?.mode === 'block') reason += `\n${reframe.reason}`;
       return { allowed: false, reason, domains, missing, target: rel };
     }
+    if (reframe?.mode === 'block') {
+      return { allowed: false, reason: reframe.reason, domains, missing, target: rel };
+    }
+    if (reframe) warning ??= reframe.reason;
   }
 
-  return { allowed: true };
+  return warning ? { allowed: true, warning } : { allowed: true };
 }
 
 function main() {
@@ -60,6 +69,12 @@ function main() {
   if (ev.toolKind === 'write') {
     const handoffBlock = guardHandoffWrite(ev);
     if (handoffBlock) emitBlock(ev.harness, handoffBlock);
+  }
+  if (result.warning) {
+    const hookEventName = ev.payload.hook_event_name || 'PreToolUse';
+    process.stdout.write(
+      JSON.stringify({ systemMessage: result.warning, hookSpecificOutput: { hookEventName, additionalContext: result.warning } }) + '\n',
+    );
   }
 }
 

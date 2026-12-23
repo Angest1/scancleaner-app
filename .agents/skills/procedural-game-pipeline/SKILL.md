@@ -25,6 +25,9 @@ It owns the documents, the asset contract, organic modelling and visual review. 
 
 Install it together with an engine skill: the Blender script comes from there.
 
+For mechanics design and juice passes, read `reframe-game` first (when installed): it turns vague feedback into named techniques with starting numbers.
+A new game starts from the genre presets in its lexicon (`#presets`). Use its numbers in the mechanics section of the GDD.
+
 ## Applies When
 
 A new 3D game with generated assets, a new character or prop generator (`tools/blender/`), a change to the skeleton, shape keys or export contract, or a review of a generated asset. A game that buys or downloads its models uses only the documents part.
