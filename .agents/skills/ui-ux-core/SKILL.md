@@ -10,7 +10,7 @@ metadata:
 
 ## Purpose & Scope
 
-Enforces the non-negotiable technical baseline for every web, desktop, or mobile interface built or modified with this library. These 10 controls prevent duplicate submissions, layout shifts, theme flashes, unreachable touch targets, broken keyboard flows, and missing social previews. All controls apply by default and require a pre-delivery self-audit before any UI task is marked complete.
+Enforces the non-negotiable technical baseline for every web, desktop, or mobile interface built or modified with this library. These controls prevent duplicate submissions, layout shifts, theme flashes, unreachable touch targets, broken keyboard flows, and missing social previews. All controls apply by default and require a pre-delivery self-audit before any UI task is marked complete.
 
 ## Applies When
 
@@ -31,6 +31,14 @@ Every UI task: forms, buttons, interactive icons, theme toggles, images/media, h
 | DSN-01.9 | Pause toasts on hover: any timed toast notification must pause its countdown on `hover` and `focus-within`, and resume when leaving | M |
 | DSN-01.10 | Open Graph images: include complete Open Graph metadata (`og:title`, `og:description`, `og:image` at `1200x630`, and `twitter:card`) on public pages | M |
 | DSN-01.11 | Visual work closes only after a scroll-overlap audit of every changed page at 360, 390, 414 and 1440 px in every theme, run by the reviewer (not only the agent that built it), plus a review of the full contact sheet of step screenshots. The audit ignores pairs in different fixed or sticky layers and measures inline text by its line boxes; every remaining overlap or sideways overflow is fixed or justified. Pages behind a login are audited with a local test session passed as `--cookie name=value` or `AUDIT_COOKIE`, never skipped | H |
+| DSN-01.12 | Header at the top: on pages that open with a hero, the site header is transparent at scroll 0 and gains its surface (translucent background, blur, hairline) after about `16px`, in about `300ms`. It returns to transparent at the top, takes the tone of the section behind it, and keeps its text at AA contrast in both states | M |
+| DSN-01.13 | URL fields accept what people type: `example.com`, `www.example.com` and `https://example.com` all work, in public forms and in admin panels. Use `type="text" inputmode="url"`, never `type="url"`, and complete the scheme in one shared server function that still rejects other schemes, credentials and disallowed hosts | H |
+| DSN-01.14 | No native-looking dropdowns: every select uses the project's own listbox, styled with its tokens, with full keyboard support (arrows, Home, End, type-ahead, Enter, Escape, Tab), drawn in the top layer so no container clips it, and with a real `<select>` as form value and no-JS fallback | H |
+| DSN-01.15 | One focus ring: a control never shows two (outline plus shadow, or parent plus child). Mouse and touch clicks leave no ring on buttons and links, headings focused by script show none, and keyboard navigation always shows it | H |
+| DSN-01.16 | Own scrollbar: each project styles its scrollbar with its tokens, thumb only, with no visible track. Opening a modal, menu or drawer, or a page growing past the viewport, never shifts the layout sideways | M |
+| DSN-01.17 | Sidebars fit: a full-height sidebar shows every item without its own scrollbar at `1366x650` and above. Compact rows and gaps first; group items only when compacting is not enough; touch layouts keep `44px` rows | H |
+| DSN-01.18 | Pinned scenes survive the mobile browser bar: the pinned layer covers `100lvh`, its content sits in a centered `100svh` box, and neither the layout mode nor the measurements depend on `innerHeight` or a `min-height` media query that changes when the bar hides | H |
+| DSN-01.19 | Progress people can read: counters of a running task change while it runs, only with real values, and stay visible and explained in the result | M |
 
 ## Detection
 
@@ -42,6 +50,12 @@ Every UI task: forms, buttons, interactive icons, theme toggles, images/media, h
 - Validation & errors: check inputs for `onChange` eager error display, missing `aria-invalid` / `aria-describedby`, or missing empty/loading states.
 - Toasts: inspect timer logic for `onMouseEnter`/`onMouseLeave` and `onFocus`/`onBlur` pause/resume handlers.
 - Overlaps on scroll: `node .agents/skills/ui-ux-core/scripts/scroll-overlap-audit.mjs --url <page> --out <dir> --width 390 --height 844 --theme dark` (passive: loads and scrolls only; exit code 1 when a step has problems; screenshots and `overlaps.json` in `--out`).
+- Header: compare the header's background at scroll 0 and at 100px on every page with a hero.
+- URL fields: search `type="url"` and server validators that need `://`; submit a bare domain end to end.
+- Dropdowns and scrollbars: search `<select` without the project's listbox, and compare `document.documentElement.clientWidth` before and after opening a dialog.
+- Focus: click a button, submit with Enter, then press Tab; read `outline` and `box-shadow` of `document.activeElement` each time.
+- Sidebar: `scrollHeight - clientHeight` is 0 at `1366x650`.
+- Pinned scenes: search `innerHeight`, `min-height` media queries and `100vh`/`100svh` in sticky or fixed scenes; emulators do not show the browser bar, so confirm on a real phone.
 - Metadata: check `<head>` / metadata exports for `og:title`, `og:description`, `og:image` (`1200x630`), and `twitter:card`.
 
 ## Fix Recipes
@@ -50,11 +64,16 @@ Every UI task: forms, buttons, interactive icons, theme toggles, images/media, h
 - **Hit area expansion**: keep the visual icon at `16-24px` and add `min-w-[44px] min-h-[44px]` or a `::before` / `::after` pseudo-element with `inset: -10px` (or equivalent padding).
 - **Blocking theme script**: place a tiny synchronous `<script>` in `<head>` that reads `localStorage` / `matchMedia('(prefers-color-scheme: dark)')` and sets `document.documentElement.dataset.theme` or `.classList` before CSS paints.
 - **Scroll margin**: set `scroll-margin-top: calc(var(--header-height, 64px) + 16px)` on `[id]` or `h1[id], h2[id], h3[id], section[id]`.
+- **Header surface**: draw the surface in a `::before` with `opacity` transitioned by a class set at `scrollY > 16`. A `backdrop-filter` on the header itself becomes the containing block of a fixed mobile menu inside it.
+- **Focus modality**: a blocking script sets `data-keyboard` on `<html>` on Tab and arrow keys and removes it on `pointerdown`; CSS hides the ring of non-text controls only while that attribute is missing. Without JavaScript, `:focus-visible` still works.
+- **Scrollbar**: on fine pointers, hide the native bar and draw a draggable overlay thumb that takes no width; on touch keep the native one; otherwise use `scrollbar-width: thin`, a transparent track and `scrollbar-gutter: stable`.
+- **Sidebar rows**: `--row: clamp(30px, calc((100dvh - <fixed parts>) / <items>), 44px)` as the `min-height` of each link.
+- **Pinned scene**: `.stage { height: 100lvh }`, `.stage > section { height: 100svh; top: calc((100lvh - 100svh) / 2) }`; ignore `resize` events that change neither the width nor the `svh` height.
 - **Toast pause**: track remaining milliseconds; on `mouseenter` or `focusin` clear the timeout and record remaining time; on `mouseleave` and `focusout` (when focus leaves the toast) restart the timeout with the remaining time.
 
 ## Verification
 
-- **Pre-Delivery Self-Audit (Mandatory)**: before marking any screen or component complete, audit your own code against `DSN-01.1` through `DSN-01.10` (plus `ui-motion-ergonomics` and `ui-anti-slop-audit`) and fix every violation without waiting for user feedback.
+- **Pre-Delivery Self-Audit (Mandatory)**: before marking any screen or component complete, audit your own code against `DSN-01.1` through `DSN-01.19` (plus `ui-motion-ergonomics` and `ui-anti-slop-audit`) and fix every violation without waiting for user feedback.
 - Verify keyboard-only form submission (`Tab` through fields, `Enter` to submit, double-Enter / double-click blocked).
 - Verify `CLS = 0` on image load, zero theme flash on hard reload, and `44x44px` hit areas in rendered DOM.
 

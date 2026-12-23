@@ -13,6 +13,14 @@ Run this checklist before marking any screen, page, or component complete. Fix e
 - [ ] **Error states**: Inline, specific, accessible (`aria-invalid`, `aria-describedby`) plus real empty and loading states.
 - [ ] **Pause toasts on hover**: Timed toasts pause on `hover` and `focus-within`, resuming on leave.
 - [ ] **Open Graph images**: `og:title`, `og:description`, `og:image` (`1200x630`), `twitter:card` on public pages.
+- [ ] **Header at the top**: Transparent at scroll 0 on hero pages, own surface after `~16px`.
+- [ ] **URL fields**: A bare domain (`example.com`) works end to end; no `type="url"`.
+- [ ] **Own dropdowns**: No native-looking selects; full keyboard support and a real `<select>` as fallback.
+- [ ] **One focus ring**: None after a click, always one after Tab, never two.
+- [ ] **Own scrollbar**: Thumb only; opening a dialog or menu does not move the page.
+- [ ] **Sidebars fit**: No scrollbar in the sidebar at `1366x650`.
+- [ ] **Mobile browser bar**: Pinned scenes cover `100lvh`, keep content in `100svh` and ignore `innerHeight`.
+- [ ] **Readable progress**: Live counters change with real values and stay in the result.
 
 ## 2. Motion & Ergonomics (`ui-motion-ergonomics`)
 - [ ] **Transversal rule**: `prefers-reduced-motion: reduce` collapses spatial motion; only `transform` and `opacity` are animated.
@@ -35,6 +43,9 @@ Run this checklist before marking any screen, page, or component complete. Fix e
 - [ ] **Fitts's Law**: Primary actions near resting cursor/thumb and sized to importance/frequency.
 - [ ] **Hick's Law**: Minimal simultaneous choices; secondary filters in panels/sheets.
 - [ ] **Doherty Threshold (< 400ms)**: Visual feedback under `400ms` (ideally `< 150ms` optimistic/immediate).
+- [ ] **Motion by default**: Everything that appears, disappears, expands or changes state is animated within budget.
+- [ ] **One driver per element**: Scroll or pointer, never both.
+- [ ] **Connected parts**: Guides meet the edge they point to and sit behind it.
 
 ## 3. Anti-AI-Design-Slop (`ui-anti-slop-audit`)
 Unless explicitly justified by the project's brand brief, confirm NONE of these 20 patterns appear:
@@ -58,3 +69,8 @@ Unless explicitly justified by the project's brand brief, confirm NONE of these 
 18. ALL CAPS subtitles with wide tracking everywhere
 19. Default generic gradient / mesh backgrounds or neon-glow buttons
 20. Unnecessary periods at the end of `<h1>`, `<h2>`, or card titles
+
+Finish pass on every section touched:
+- [ ] Alignment, rhythm, states, motion, both themes and mobile reviewed in the rendered page.
+- [ ] No stand-in AI photos: real captures in a device frame, or a CSS skeleton.
+- [ ] No hard cut between sections of very different tone.

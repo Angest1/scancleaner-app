@@ -42,6 +42,9 @@ Any component or screen with transitions, keyframe animations, dropdowns, popove
 | DSN-02.18 | Hick's Law: reduce simultaneous options per step; group secondary filters into on-demand panels or sheets to speed up user decisions | M |
 | DSN-02.19 | Doherty Threshold (< 400ms): every user interaction must produce visual feedback in under `400ms` (ideally `< 150ms` via optimistic or immediate state) | H |
 | DSN-02.20 | Transversal motion floor: always respect `prefers-reduced-motion: reduce` (collapse spatial motion to gentle fades or instant state changes) and animate only compositor properties (`transform`, `opacity`) | C |
+| DSN-02.21 | Motion by default: everything that appears, disappears, expands or changes state is animated (fade, collapse, expand, slide, crossfade): dialogs, menus, dropdowns, accordions, tabs, toasts, hovers, page changes. An instant jump needs a reason. Budget: `transform` and `opacity`, `60fps` on a mid-range phone, loops paused off screen; the one exception is the height of an accordion, because it must push what is below | H |
+| DSN-02.22 | One driver per element: an element follows the scroll or the pointer, never both. Touch devices get no pointer parallax, and content people need to read is never tied to a tilt | M |
+| DSN-02.23 | Connected parts share geometry: guides, connectors and labels derive from the same variables as the shape they point to, meet the center of its edge, and sit behind it; orbits and decorative lines never cross icons or text | M |
 
 ## Detection
 
