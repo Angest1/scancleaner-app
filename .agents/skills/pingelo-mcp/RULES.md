@@ -11,5 +11,5 @@ Skip MCP when you already know the exact small file (< 150 lines) to edit, or wh
 
 - `[BLOCKED: excluded by pingelo security policy]`: never read that file by other means (`cat`, `read_file`, `grep`) nor ask the user to paste secrets.
 - Read before write: read the exact range before every edit.
-- `~` marks callers matched by method name only; confirm them.
+- Do not repeat a caller list with `grep`: check only lines marked `~` (matched by name) or listed as `Unresolved`.
 - Without the server: read `.pingelo-docs/OVERVIEW.md` and `.pingelo-docs/HUBS.md` first, if they exist.

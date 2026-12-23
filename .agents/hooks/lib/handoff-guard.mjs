@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MEMORY_SECRET_RE, PLACEHOLDER_RE } from '../rules/memory.mjs';
 import { normalizePath } from './matcher.mjs';
+import { t } from './lang.mjs';
 
 // Handoff guard (MEM, OPS-04.17): the handoff is gitignored and cannot be regenerated, so every
 // write gets a dated backup first, and a write that would store a secret is refused.
@@ -71,7 +72,7 @@ export function guardHandoffWrite(ev, now = new Date()) {
   if (!targetsHandoff(ev.paths || [], ev.projectRoot)) return null;
   const line = findSecretLine(newContentFromPayload(ev.payload));
   if (line) {
-    return `BLOQUEADO [handoff sin secretos | memory-protocol]: la escritura en ${HANDOFF_REL} trae un posible secreto (línea ${line} del texto nuevo). Nombra el secreto y dónde está configurado, nunca su valor, y reintenta.`;
+    return t(`BLOCKED [no secrets in the handoff | memory-protocol]: the write to ${HANDOFF_REL} carries a possible secret (line ${line} of the new text). Name the secret and where it is configured, never its value, and retry.`, `BLOQUEADO [handoff sin secretos | memory-protocol]: la escritura en ${HANDOFF_REL} trae un posible secreto (línea ${line} del texto nuevo). Nombra el secreto y dónde está configurado, nunca su valor, y reintenta.`);
   }
   backupHandoff(ev.projectRoot, now);
   return null;

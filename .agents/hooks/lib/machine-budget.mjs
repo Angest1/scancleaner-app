@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { t } from './lang.mjs';
 
 // Machine budget (OPS-06): limits a heavy command must respect before it runs.
 // The project may override every value in `.agents/machine-budget.json`.
@@ -63,33 +64,33 @@ export function evaluateCommand(command, budget, resources) {
   if (isMutants && !listOnly) {
     const scoped = /(?:^|\s)(?:--in-diff|--file|-f|--re|-F|--examine-re)(?:=|\s)/.test(command);
     if (!scoped) {
-      reasons.push('cargo mutants sin acotar: en Rust usa mutate-switch.py --diff (TST-01.23), o --in-diff con el diff de la fase, o --file con los módulos críticos (TST-01.17)');
+      reasons.push(t('cargo mutants without a scope: in Rust use mutate-switch.py --diff (TST-01.23), or --in-diff with the diff of the phase, or --file with the critical modules (TST-01.17)', 'cargo mutants sin acotar: en Rust usa mutate-switch.py --diff (TST-01.23), o --in-diff con el diff de la fase, o --file con los módulos críticos (TST-01.17)'));
     }
     if (!/(?:^|\s)--timeout(?:=|\s)/.test(command)) {
-      reasons.push('cargo mutants sin --timeout por mutante (OPS-06.6)');
+      reasons.push(t('cargo mutants without a --timeout per mutant (OPS-06.6)', 'cargo mutants sin --timeout por mutante (OPS-06.6)'));
     }
     const jobs = flagValue(command, ['-j', '--jobs']);
     if (jobs !== null && jobs > budget.maxJobs) {
-      reasons.push(`cargo mutants con -j ${jobs}; el presupuesto permite ${budget.maxJobs} (OPS-06.3)`);
+      reasons.push(t(`cargo mutants with -j ${jobs}; the budget allows ${budget.maxJobs} (OPS-06.3)`, `cargo mutants con -j ${jobs}; el presupuesto permite ${budget.maxJobs} (OPS-06.3)`));
     }
   }
   if (listOnly) return { heavy: true, reasons };
 
   if (resources.freeDiskGB !== null && resources.freeDiskGB < budget.minFreeDiskGB) {
-    reasons.push(`disco libre ${resources.freeDiskGB.toFixed(1)} GB, bajo el mínimo de ${budget.minFreeDiskGB} GB (OPS-06.1)`);
+    reasons.push(t(`free disk ${resources.freeDiskGB.toFixed(1)} GB, below the minimum of ${budget.minFreeDiskGB} GB (OPS-06.1)`, `disco libre ${resources.freeDiskGB.toFixed(1)} GB, bajo el mínimo de ${budget.minFreeDiskGB} GB (OPS-06.1)`));
   }
   if (resources.freeRamGB !== null && resources.freeRamGB < budget.minFreeRamGB) {
-    reasons.push(`RAM libre ${resources.freeRamGB.toFixed(1)} GB, bajo el mínimo de ${budget.minFreeRamGB} GB (OPS-06.1)`);
+    reasons.push(t(`free RAM ${resources.freeRamGB.toFixed(1)} GB, below the minimum of ${budget.minFreeRamGB} GB (OPS-06.1)`, `RAM libre ${resources.freeRamGB.toFixed(1)} GB, bajo el mínimo de ${budget.minFreeRamGB} GB (OPS-06.1)`));
   }
   const lowRamForLto = resources.freeRamGB !== null && resources.freeRamGB < (budget.minFreeRamForLtoGB ?? 8);
   if (resources.releaseFullLto && lowRamForLto && /\bcargo\b[^|;&]*--release\b/.test(command) && !/CARGO_PROFILE_RELEASE_LTO=/.test(command)) {
-    reasons.push('build release con LTO completo y poca RAM: rustc puede quedarse sin memoria; para medir usa CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 y anótalo (OPS-06.12)');
+    reasons.push(t('release build with full LTO and little RAM: rustc may run out of memory; to measure use CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 and note it (OPS-06.12)', 'build release con LTO completo y poca RAM: rustc puede quedarse sin memoria; para medir usa CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 y anótalo (OPS-06.12)'));
   }
   if (resources.tempOnSystemDrive && /\bcargo\s+(?:test|nextest)\b/.test(command) && !/\b(?:TMP|TEMP|TMPDIR)=/.test(command)) {
-    reasons.push('las pruebas escribirán bases y perfiles temporales en el disco del sistema: apunta TMP/TEMP al disco de compilación (OPS-06.13)');
+    reasons.push(t('the tests will write temporary databases and profiles to the system drive: point TMP/TEMP to the build drive (OPS-06.13)', 'las pruebas escribirán bases y perfiles temporales en el disco del sistema: apunta TMP/TEMP al disco de compilación (OPS-06.13)'));
   }
   if (resources.heavyJobsRunning !== null && resources.heavyJobsRunning >= budget.maxHeavyJobs) {
-    reasons.push(`ya corre ${resources.heavyJobsRunning} trabajo pesado (cargo-mutants); el presupuesto permite ${budget.maxHeavyJobs} a la vez (OPS-06.2)`);
+    reasons.push(t(`${resources.heavyJobsRunning} heavy job already running (cargo-mutants); the budget allows ${budget.maxHeavyJobs} at a time (OPS-06.2)`, `ya corre ${resources.heavyJobsRunning} trabajo pesado (cargo-mutants); el presupuesto permite ${budget.maxHeavyJobs} a la vez (OPS-06.2)`));
   }
   return { heavy: true, reasons };
 }
@@ -142,9 +143,9 @@ export function measureResources(projectRoot) {
 
 export function formatAdvice(reasons, budget) {
   return [
-    'AVISO [presupuesto de la máquina | machine-budget]: este comando es pesado y no cumple el presupuesto:',
+    t('WARNING [machine budget | machine-budget]: this command is heavy and does not meet the budget:', 'AVISO [presupuesto de la máquina | machine-budget]: este comando es pesado y no cumple el presupuesto:'),
     ...reasons.map((r) => `- ${r}`),
-    `Límites: ${budget.maxHeavyJobs} trabajo pesado a la vez, -j ${budget.maxJobs}, RAM libre >= ${budget.minFreeRamGB} GB, disco libre >= ${budget.minFreeDiskGB} GB (.agents/machine-budget.json).`,
-    'Libera recursos, espera a que termine el otro trabajo o acota el comando. Confirma solo si el dueño lo aceptó.',
+    t(`Limits: ${budget.maxHeavyJobs} heavy job at a time, -j ${budget.maxJobs}, free RAM >= ${budget.minFreeRamGB} GB, free disk >= ${budget.minFreeDiskGB} GB (.agents/machine-budget.json).`, `Límites: ${budget.maxHeavyJobs} trabajo pesado a la vez, -j ${budget.maxJobs}, RAM libre >= ${budget.minFreeRamGB} GB, disco libre >= ${budget.minFreeDiskGB} GB (.agents/machine-budget.json).`),
+    t('Free resources, wait for the other job to finish or narrow the command. Confirm only if the owner accepted it.', 'Libera recursos, espera a que termine el otro trabajo o acota el comando. Confirma solo si el dueño lo aceptó.'),
   ].join('\n');
 }

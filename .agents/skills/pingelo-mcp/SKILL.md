@@ -49,6 +49,7 @@ Reading the answers:
 
 - `[truncated: showing X/Y lines] remaining: L10-L90`: read only that range if you need it.
 - `~` after a line: matched by method name because the receiver type is unknown. Confirm it before relying on it.
+- Caller lists come from the AST, following imports, shared instances, typed fields and parameters. Do not repeat them with `grep`: check only the lines listed as `Unresolved` or marked `~`.
 - "none found" means no static reference. Dynamic calls, reflection and string-based wiring are not in the graph.
 
 ## Outputs & Artifacts

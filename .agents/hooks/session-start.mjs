@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { emitContext, loadManifest, parseHookEvent } from './lib/harness.mjs';
+import { t } from './lib/lang.mjs';
 
 function readGitHeadFast(repoDir) {
   try {
@@ -74,7 +75,7 @@ function checkHubSpokeSyncFast(projectRoot, lock) {
       const shortLock = lock.syncedShortCommit || lock.syncedCommit.slice(0, 7);
       const shortHub = hubHead.slice(0, 7);
       notices.push(
-        `[skills-sync] Skills desactualizadas (proyecto: ${shortLock} vs hub: ${shortHub}). Ejecuta: node .agents/sync.mjs pull`,
+        t(`[skills-sync] Skills out of date (project: ${shortLock} vs hub: ${shortHub}). Run: node .agents/sync.mjs pull`, `[skills-sync] Skills desactualizadas (proyecto: ${shortLock} vs hub: ${shortHub}). Ejecuta: node .agents/sync.mjs pull`),
       );
     }
   }
@@ -108,7 +109,7 @@ function checkHubSpokeSyncFast(projectRoot, lock) {
   if (cacheDirty) saveStatCache(projectRoot, cache);
   if (localMods > 0) {
     notices.push(
-      `[skills-sync] Detectadas ${localMods} mejoras locales sin promover al Hub. Cuando sean agnósticas, ejecuta: node .agents/sync.mjs promote`,
+      t(`[skills-sync] ${localMods} local improvements not promoted to the Hub. When they are agnostic, run: node .agents/sync.mjs promote`, `[skills-sync] Detectadas ${localMods} mejoras locales sin promover al Hub. Cuando sean agnósticas, ejecuta: node .agents/sync.mjs promote`),
     );
   }
   return notices;
@@ -177,7 +178,7 @@ function loadMemoryContext(projectRoot) {
       const raw = fs.readFileSync(handoffPath, 'utf8');
       if (isHandoffActive(raw)) {
         out.push(
-          '[MEMORY-HANDOFF: ACTIVE] Hay un handoff activo de la sesión anterior en ".agents/local/HANDOFF.md". Léelo ANTES de actuar para retomar el objetivo, archivos tocados y siguiente paso exacto.',
+          t('[MEMORY-HANDOFF: ACTIVE] There is an active handoff from the previous session in ".agents/local/HANDOFF.md". Read it BEFORE acting to resume the goal, touched files and exact next step.', '[MEMORY-HANDOFF: ACTIVE] Hay un handoff activo de la sesión anterior en ".agents/local/HANDOFF.md". Léelo ANTES de actuar para retomar el objetivo, archivos tocados y siguiente paso exacto.'),
         );
       }
     } catch {
@@ -191,7 +192,7 @@ function loadMemoryContext(projectRoot) {
       const st = fs.statSync(localMemPath);
       if (st.isFile() && st.size > 0) {
         out.push(
-          `[MEMORY-LOCAL] Existe ".agents/local/MEMORY.local.md" (${st.size} bytes, gitignored). Consúltalo si necesitas notas locales de esta máquina.`,
+          t(`[MEMORY-LOCAL] ".agents/local/MEMORY.local.md" exists (${st.size} bytes, gitignored). Read it if you need local notes for this machine.`, `[MEMORY-LOCAL] Existe ".agents/local/MEMORY.local.md" (${st.size} bytes, gitignored). Consúltalo si necesitas notas locales de esta máquina.`),
         );
       }
     } catch {
@@ -211,7 +212,7 @@ function loadMemoryContext(projectRoot) {
         out.push(body);
         if (truncated) {
           out.push(
-            `[MEMORY-WARN] .agents/memory/MEMORY.md tiene ${indexLines.length} líneas (límite: ${MEMORY_INDEX_MAX_LINES}). Contenido truncado; poda o mueve detalles a .agents/memory/topics/*.md (regla: memory-index-line-limit).`,
+            t(`[MEMORY-WARN] .agents/memory/MEMORY.md has ${indexLines.length} lines (limit: ${MEMORY_INDEX_MAX_LINES}). Content truncated; prune it or move details to .agents/memory/topics/*.md (rule: memory-index-line-limit).`, `[MEMORY-WARN] .agents/memory/MEMORY.md tiene ${indexLines.length} líneas (límite: ${MEMORY_INDEX_MAX_LINES}). Contenido truncado; poda o mueve detalles a .agents/memory/topics/*.md (regla: memory-index-line-limit).`),
           );
         }
       }

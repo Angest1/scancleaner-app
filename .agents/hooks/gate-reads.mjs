@@ -9,6 +9,7 @@ import {
 } from './lib/matcher.mjs';
 import { isReadCurrent, readSessionState } from './lib/state.mjs';
 import { guardHandoffWrite } from './lib/handoff-guard.mjs';
+import { t } from './lib/lang.mjs';
 
 export function evaluateGate(ev, manifest) {
   if (ev.toolName && ev.toolKind !== 'write') {
@@ -41,7 +42,7 @@ export function evaluateGate(ev, manifest) {
     }
 
     if (missing.length > 0) {
-      const reason = `BLOQUEADO [Read-Before-Write | dominios: ${domains.join(', ')}]: Antes de editar "${rel}", debes leer primero los siguientes archivos obligatorios: ${missing.join(', ')}. Léelos completos y luego reintenta la edición.`;
+      const reason = t(`BLOCKED [Read-Before-Write | domains: ${domains.join(', ')}]: Before editing "${rel}" you must read these required files: ${missing.join(', ')}. Read them in full, then retry the edit.`, `BLOQUEADO [Read-Before-Write | dominios: ${domains.join(', ')}]: Antes de editar "${rel}", debes leer primero los siguientes archivos obligatorios: ${missing.join(', ')}. Léelos completos y luego reintenta la edición.`);
       return { allowed: false, reason, domains, missing, target: rel };
     }
   }
