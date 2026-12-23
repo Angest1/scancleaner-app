@@ -43,7 +43,8 @@ Every UI creation, redesign, landing page, SaaS screen, dashboard, or component 
 | DSN-03.21 | Mandatory Pre-Delivery Self-Audit: before finishing any screen or component, audit your own code against Sections 1-4 (`ui-ux-core`, `ui-motion-ergonomics`, `ui-anti-slop-audit`) and fix all violations without waiting for user feedback | C |
 | DSN-03.22 | Premium finish pass on every section touched: alignment, spacing rhythm, states (hover, focus, active, disabled, empty, loading, error), motion, both themes and mobile are reviewed in the rendered page, not only in the code, before the section is called done | H |
 | DSN-03.23 | No generic or AI-generated photos standing in for a product, interface or result: use a real capture inside a device frame with visible margin, or a CSS skeleton with a shimmer | H |
-| DSN-03.24 | No hard cut between sections of very different tone: bridge them with an eased gradient of several stops, at least half a viewport tall, through intermediate brand tones | M |
+| DSN-03.24 | No hard cut between sections of very different tone: blend the start of the new section with an eased gradient of several stops through intermediate brand tones, inside its own padding and without adding an empty band | M |
+| DSN-03.25 | Provenance record: every shipped image has its origin and license written down. AI-generated images carry detectable marks (SynthID, C2PA) and are never scrubbed: replace them with captures, own photos or drawings in CSS, SVG or WebGL, or declare them | H |
 
 ## Detection
 

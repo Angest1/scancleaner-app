@@ -39,6 +39,14 @@ Every UI task: forms, buttons, interactive icons, theme toggles, images/media, h
 | DSN-01.17 | Sidebars fit: a full-height sidebar shows every item without its own scrollbar at `1366x650` and above. Compact rows and gaps first; group items only when compacting is not enough; touch layouts keep `44px` rows | H |
 | DSN-01.18 | Pinned scenes survive the mobile browser bar: the pinned layer covers `100lvh`, its content sits in a centered `100svh` box, and neither the layout mode nor the measurements depend on `innerHeight` or a `min-height` media query that changes when the bar hides | H |
 | DSN-01.19 | Progress people can read: counters of a running task change while it runs, only with real values, and stay visible and explained in the result | M |
+| DSN-01.20 | One tone, all its colors: an area that forces a tone (a dark hero, a light card) switches every color together through `color-scheme` plus tokens, never only background and text. Contrast is measured with its menus, dropdowns and panels open, in each tone | H |
+| DSN-01.21 | Skeletons with the real shape: every wait over `150ms` (page change, partial update, image) shows a shimmer skeleton whose blocks match the position and size of the real content, within `4px`, taken from the rendered view instead of guessed. Below `150ms` nothing shows, and no wait is ever added to display one. A check compares skeletons with the views and fails when they drift | H |
+| DSN-01.22 | Branded loading screen: each project has its own, with its mark and a thin bar. It shows once per session, for `500ms` at most, leaves by itself with CSS even if scripts fail, does not delay loading, and is skipped with reduced motion | M |
+| DSN-01.23 | Both themes differ from the first screen: hero, header and background scene have a light and a dark version, and the change crossfades | M |
+| DSN-01.24 | Tables on narrow layouts: below about `1000px` each row becomes a card with a title and label-value pairs; words, amounts and dates never break in the middle | H |
+| DSN-01.25 | Landing rhythm: `96-120px` between sections on desktop and `56-64px` on mobile, from one variable; a decorative band never adds empty height on top of it | M |
+| DSN-01.26 | A featured card, with its heading and controls, fits in one screen at `1366x650` under the header | M |
+| DSN-01.27 | Admin views use the available width: figures share one row when they fit, forms and results sit side by side, and every view uses the same cards and tabs | M |
 
 ## Detection
 
@@ -56,6 +64,8 @@ Every UI task: forms, buttons, interactive icons, theme toggles, images/media, h
 - Focus: click a button, submit with Enter, then press Tab; read `outline` and `box-shadow` of `document.activeElement` each time.
 - Sidebar: `scrollHeight - clientHeight` is 0 at `1366x650`.
 - Pinned scenes: search `innerHeight`, `min-height` media queries and `100vh`/`100svh` in sticky or fixed scenes; emulators do not show the browser bar, so confirm on a real phone.
+- Tone: open the theme selector, menus and dropdowns over each area and measure text against its real background.
+- Skeletons: throttle the network, click every kind of link, and compare the skeleton with the loaded view.
 - Metadata: check `<head>` / metadata exports for `og:title`, `og:description`, `og:image` (`1200x630`), and `twitter:card`.
 
 ## Fix Recipes
@@ -69,11 +79,15 @@ Every UI task: forms, buttons, interactive icons, theme toggles, images/media, h
 - **Scrollbar**: on fine pointers, hide the native bar and draw a draggable overlay thumb that takes no width; on touch keep the native one; otherwise use `scrollbar-width: thin`, a transparent track and `scrollbar-gutter: stable`.
 - **Sidebar rows**: `--row: clamp(30px, calc((100dvh - <fixed parts>) / <items>), 44px)` as the `min-height` of each link.
 - **Pinned scene**: `.stage { height: 100lvh }`, `.stage > section { height: 100svh; top: calc((100lvh - 100svh) / 2) }`; ignore `resize` events that change neither the width nor the `svh` height.
+- **Skeleton from the view**: walk the rendered area and store only boxes (type, x, y, width, height, radius): surfaces, one box per text line from `Range.getClientRects()`, and controls or media. Draw them as absolute blocks with one light band moved by `transform`. Use the boxes from the last visit, or a generated file for the first one. In a multi-page site, start a `150ms` timer on click or submit and restore on `pageshow` from the back/forward cache, on Escape and on downloads.
+- **Partial update**: keep the current boxes, hide the content with `visibility: hidden` and draw the skeleton on top; polling requests show none.
+- **Loading screen**: a blocking script sets an attribute on the first page of the session (`sessionStorage`); CSS alone shows, animates and removes the screen.
+- **Two-tone area**: write its tokens with `light-dark()` and let `color-scheme` decide.
 - **Toast pause**: track remaining milliseconds; on `mouseenter` or `focusin` clear the timeout and record remaining time; on `mouseleave` and `focusout` (when focus leaves the toast) restart the timeout with the remaining time.
 
 ## Verification
 
-- **Pre-Delivery Self-Audit (Mandatory)**: before marking any screen or component complete, audit your own code against `DSN-01.1` through `DSN-01.19` (plus `ui-motion-ergonomics` and `ui-anti-slop-audit`) and fix every violation without waiting for user feedback.
+- **Pre-Delivery Self-Audit (Mandatory)**: before marking any screen or component complete, audit your own code against `DSN-01.1` through `DSN-01.27` (plus `ui-motion-ergonomics` and `ui-anti-slop-audit`) and fix every violation without waiting for user feedback.
 - Verify keyboard-only form submission (`Tab` through fields, `Enter` to submit, double-Enter / double-click blocked).
 - Verify `CLS = 0` on image load, zero theme flash on hard reload, and `44x44px` hit areas in rendered DOM.
 

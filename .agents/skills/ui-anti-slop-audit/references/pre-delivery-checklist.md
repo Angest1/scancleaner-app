@@ -73,4 +73,7 @@ Unless explicitly justified by the project's brand brief, confirm NONE of these 
 Finish pass on every section touched:
 - [ ] Alignment, rhythm, states, motion, both themes and mobile reviewed in the rendered page.
 - [ ] No stand-in AI photos: real captures in a device frame, or a CSS skeleton.
+- [ ] Every image has a recorded origin; none is an undeclared AI image.
+- [ ] Skeletons match the real view, and the loading screen shows once per session.
+- [ ] Light and dark differ from the first screen; menus and dropdowns pass AA open, in both.
 - [ ] No hard cut between sections of very different tone.

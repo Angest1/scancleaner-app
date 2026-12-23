@@ -39,6 +39,8 @@ Dockerfiles, compose files, Traefik static or dynamic configuration, firewall or
 | OPS-01.17 | With the origin locked, client addresses come only from trusted CDN headers; applications never trust a CDN client-address header while direct access is possible | H |
 | OPS-01.18 | A tested direct-origin probe returns 403 or 404, the CDN path returns 200, and a break-glass procedure to disable the lock is written in the runbook | M |
 | OPS-01.19 | A running service with data is never rebuilt or replaced without a way back: the current image keeps a tag (`previous-<change>`), the build happens while the old container still serves, the data is copied with the service stopped and the copy is opened and checked (integrity, row counts) before the new container starts, and afterwards health, logs, applied migrations and the same counts are compared. When the new version applies migrations, the rollback restores image and data together, and the report says which case it is | H |
+| OPS-01.20 | A project that runs in Docker has a development mode with live reload in a separate compose override: styles, scripts and images show on save, compiled code rebuilds by itself while the last good version keeps serving. The production image contains none of it | M |
+| OPS-01.21 | The development site opens from a phone through a tunnel: only in development mode, a closed list of tunnel domains is treated as the local address, so canonical redirects and origin checks do not send the phone to `127.0.0.1`. Foreign hosts and origins are still rejected, and a test proves both | M |
 
 ## Detection
 

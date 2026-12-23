@@ -45,6 +45,9 @@ Any component or screen with transitions, keyframe animations, dropdowns, popove
 | DSN-02.21 | Motion by default: everything that appears, disappears, expands or changes state is animated (fade, collapse, expand, slide, crossfade): dialogs, menus, dropdowns, accordions, tabs, toasts, hovers, page changes. An instant jump needs a reason. Budget: `transform` and `opacity`, `60fps` on a mid-range phone, loops paused off screen; the one exception is the height of an accordion, because it must push what is below | H |
 | DSN-02.22 | One driver per element: an element follows the scroll or the pointer, never both. Touch devices get no pointer parallax, and content people need to read is never tied to a tilt | M |
 | DSN-02.23 | Connected parts share geometry: guides, connectors and labels derive from the same variables as the shape they point to, meet the center of its edge, and sit behind it; orbits and decorative lines never cross icons or text | M |
+| DSN-02.24 | Anchor links move too: a near target scrolls smoothly; a far one, or one across a pinned scene, uses a short crossfade (`300-400ms`) instead of a jump or a long ride. Focus goes to the target, the back button behaves the same, and reduced motion jumps directly | H |
+| DSN-02.25 | With a pinned scene at the top, the header stays transparent until the scene ends and gains its surface on the first normal section | M |
+| DSN-02.26 | Live backgrounds (canvas, WebGL, video) never cost the first load: a CSS version with the same composition paints first; the drawing starts after `load`, compiles without blocking, and fades in. It runs at `30fps` at rest, pauses off screen and in hidden tabs, lowers its resolution when frames drop, and stays still with reduced motion or data saving | H |
 
 ## Detection
 
@@ -59,11 +62,12 @@ Any component or screen with transitions, keyframe animations, dropdowns, popove
 - **Popover origin & scale**: set `transform-origin` to the trigger direction and animate `from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); }` in `~200-250ms ease-out`, with exit at `~150ms ease-in`.
 - **Stagger cap**: compute `delay = Math.min(index, 7) * 35` ms so rows beyond index 7 appear together without delaying interaction.
 - **Icon crossfade with blur**: layer outgoing and incoming icons in the same `relative` box; animate outgoing `opacity: 1 -> 0, filter: blur(0 -> 3px), scale(1 -> 0.9)` and incoming `opacity: 0 -> 1, filter: blur(3px -> 0), scale(0.9 -> 1)` over `150-180ms`.
+- **Shader start-up**: use `KHR_parallel_shader_compile` and poll `COMPLETION_STATUS_KHR`; asking for the link status early freezes the page for more than a second on Windows. Render at up to 2x and cap total pixels.
 - **Reduced motion**: wrap spatial keyframes/transitions with `@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }` or provide explicit opacity-only fallbacks.
 
 ## Verification
 
-- **Pre-Delivery Self-Audit (Mandatory)**: before marking any UI task complete, audit all motion, micro-interactions, and ergonomic flows against `DSN-02.1` through `DSN-02.20` (plus `ui-ux-core` and `ui-anti-slop-audit`) and fix any violations immediately.
+- **Pre-Delivery Self-Audit (Mandatory)**: before marking any UI task complete, audit all motion, micro-interactions, and ergonomic flows against `DSN-02.1` through `DSN-02.26` (plus `ui-ux-core` and `ui-anti-slop-audit`) and fix any violations immediately.
 - Test with OS/browser `prefers-reduced-motion: reduce` enabled: all information and state changes remain clear without spatial movement.
 - Verify 60fps compositor-only animations (`transform`, `opacity`) and `< 400ms` visual response on every action.
 

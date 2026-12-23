@@ -86,6 +86,7 @@ flowchart TD
 - Production build succeeds without warnings or bloat.
 - Health checks return healthy status on container/service startup.
 - Changelog and version manifests are accurate and synchronized.
+- When the change ships in a container image, the running container was rebuilt from the current files, reports healthy and shows the change before the turn is handed over. An automatic check compares the image with the sources.
 
 ## Anti-Patterns & Traps
 
