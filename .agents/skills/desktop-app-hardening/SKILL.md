@@ -46,7 +46,7 @@ Skill index:
 | `desktop-release` | installers, portable builds, signing, updates, artifact freshness |
 | `destructive-operations` | anything that deletes, overwrites or purges |
 | `performance-benchmarking` | reproducible measurements and budgets |
-| `input-hardening`, `secrets-hygiene`, `logging-audit`, `supply-chain-hygiene` | the matching general controls, when installed |
+| `input-hardening`, `key-hygiene`, `logging-audit`, `supply-chain-hygiene` | the matching general controls, when installed |
 | `design-baseline`, `accessibility-review` | the interface |
 | `security-audit` (`DESKTOP-MOBILE-AND-LOCAL-IPC.md`, `MEMORY-SAFETY-AND-BINARY.md`) | deep audit, when installed |
 

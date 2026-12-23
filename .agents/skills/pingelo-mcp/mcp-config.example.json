@@ -1,0 +1,14 @@
+{
+  "_readme": "Copy `mcpServers.pingelo` into the MCP configuration of your client: .mcp.json (Claude Code), .cursor/mcp.json (Cursor), .roo/mcp.json (Roo Code), mcp_config.json (Antigravity). Replace the placeholder with the absolute path of your pingelo-mcp checkout. If your client does not start servers in the project folder, replace \".\" with the absolute path of the project.",
+  "mcpServers": {
+    "pingelo": {
+      "command": "node",
+      "args": [
+        "<ABSOLUTE_PATH_TO_PINGELO_MCP>/dist/cli.js",
+        "serve",
+        "--root",
+        "."
+      ]
+    }
+  }
+}

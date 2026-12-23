@@ -345,11 +345,58 @@ check_seo() {
 
 TEST_FIND_ARGS=( \( -name '*.test.*' -o -name '*.spec.*' -o -name 'test_*.py' -o -name '*_test.py' -o -name '*_test.go' -o -name '*Test.php' -o -name '*Tests.php' -o -name '*Test.java' -o -name '*Tests.java' -o -name '*Test.kt' -o -name '*Tests.kt' -o -name '*Tests.cs' -o -name '*_spec.rb' -o -path '*/__tests__/*.*' \) -type f -not -path '*/node_modules/*' -not -path '*/vendor/*' -not -path '*/.git/*' -not -path '*/.agents/*' -not -path '*/.claude/*' -not -path '*/dist/*' -not -path '*/build/*' -not -path '*/.next/*' -not -path '*/coverage/*' )
 
+# Rust keeps unit tests inside the source files, so they are found by attribute and not by file name.
+check_tests_rust() {
+  local rs=() f ni
+  while IFS= read -r f; do rs+=("$f"); done < <(grep -rlE "${EXCL_DIRS[@]}" --exclude-dir=target --include='*.rs' -e '#\[([A-Za-z_]+::)*test\b|#\[(rstest|test_case)\b' "$TARGET" 2>/dev/null | sort)
+  [ "${#rs[@]}" -eq 0 ] && return
+  # Pass 1 collects every function that asserts, so a test that delegates to a helper is not reported.
+  awk '
+    function clean(x,   a, b) {
+      if (raw) { a = index(x, "\"#"); if (!a) return ""; x = substr(x, a + 2); raw = 0 }
+      while ((a = match(x, /r#+"/)) > 0) { b = index(substr(x, a + RLENGTH), "\"#"); if (!b) { x = substr(x, 1, a - 1) "\"\""; raw = 1; break } x = substr(x, 1, a - 1) "\"\"" substr(x, a + RLENGTH + b + 1) }
+      gsub(/\\\\/, "", x); gsub(/\\"/, "", x); gsub(/\047(\\.|[^\047\\])\047/, "0", x)
+      gsub(/"[^"]*"/, "\"\"", x); sub(/\/\/.*/, "", x); return x }
+    function out(sev, msg) { printf "[%s] %-12s %s: %s:%d: %s\n", sev, "tests", msg, FILENAME, line, name }
+    function finish(   h, i, k, w, all, weak, rest) {
+      if (body ~ /(assert[a-z_]*!|panic!|unreachable!|insta::)/) asserts = 1; else asserts = 0
+      if (pass == 1) { if (asserts) helper[name] = 1; return }
+      if (!istest) return
+      ntests++
+      if (!asserts && !panics) { k = split(body, w, /[^A-Za-z0-9_]+/); for (i = 1; i <= k; i++) if (w[i] != name && (w[i] in helper)) h = 1
+        if (!h) out("HIGH", "test without any assertion (it only proves that nothing panics)") }
+      if (taut) out("HIGH", "tautological assertion (verifies nothing)")
+      rest = body; all = gsub(/assert[a-z_]*!/, "&", rest); weak = gsub(/assert!\([^;]*\.is_(ok|some)\(\)[ ]*(,[^;]*)?\)[ ]*;/, "&", rest)
+      if (all > 0 && all == weak) out("MEDIUM", "test with only weak assertions (is_ok, is_some)")
+      if (body ~ /[^A-Za-z0-9_]return;/) out("MEDIUM", "early return in a test (it can pass without asserting)")
+      if (body ~ /if let (Ok|Some|Err)\([^)]*\) = [^{]*\{[^}]*assert/) out("MEDIUM", "conditional assertion (it may never run)")
+      if (body ~ /[^A-Za-z0-9_]sleep\(/) out("MEDIUM", "fixed sleep in a test (flaky and slow)") }
+    FNR == 1 { if (FILENAME == first) pass = 2; else if (NR == 1) { pass = 1; first = FILENAME } infn = 0; raw = 0; attr = 0; attrpanic = 0; ign = "" }
+    {
+      orig = $0; x = clean($0)
+      if (!infn) {
+        if (x ~ /#\[([A-Za-z_]+::)*test([ (\]]|$)|#\[(rstest|test_case)/) attr = 1
+        if (x ~ /should_panic/) attrpanic = 1
+        if (x ~ /#\[ignore/) ign = (orig ~ /#\[ignore *= *"[^"]+"/) ? "reason" : "none"
+        if (match(x, /(^|[^A-Za-z0-9_])fn +[A-Za-z0-9_]+/)) {
+          name = substr(x, RSTART, RLENGTH); sub(/.*fn +/, "", name); line = FNR; istest = attr; panics = attrpanic; body = ""; depth = 0; seen = 0; taut = 0; infn = 1
+          if (pass == 2 && istest && ign != "") { nign++; out("MEDIUM", ign == "none" ? "ignored test without a reason" : "ignored test (needs an owner and expiry)") }
+          attr = 0; attrpanic = 0; ign = ""; x = substr(x, RSTART) }
+        else next }
+      if (x ~ /assert!\( *true *[,)]/) taut = 1
+      if (match(x, /assert_eq!\( *[A-Za-z0-9_.]+ *, *[A-Za-z0-9_.]+ *[,)]/)) { t = substr(x, RSTART, RLENGTH); gsub(/assert_eq!\(|[ )]/, "", t); split(t, p, ","); if (p[1] == p[2]) taut = 1 }
+      body = body " " x
+      for (i = 1; i <= length(x); i++) { c = substr(x, i, 1); if (c == "{") { depth++; seen = 1 } else if (c == "}") { depth--; if (seen && depth == 0) { finish(); infn = 0; break } } else if (c == ";" && !seen) { infn = 0; break } }
+    }
+    END { printf "[INFO] tests        Rust tests: %d, ignored: %d\n", ntests, nign }' "${rs[@]}" "${rs[@]}"
+}
+
 check_tests() {
   echo "== tests: fake-test smells and test-configuration integrity (heuristic; triage every finding)"
   files=$(find "$TARGET" "${TEST_FIND_ARGS[@]}" 2>/dev/null)
   nfiles=$(echo "$files" | grep -c . || true)
-  echo "[INFO] tests        test files found: $nfiles"
+  echo "[INFO] tests        test files found: $nfiles (Rust is counted apart)"
+  check_tests_rust
   cfg=$(find "$TARGET" -maxdepth 3 \( -name 'jest.config.*' -o -name 'vitest.config.*' -o -name 'pytest.ini' -o -name 'tox.ini' -o -name 'setup.cfg' -o -name 'pyproject.toml' -o -name '.coveragerc' -o -name 'phpunit.xml*' -o -name 'package.json' -o -name 'build.gradle*' -o -name 'pom.xml' \) -not -path '*/node_modules/*' -not -path '*/vendor/*' 2>/dev/null)
   if [ "$nfiles" -eq 0 ]; then
     [ -n "$cfg" ] && grep -qE '"(jest|vitest|mocha)"|pytest|phpunit|junit' $cfg 2>/dev/null </dev/null && report HIGH tests "a test runner is configured but no test files were found (a run would execute zero tests)"

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "pingelo": {
+      "command": "node",
+      "args": [
+        "${env:PINGELO_MCP_HOME}/dist/cli.js",
+        "serve",
+        "--root",
+        "${workspaceFolder}"
+      ]
+    }
+  }
+}

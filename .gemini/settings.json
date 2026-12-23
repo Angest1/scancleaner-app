@@ -1,0 +1,65 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \".agents/hooks/session-start.mjs\""
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "matcher": "write_file|write_to_file|replace|replace_file_content|multi_replace_file_content|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \".agents/hooks/gate-reads.mjs\""
+          }
+        ]
+      },
+      {
+        "matcher": "run_shell_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \".agents/hooks/heavy-command-guard.mjs\""
+          }
+        ]
+      },
+      {
+        "matcher": "read_file|read_many_files|view_file|grep_search|search_file_content|run_shell_command|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \".agents/hooks/pingelo-mcp-guard.mjs\""
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "read_file|view_file|read_many_files",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \".agents/hooks/track-reads.mjs\""
+          }
+        ]
+      }
+    ]
+  },
+  "mcpServers": {
+    "pingelo": {
+      "command": "node",
+      "args": [
+        "$PINGELO_MCP_HOME/dist/cli.js",
+        "serve",
+        "--root",
+        "."
+      ]
+    }
+  }
+}

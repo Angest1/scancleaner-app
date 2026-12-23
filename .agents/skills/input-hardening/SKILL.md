@@ -32,6 +32,7 @@ Request bodies, query strings, headers, cookies, uploads, webhook payloads, CSV 
 | SEC-03.10 | Exports neutralize spreadsheet formula prefixes (`=`, `+`, `-`, `@`); log writes strip line breaks | M |
 | SEC-03.11 | No `eval`, no unsafe deserialization (`unserialize`, unsafe YAML or pickle) of user data; regexes on user input are reviewed for catastrophic backtracking | H |
 | SEC-03.12 | Negative tests exist per endpoint: oversize, wrong type, deep nesting, null bytes, unknown fields | M |
+| SEC-03.13 | A server-side headless browser that loads untrusted URLs checks every request it makes, not only the first URL: subresources, redirects, frames and workers are intercepted (for example CDP `Fetch.enable`), the application resolves the host itself and checks each resolved IP against private, loopback, link-local and metadata ranges (`169.254.169.254`, `fd00::/8`) before the request continues. The container or host network also blocks egress to those ranges, so one missed path is not enough | C |
 
 ## Detection
 

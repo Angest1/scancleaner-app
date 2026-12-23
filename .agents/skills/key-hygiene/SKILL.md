@@ -1,12 +1,12 @@
 ---
-name: secrets-hygiene
+name: key-hygiene
 description: Find and eliminate hardcoded API keys, tokens and passwords, move configuration to environment variables or secret stores, keep secrets out of git, frontend bundles, images and APKs, and rotate anything exposed. Read before touching configuration, CI, Docker, env files or client-side config.
 metadata:
   kind: guardrail
   pack: security
 ---
 
-# Secrets Hygiene Guardrail
+# Key Hygiene Guardrail (Secrets)
 
 ## Purpose & Scope
 
@@ -65,4 +65,4 @@ Always. Especially: new integrations (MercadoPago, LocationIQ, email, OAuth), CI
 
 ## Remediation Prompt
 
-`prompts/remediation/08-secrets-scan.md` and `prompts/remediation/09-env-exposure.md`
+`prompts/remediation/08-key-scan.md` and `prompts/remediation/09-env-exposure.md`

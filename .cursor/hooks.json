@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "command": "node \".agents/hooks/gate-reads.mjs\""
+      },
+      {
+        "command": "node \".agents/hooks/pingelo-mcp-guard.mjs\""
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "node \".agents/hooks/track-reads.mjs\""
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "node \".agents/hooks/audit-rules.mjs\" --changed --hook"
+      }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "node \".agents/hooks/heavy-command-guard.mjs\""
+      },
+      {
+        "command": "node \".agents/hooks/pingelo-mcp-guard.mjs\""
+      }
+    ]
+  }
+}

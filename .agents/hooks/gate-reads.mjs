@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+import { emitBlock, loadManifest, parseHookEvent } from './lib/harness.mjs';
+import {
+  collectDomainRequirements,
+  isIgnored,
+  matchesAny,
+  normalizePath,
+  resolveDomains,
+} from './lib/matcher.mjs';
+import { isReadCurrent, readSessionState } from './lib/state.mjs';
+import { guardHandoffWrite } from './lib/handoff-guard.mjs';
+
+export function evaluateGate(ev, manifest) {
+  if (ev.toolName && ev.toolKind !== 'write') {
+    return { allowed: true, reason: 'not-a-write-tool' };
+  }
+  if (!ev.paths.length) {
+    return { allowed: true, reason: 'no-target-path' };
+  }
+
+  let state = null;
+
+  for (const rawTarget of ev.paths) {
+    const rel = normalizePath(rawTarget, ev.projectRoot);
+    if (!rel) continue;
+    if (isIgnored(rel, manifest)) continue;
+    const isGateIncluded = matchesAny(rel, manifest.gateIncludedPatterns || []);
+    if (!isGateIncluded && matchesAny(rel, manifest.gateExcludedPatterns || [])) continue;
+
+    const domains = resolveDomains(rel, manifest);
+    if (domains.length === 0) continue;
+
+    if (!state) state = readSessionState(ev.projectRoot, ev.sessionId);
+    const { requiredReads } = collectDomainRequirements(domains, manifest);
+    const missing = [];
+    for (const reqPath of requiredReads) {
+      const check = isReadCurrent(ev.projectRoot, state, reqPath);
+      if (!check.ok) {
+        missing.push(check.reason === 'stale-sha256' ? `${reqPath} (modified since last read)` : reqPath);
+      }
+    }
+
+    if (missing.length > 0) {
+      const reason = `BLOQUEADO [Read-Before-Write | dominios: ${domains.join(', ')}]: Antes de editar "${rel}", debes leer primero los siguientes archivos obligatorios: ${missing.join(', ')}. Léelos completos y luego reintenta la edición.`;
+      return { allowed: false, reason, domains, missing, target: rel };
+    }
+  }
+
+  return { allowed: true };
+}
+
+function main() {
+  const ev = parseHookEvent();
+  const manifest = loadManifest(ev.projectRoot);
+  const result = evaluateGate(ev, manifest);
+  if (!result.allowed) {
+    emitBlock(ev.harness, result.reason);
+  }
+  if (ev.toolKind === 'write') {
+    const handoffBlock = guardHandoffWrite(ev);
+    if (handoffBlock) emitBlock(ev.harness, handoffBlock);
+  }
+}
+
+if (process.argv[1]?.endsWith('gate-reads.mjs')) {
+  main();
+}

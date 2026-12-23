@@ -1,0 +1,1022 @@
+<!doctype html>
+<!--
+  Starter for photorealistic, asset-free Three.js scenes (skill web-game-dev).
+  Copy it, then replace the room, the creature and the rules. Serve it over http://localhost.
+  Keys: WASD or arrows move, hold and release Space to dash, drag or click to look.
+  Read one part at a time: every module starts with "// =====".
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14161a; overflow: hidden; font: 13px/1.4 system-ui, sans-serif; color: #e8e6e1 }
+  #view { display: block; width: 100%; height: 100% }
+  #hud { position: fixed; inset: 12px 12px auto; display: flex; gap: 8px; align-items: center }
+  #stats { margin-right: auto; opacity: .75; font-variant-numeric: tabular-nums }
+  #hud button, #hud select { font: inherit; color: inherit; background: #0009; border: 1px solid #fff5; border-radius: 6px; padding: 6px 10px }
+  #notice { position: fixed; inset: auto 12px 12px; margin: 0; padding: 10px 14px; background: #5a1d16; border-radius: 6px }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="hud">
+  <output id="stats"></output>
+  <label>Quality <select id="quality"></select></label>
+  <button id="mute" type="button" aria-pressed="false">Mute</button>
+</div>
+<p id="notice" role="alert" hidden></p>
+<script type="module">
+// ===== CONFIG =====
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const QUALITY = {
+  LOW: { shells: 0, shadow: 1024, ao: false, bloom: false, texture: 512, pixelRatio: 1, horde: 150 },
+  HIGH: { shells: 5, shadow: 2048, ao: true, bloom: true, texture: 512, pixelRatio: 1.5, horde: 400 },
+  ULTRA: { shells: 7, shadow: 4096, ao: true, bloom: true, texture: 1024, pixelRatio: 2, horde: 800 },
+};
+const requested = new URLSearchParams(location.search).get("quality");
+const CONFIG = {
+  tier: Object.hasOwn(QUALITY, requested ?? "") ? requested : "HIGH",
+  step: 1 / 60,
+  arena: 11, // half side, metres
+  exposure: 1,
+  environment: 0.24, // keep the lit-to-shadow ratio at 3 or more
+  sun: 4.5,
+  calm: matchMedia("(prefers-reduced-motion: reduce)").matches, // no shake, no hitstop
+};
+const Q = QUALITY[CONFIG.tier];
+
+const clamp = THREE.MathUtils.clamp;
+const damp = THREE.MathUtils.damp; // frame-rate independent smoothing
+const angleTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+/** Seeded generator: the same page always builds the same world. */
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function notice(text) {
+  const box = document.getElementById("notice");
+  box.textContent = text;
+  box.hidden = false;
+}
+if (location.protocol === "file:") {
+  notice("Opened from disk: pointer lock and some modules may be blocked. Run a local server and open http://localhost.");
+}
+
+// ===== TextureFactory =====
+const TextureFactory = (() => {
+  /** Value noise that repeats every `period` cells, so textures tile without a seam. */
+  function lattice(period, seed) {
+    const random = seeded(seed);
+    const grid = Float32Array.from({ length: period * period }, random);
+    const fade = (t) => t * t * (3 - 2 * t);
+    return (u, v) => {
+      const x = u * period, y = v * period;
+      const x0 = Math.floor(x), y0 = Math.floor(y);
+      const fx = fade(x - x0), fy = fade(y - y0);
+      const at = (i, j) => grid[(((j % period) + period) % period) * period + (((i % period) + period) % period)];
+      const top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx;
+      const low = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
+      return top * (1 - fy) + low * fy;
+    };
+  }
+  function fbm(period, seed, octaves = 4) {
+    const layers = Array.from({ length: octaves }, (_, i) => lattice(period * 2 ** i, seed + i));
+    const total = 2 - 2 ** (1 - octaves);
+    return (u, v) => layers.reduce((sum, noise, i) => sum + noise(u, v) / 2 ** i, 0) / total;
+  }
+
+  function toTexture(pixels, size, colorSpace, repeat) {
+    const canvas = typeof OffscreenCanvas === "undefined"
+      ? Object.assign(document.createElement("canvas"), { width: size, height: size })
+      : new OffscreenCanvas(size, size);
+    canvas.getContext("2d").putImageData(new ImageData(pixels, size, size), 0, 0);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(...repeat);
+    texture.anisotropy = 8;
+    texture.colorSpace = colorSpace;
+    return texture;
+  }
+
+  /**
+   * One height field drives all three maps, so a groove is dark, rough and dented
+   * in the same place. `albedo(h, u, v)` returns sRGB 0..255.
+   */
+  function surface({ height, albedo, roughness, relief = 2, repeat = [1, 1] }) {
+    const size = Q.texture;
+    const field = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) field[y * size + x] = height(x / size, y / size);
+    const color = new Uint8ClampedArray(size * size * 4);
+    const rough = new Uint8ClampedArray(size * size * 4);
+    const normal = new Uint8ClampedArray(size * size * 4);
+    const mask = size - 1; // size is a power of two
+    const h = (x, y) => field[(y & mask) * size + (x & mask)];
+    const strength = relief * (size / 512);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4, value = field[y * size + x];
+        const [r, g, b] = albedo(value, x / size, y / size);
+        color.set([r, g, b, 255], i);
+        rough.set([255, 255 * (roughness[1] + (roughness[0] - roughness[1]) * value), 255, 255], i); // G = roughness
+        // Sobel
+        const dx = h(x + 1, y - 1) + 2 * h(x + 1, y) + h(x + 1, y + 1) - h(x - 1, y - 1) - 2 * h(x - 1, y) - h(x - 1, y + 1);
+        const dy = h(x - 1, y + 1) + 2 * h(x, y + 1) + h(x + 1, y + 1) - h(x - 1, y - 1) - 2 * h(x, y - 1) - h(x + 1, y - 1);
+        const nx = -dx * strength, ny = dy * strength; // canvas rows go down, V goes up
+        const k = 127.5 / Math.hypot(nx, ny, 1);
+        normal.set([127.5 + nx * k, 127.5 + ny * k, 127.5 + k, 255], i);
+      }
+    }
+    return {
+      map: toTexture(color, size, THREE.SRGBColorSpace, repeat),
+      roughnessMap: toTexture(rough, size, THREE.NoColorSpace, repeat),
+      normalMap: toTexture(normal, size, THREE.NoColorSpace, repeat),
+    };
+  }
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * clamp(t, 0, 1));
+  return { fbm, lattice, surface, mix };
+})();
+
+const Materials = (() => {
+  const { fbm, lattice, surface, mix } = TextureFactory;
+  const grain = fbm(4, 11), fine = lattice(256, 12), broad = fbm(3, 13), warp = fbm(4, 14), streak = lattice(256, 15);
+  const plank = (u, v) => {
+    const row = Math.floor(v * 12), gap = Math.min((v * 12) % 1, 1 - ((v * 12) % 1));
+    return { row, groove: clamp(gap * 28, 0, 1) };
+  };
+  // Roughness is [at height 1, at height 0]: raised areas are worn smoother than grooves.
+  const wood = surface({
+    repeat: [8, 8], relief: 1.4, roughness: [0.48, 0.85],
+    height: (u, v) => { const p = plank(u, v); return p.groove * (0.65 + 0.35 * grain(u + p.row * 0.37, v * 8)); },
+    albedo: (h, u, v) => {
+      const p = plank(u, v), tone = grain(u + p.row * 0.37, v * 8);
+      return mix([44, 27, 18], mix([122, 78, 44], [150, 104, 66], tone + ((p.row * 5) % 3) * 0.2), h * 1.2);
+    },
+  });
+  const plaster = surface({
+    repeat: [6, 1], relief: 0.45, roughness: [0.78, 0.95],
+    height: (u, v) => 0.7 * broad(u, v) + 0.3 * fine(u, v),
+    albedo: (h, u, v) => mix([158, 142, 126], [196, 190, 176], broad(v, u) * 0.7 + h * 0.4),
+  });
+  const cloth = surface({
+    repeat: [4, 4], relief: 1.2, roughness: [0.85, 0.95],
+    height: (u, v) => 0.5 + 0.25 * Math.sin(u * 402.12) * Math.sin(v * 402.12) + 0.25 * fine(u, v), // 64 threads
+    albedo: (h, u, v) => mix([74, 22, 28], [140, 48, 40], h * 0.7 + broad(u, v) * 0.5),
+  });
+  const marble = surface({
+    relief: 0.15, roughness: [0.18, 0.34],
+    height: (u, v) => 1 - Math.abs(Math.sin((u + v) * Math.PI * 2 + warp(u, v) * 9)) ** 0.35 * 0.6,
+    albedo: (h, u, v) => mix([228, 224, 216], [92, 96, 104], (h - 0.4) * 1.5 * broad(u, v)),
+  });
+  const steel = surface({
+    repeat: [2, 2], relief: 0.5, roughness: [0.22, 0.46],
+    height: (u, v) => 0.8 * streak(0.5, v) + 0.2 * fine(u * 0.1, v),
+    albedo: (h) => mix([150, 153, 158], [196, 197, 199], h),
+  });
+  const coat = surface({
+    relief: 1, roughness: [0.7, 0.92],
+    height: (u, v) => 0.5 * fine(u, v) + 0.5 * broad(u, v),
+    albedo: (h, u, v) => mix([92, 56, 30], [190, 138, 84], broad(u, v) * 1.3 - 0.2 + 0.05 * Math.sin(v * 44)),
+  });
+  const standard = (set, extra) => new THREE.MeshStandardMaterial({ ...set, ...extra });
+  const physical = (set, extra) => new THREE.MeshPhysicalMaterial({ ...set, ...extra });
+  return {
+    wood: standard(wood),
+    plaster: standard(plaster),
+    cloth: physical(cloth, { sheen: 0.4, sheenRoughness: 0.8, sheenColor: new THREE.Color(0xa0564a) }),
+    marble: physical(marble, { clearcoat: 1, clearcoatRoughness: 0.06 }),
+    steel: physical(steel, { metalness: 1, anisotropy: 0.7 }),
+    coat: standard(coat),
+    eye: new THREE.MeshPhysicalMaterial({ color: 0x0b0805, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.02 }),
+    ember: new THREE.MeshStandardMaterial({ color: 0x201008, emissive: 0xff7a2a, emissiveIntensity: 6 }), // above the bloom threshold
+  };
+})();
+
+// ===== Geometry: bevelled props and lofted bodies =====
+const roundedBox = (w, h, d, radius = 0.04) =>
+  new RoundedBoxGeometry(w, h, d, 3, Math.min(radius, Math.min(w, h, d) * 0.45));
+
+function slab(width, depth, thickness, bevel = 0.02) {
+  const x = width / 2 - bevel, y = depth / 2 - bevel, corner = 0.12;
+  const shape = new THREE.Shape();
+  shape.moveTo(-x + corner, -y);
+  shape.lineTo(x - corner, -y).quadraticCurveTo(x, -y, x, -y + corner);
+  shape.lineTo(x, y - corner).quadraticCurveTo(x, y, x - corner, y);
+  shape.lineTo(-x + corner, y).quadraticCurveTo(-x, y, -x, y - corner);
+  shape.lineTo(-x, -y + corner).quadraticCurveTo(-x, -y, -x + corner, -y);
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: thickness - 2 * bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 8,
+  }).rotateX(-Math.PI / 2).translate(0, bevel, 0);
+}
+
+/** Profile from [t, radiusX, radiusY] keys, closed at both ends by a rounded cap. */
+function profile(keys, cap = 0.08) {
+  return (t) => {
+    const at = clamp(t, 0, 1);
+    let i = 1;
+    while (i < keys.length - 1 && keys[i][0] < at) i++;
+    const [a, b] = [keys[i - 1], keys[i]];
+    const k = THREE.MathUtils.smoothstep(at, a[0], b[0]);
+    const edge = clamp(Math.min(at, 1 - at) / cap, 0, 1);
+    const close = Math.sqrt(1 - (1 - edge) ** 2);
+    return [(a[1] + (b[1] - a[1]) * k) * close, (a[2] + (b[2] - a[2]) * k) * close];
+  };
+}
+
+/**
+ * Continuous tube of variable elliptical radius along a Catmull-Rom curve.
+ * Moving its control points bends one closed skin: no gaps or overlaps at a joint,
+ * and shadows, occlusion and fur all follow because the vertices really move.
+ */
+class Loft {
+  constructor(shape, { rings = 24, sides = 16, up = new THREE.Vector3(0, 1, 0) } = {}) {
+    Object.assign(this, { shape, rings, sides, up, curve: new THREE.CatmullRomCurve3() });
+    const count = (rings + 1) * (sides + 1), index = [], uv = new Float32Array(count * 2);
+    for (let i = 0, n = 0; i <= rings; i++) {
+      for (let j = 0; j <= sides; j++, n++) {
+        uv.set([j / sides, this.ringAt(i)], n * 2);
+        if (i < rings && j < sides) index.push(n, n + sides + 1, n + 1, n + 1, n + sides + 1, n + sides + 2);
+      }
+    }
+    this.geometry = new THREE.BufferGeometry().setIndex(index);
+    this.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    this.geometry.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    this.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    this.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3); // generous: the shape moves
+  }
+  ringAt(i) { return 0.5 - 0.5 * Math.cos((Math.PI * i) / this.rings); } // denser at the caps
+  update(points) {
+    const { curve, rings, sides, up, shape } = this;
+    curve.points = points;
+    let length = 0;
+    for (let i = 1; i < points.length; i++) length += points[i].distanceTo(points[i - 1]);
+    const position = this.geometry.attributes.position, normal = this.geometry.attributes.normal;
+    const p = Loft.p, side = Loft.side, over = Loft.over, tangent = Loft.tangent;
+    for (let i = 0, n = 0; i <= rings; i++) {
+      const t = this.ringAt(i), e = 0.004;
+      curve.getPoint(t, p);
+      curve.getTangent(t, tangent);
+      side.crossVectors(tangent, up).normalize();
+      over.crossVectors(side, tangent);
+      const [rx, ry] = shape(t);
+      const a = clamp(t - e, 0, 1), b = clamp(t + e, 0, 1);
+      const slope = (shape(b)[0] - shape(a)[0]) / ((b - a) * length);
+      for (let j = 0; j <= sides; j++, n++) {
+        const angle = (j / sides) * Math.PI * 2 - Math.PI / 2; // seam under the body
+        const c = Math.cos(angle), s = Math.sin(angle);
+        position.setXYZ(n, p.x + side.x * c * rx + over.x * s * ry, p.y + side.y * c * rx + over.y * s * ry, p.z + side.z * c * rx + over.z * s * ry);
+        const nc = c * ry, ns = s * rx, k = 1 / (Math.hypot(nc, ns) || 1);
+        const cx = rx + ry > 1e-6 ? nc * k : c, cy = rx + ry > 1e-6 ? ns * k : s;
+        const nx = side.x * cx + over.x * cy - tangent.x * slope;
+        const ny = side.y * cx + over.y * cy - tangent.y * slope;
+        const nz = side.z * cx + over.z * cy - tangent.z * slope;
+        const l = 1 / Math.hypot(nx, ny, nz);
+        normal.setXYZ(n, nx * l, ny * l, nz * l);
+      }
+    }
+    position.needsUpdate = normal.needsUpdate = true;
+    return this;
+  }
+}
+Loft.p = new THREE.Vector3(); Loft.side = new THREE.Vector3(); Loft.over = new THREE.Vector3(); Loft.tangent = new THREE.Vector3();
+
+/** Middle joint of a two-bone limb. `pole` is the side the joint bends towards. */
+function solveJoint(root, tip, upper, lower, pole, out) {
+  const axis = out.subVectors(tip, root);
+  const reach = clamp(axis.length(), 1e-4, (upper + lower) * 0.999);
+  axis.normalize();
+  const along = (upper ** 2 - lower ** 2 + reach ** 2) / (2 * reach);
+  const bend = Math.sqrt(Math.max(0, upper ** 2 - along ** 2));
+  const side = solveJoint.side.copy(pole).addScaledVector(axis, -pole.dot(axis)).normalize();
+  return axis.multiplyScalar(along).add(root).addScaledVector(side, bend);
+}
+solveJoint.side = new THREE.Vector3();
+
+// ===== Environment =====
+const canvas = document.getElementById("view");
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance" });
+} catch (error) {
+  notice("This page needs WebGL 2. Turn on hardware acceleration or try another browser.");
+  throw error;
+}
+renderer.toneMapping = THREE.AgXToneMapping; // applied once, by OutputPass
+renderer.toneMappingExposure = CONFIG.exposure;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.info.autoReset = false; // count every pass of the frame
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2b2a2c);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
+const Environment = (() => {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(room, 0.03).texture;
+  scene.environmentIntensity = CONFIG.environment; // the only fill light
+  room.dispose();
+  pmrem.dispose();
+
+  const sun = new THREE.DirectionalLight(0xffe2bd, CONFIG.sun);
+  sun.position.set(9, 13, 6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(Q.shadow);
+  const half = CONFIG.arena * 1.25; // the active area, no more
+  Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 36 });
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun, sun.target);
+
+  const walls = []; // Box3, for the camera and the player
+  const posts = []; // { x, z, r }, for everything that walks
+  function place(geometry, material, x, y, z, solid) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+    if (solid) walls.push(new THREE.Box3().setFromObject(mesh));
+    return mesh;
+  }
+  const size = CONFIG.arena * 2;
+  const floor = place(new THREE.PlaneGeometry(size + 1, size + 1).rotateX(-Math.PI / 2), Materials.wood, 0, 0, 0);
+  floor.castShadow = false;
+  for (const [x, z, w, d] of [[0, -1, size, 0.5], [0, 1, size, 0.5], [-1, 0, 0.5, size], [1, 0, 0.5, size]]) {
+    const wall = place(roundedBox(w + 0.5, 3.4, d + 0.5, 0.06), Materials.plaster, x * (CONFIG.arena + 0.5), 1.7, z * (CONFIG.arena + 0.5), true);
+    wall.castShadow = false; // let the sun in
+  }
+  place(slab(6, 4.4, 0.035, 0.012), Materials.cloth, 0, 0, 0);
+
+  // Lathe: columns and vases share one method, with profiles in metres.
+  const turn = (points) => new THREE.LatheGeometry(new THREE.SplineCurve(points.map((p) => new THREE.Vector2(...p))).getPoints(64), 48);
+  const column = turn([[0.001, 0], [0.44, 0.01], [0.44, 0.14], [0.36, 0.22], [0.3, 0.34], [0.27, 1.5], [0.24, 2.7], [0.31, 2.84], [0.4, 2.96], [0.4, 3.1], [0.001, 3.12]]);
+  for (const [x, z] of [[-6, -5], [6, -5], [-6, 5], [6, 5]]) {
+    place(column, Materials.marble, x, 0, z, true);
+    posts.push({ x, z, r: 0.5 });
+  }
+  const vase = turn([[0.001, 0], [0.12, 0.01], [0.15, 0.05], [0.24, 0.24], [0.2, 0.42], [0.09, 0.54], [0.13, 0.62], [0.11, 0.61], [0.07, 0.53]]);
+  for (const [x, z] of [[-3.6, -6.6], [3.6, -6.6]]) {
+    place(slab(1.7, 0.9, 0.07, 0.02), Materials.steel, x, 0.78, z, true);
+    for (const [i, k] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) place(roundedBox(0.07, 0.78, 0.07, 0.02), Materials.steel, x + i * 0.72, 0.39, z + k * 0.34);
+    place(vase, Materials.marble, x - 0.4, 0.85, z);
+    place(roundedBox(0.3, 0.2, 0.22, 0.03), Materials.ember, x + 0.35, 0.95, z);
+    posts.push({ x: x - 0.45, z, r: 0.62 }, { x: x + 0.45, z, r: 0.62 });
+  }
+  return { sun, walls, posts };
+})();
+
+/** Soft contact blobs: the whole story on LOW, a complement to GTAO above it. */
+class ContactShadows {
+  constructor(count, opacity) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d"), fade = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    fade.addColorStop(0, "#fff"); fade.addColorStop(0.5, "#777"); fade.addColorStop(1, "#000");
+    g.fillStyle = fade; g.fillRect(0, 0, 64, 64);
+    const material = new THREE.MeshBasicMaterial({ color: 0, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity, depthWrite: false, toneMapped: false });
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, count);
+    this.mesh.frustumCulled = false;
+    this.matrix = new THREE.Matrix4();
+    scene.add(this.mesh);
+  }
+  set(i, x, z, width, depth, yaw) {
+    this.matrix.makeRotationY(yaw).scale(ContactShadows.size.set(width, 1, depth)).setPosition(x, 0.045, z);
+    this.mesh.setMatrixAt(i, this.matrix);
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+ContactShadows.size = new THREE.Vector3();
+
+// ===== AudioEngine: every sound is synthesized =====
+const AudioEngine = (() => {
+  let context, output, noise, muted = false;
+  function start() { // browsers allow sound only after a user gesture
+    if (context) return void context.resume();
+    context = new AudioContext();
+    output = context.createGain();
+    output.gain.value = muted ? 0 : 0.5;
+    output.connect(context.destination);
+    noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
+    const random = seeded(99), data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
+  }
+  function envelope(volume, seconds) {
+    const gain = context.createGain(), now = context.currentTime;
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+    gain.connect(output);
+    return gain;
+  }
+  function burst(volume, seconds, frequency) {
+    if (!context) return;
+    const source = context.createBufferSource(), filter = context.createBiquadFilter();
+    source.buffer = noise;
+    filter.type = "lowpass";
+    filter.frequency.value = frequency;
+    source.connect(filter).connect(envelope(volume, seconds));
+    source.start(0, Math.random() * 0.5, seconds);
+  }
+  function impact(power) { // 0..1: heavier is lower, longer and louder
+    if (!context) return;
+    const tone = context.createOscillator(), now = context.currentTime;
+    tone.frequency.setValueAtTime(150 - 70 * power, now);
+    tone.frequency.exponentialRampToValueAtTime(36, now + 0.25);
+    tone.connect(envelope(0.35 + 0.5 * power, 0.2 + 0.25 * power));
+    tone.start(now);
+    tone.stop(now + 0.5);
+    burst(0.2 + 0.3 * power, 0.12 + 0.1 * power, 900);
+  }
+  return {
+    start, impact,
+    step: () => burst(0.05, 0.05, 500),
+    toggleMute() {
+      muted = !muted;
+      output?.gain.setTargetAtTime(muted ? 0 : 0.5, context.currentTime, 0.02);
+      return muted;
+    },
+  };
+})();
+
+// ===== Shell fur =====
+/**
+ * Every shell is one instance of the same skin, pushed out along the normal, so a coat
+ * costs one draw call. Patching MeshStandardMaterial keeps sun, shadows, IBL and fog.
+ */
+function furCoat(geometry, skin, { length = 0.05, density = [220, 110], droop = 0.018 } = {}) {
+  const material = skin.clone();
+  material.normalMap = null; // strands replace the skin relief
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      uLength: { value: length }, uDroop: { value: droop }, uShells: { value: Q.shells }, uDensity: { value: new THREE.Vector2(...density) },
+    });
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", `#include <common>
+        uniform float uLength, uDroop, uShells;
+        varying float vShell;
+        varying vec2 vFurUv;`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        vShell = float(gl_InstanceID + 1) / uShells;
+        vFurUv = uv;
+        transformed += objectNormal * uLength * vShell;
+        transformed.y -= uDroop * vShell * vShell; // gravity bends the tips
+        transformed.z -= uDroop * vShell * vShell;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>
+        uniform vec2 uDensity;
+        varying float vShell;
+        varying vec2 vFurUv;
+        float furHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        vec2 cell = vFurUv * uDensity;
+        cell.y += vShell * 0.9; // strands lean along the body
+        vec2 id = floor(cell);
+        float seed = furHash(id);
+        vec2 local = fract(cell) - 0.5;
+        local.x += (seed - 0.5) * 0.45;
+        float reach = 0.4 + 0.6 * furHash(id + 7.0); // uneven strand length
+        float radius = 0.62 * (1.0 - vShell / reach);
+        if (vShell > reach || length(local * vec2(1.0, 0.55)) > radius) discard;
+        diffuseColor.rgb *= mix(0.38, 1.12, vShell) * (0.82 + 0.36 * seed); // roots shade themselves`)
+      .replace("#include <opaque_fragment>", `
+        float rim = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 3.0);
+        outgoingLight += diffuseColor.rgb * rim * vShell * 0.55; // the only rim term in the page
+        #include <opaque_fragment>`);
+  };
+  const coat = new THREE.InstancedMesh(geometry, material, Math.max(1, Q.shells));
+  for (let i = 0; i < coat.count; i++) coat.setMatrixAt(i, furCoat.identity);
+  coat.visible = Q.shells > 0;
+  coat.receiveShadow = true; // the skin below casts
+  coat.frustumCulled = false;
+  return coat;
+}
+furCoat.identity = new THREE.Matrix4();
+
+// ===== CharacterController =====
+const Input = (() => {
+  const keys = new Set();
+  const look = { yaw: 0.5, pitch: 0.34 };
+  addEventListener("keydown", (e) => {
+    if (e.target.closest?.("button, select")) return;
+    if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
+    keys.add(e.code);
+    AudioEngine.start();
+  });
+  addEventListener("keyup", (e) => keys.delete(e.code));
+  addEventListener("blur", () => keys.clear());
+  canvas.addEventListener("click", () => {
+    AudioEngine.start();
+    canvas.requestPointerLock?.()?.catch?.(() => {}); // refused: dragging still works
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (document.pointerLockElement !== canvas && !(e.buttons & 1)) return;
+    look.yaw -= e.movementX * 0.0025;
+    look.pitch = clamp(look.pitch + e.movementY * 0.002, 0.08, 1.2);
+  });
+  const axis = (minus, plus) => plus.some((k) => keys.has(k)) - minus.some((k) => keys.has(k));
+  return {
+    look,
+    move: () => [axis(["KeyA", "ArrowLeft"], ["KeyD", "ArrowRight"]), axis(["KeyW", "ArrowUp"], ["KeyS", "ArrowDown"])],
+    charge: () => keys.has("Space"),
+  };
+})();
+
+/** Keeps a circle inside the arena and out of the posts. */
+function pushOut(body, radius) {
+  const limit = CONFIG.arena - radius;
+  body.x = clamp(body.x, -limit, limit);
+  body.z = clamp(body.z, -limit, limit);
+  for (const post of Environment.posts) {
+    const dx = body.x - post.x, dz = body.z - post.z, gap = post.r + radius, d = Math.hypot(dx, dz);
+    if (d < gap && d > 1e-5) { body.x = post.x + (dx / d) * gap; body.z = post.z + (dz / d) * gap; }
+  }
+}
+
+class Creature {
+  constructor() {
+    this.root = new THREE.Group();
+    this.now = { x: 0, z: 3, yaw: Math.PI }; // simulation state
+    this.old = { ...this.now };
+    this.speed = 0; this.vx = 0; this.vz = 0; this.turn = 0; this.charge = 0; this.dash = 0;
+    this.gait = 0; this.stride = 0; this.idle = 0; this.gaze = new THREE.Vector2(); this.tailLag = 0;
+
+    const v = (x, y, z) => new THREE.Vector3(x, y, z);
+    // One skin from rump to nape. Rest pose in metres, facing +Z.
+    this.spineRest = [v(0, 0.6, -0.56), v(0, 0.67, -0.36), v(0, 0.66, 0), v(0, 0.65, 0.34), v(0, 0.8, 0.55), v(0, 0.96, 0.68)];
+    this.spine = this.spineRest.map((p) => p.clone());
+    this.body = this.skin(new Loft(profile([[0, 0.17, 0.18], [0.2, 0.22, 0.23], [0.45, 0.19, 0.2], [0.66, 0.23, 0.25], [0.84, 0.15, 0.17], [1, 0.12, 0.13]]), { rings: 36, sides: 28 }), this.root, { length: 0.055 });
+
+    this.head = new THREE.Group();
+    this.root.add(this.head);
+    this.skin(new Loft(profile([[0, 0.11, 0.11], [0.35, 0.155, 0.145], [0.62, 0.09, 0.085], [1, 0.062, 0.055]], 0.12), { rings: 24, sides: 24 }), this.head, { length: 0.03, density: [130, 50] })
+      .update([v(0, 0, -0.12), v(0, 0.05, 0.04), v(0, 0.02, 0.2), v(0, -0.03, 0.34)]);
+    this.ears = [-1, 1].map((s) => {
+      const ear = new THREE.Group();
+      ear.position.set(s * 0.085, 0.15, -0.01);
+      this.skin(new Loft(profile([[0, 0.05, 0.022], [0.4, 0.052, 0.02], [1, 0.016, 0.01]], 0.2), { rings: 12, sides: 12, up: v(0, 0, 1) }), ear, null)
+        .update([v(0, -0.03, 0), v(s * 0.02, 0.07, 0), v(s * 0.045, 0.17, 0.012)]);
+      this.head.add(ear);
+      return ear;
+    });
+    const eye = new THREE.SphereGeometry(0.024, 24, 16);
+    for (const s of [-1, 1]) this.add(eye, Materials.eye, this.head).position.set(s * 0.098, 0.08, 0.125);
+    this.add(new THREE.SphereGeometry(0.03, 24, 16).scale(1.1, 0.8, 0.8), Materials.eye, this.head).position.set(0, -0.012, 0.345);
+
+    this.tail = [v(0, 0.62, -0.5), v(0, 0.66, -0.72), v(0, 0.76, -0.9), v(0, 0.92, -1)];
+    this.tailLoft = this.skin(new Loft(profile([[0, 0.06, 0.06], [0.6, 0.075, 0.075], [1, 0.03, 0.03]], 0.15), { rings: 20, sides: 16 }), this.root, { length: 0.05, density: [80, 40] });
+
+    this.upper = 0.3; this.lower = 0.29;
+    this.legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([side, end]) => ({
+      side, end,
+      phase: (side * end > 0 ? 0 : Math.PI), // trot: diagonal pairs move together
+      hip: v(0, 0, 0), foot: v(0, 0, 0), pole: v(0, 0, end > 0 ? -1 : 1), planted: true,
+      points: [v(0, 0, 0), v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)],
+      loft: this.skin(new Loft(profile([[0, 0.085, 0.1], [0.4, 0.058, 0.066], [0.75, 0.036, 0.038], [1, 0.05, 0.036]], 0.1), { rings: 22, sides: 14, up: v(1, 0, 0) }), this.root, null),
+    }));
+    this.contact = new ContactShadows(1, Q.ao ? 0.35 : 0.6);
+    scene.add(this.root);
+  }
+  add(geometry, material, parent) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+  skin(loft, parent, fur) {
+    this.add(loft.geometry, Materials.coat, parent);
+    if (fur) parent.add(furCoat(loft.geometry, Materials.coat, fur));
+    return loft;
+  }
+
+  /** Fixed step: rules only. */
+  step(dt) {
+    Object.assign(this.old, this.now);
+    const [mx, mz] = Input.move(), moving = mx || mz, yaw = Input.look.yaw;
+    if (Input.charge() && this.dash <= 0) this.charge = Math.min(1, this.charge + dt * 1.4);
+    else if (this.charge > 0) { this.dash = 0.22 + 0.2 * this.charge; this.power = this.charge; this.charge = 0; }
+    let turn = 0, target = 0;
+    if (moving) {
+      const heading = Math.atan2(mx * Math.cos(yaw) + mz * Math.sin(yaw), mz * Math.cos(yaw) - mx * Math.sin(yaw));
+      turn = clamp(angleTo(this.now.yaw, heading) * 9, -7, 7);
+      target = this.charge > 0 ? 1.2 : 3.6;
+    }
+    this.now.yaw += turn * dt;
+    this.turn = damp(this.turn, turn, 8, dt);
+    const dashing = this.dash > 0;
+    if (dashing) { this.dash -= dt; target = 7 + 6 * this.power; }
+    // Grip: velocity follows the heading late, so tight turns slide.
+    const grip = dashing ? 14 : 7;
+    this.vx = damp(this.vx, Math.sin(this.now.yaw) * target, grip, dt);
+    this.vz = damp(this.vz, Math.cos(this.now.yaw) * target, grip, dt);
+    this.now.x += this.vx * dt;
+    this.now.z += this.vz * dt;
+    const before = Math.hypot(this.vx, this.vz), wanted = { x: this.now.x, z: this.now.z };
+    pushOut(this.now, 0.38);
+    const blocked = Math.hypot(this.now.x - wanted.x, this.now.z - wanted.z) / dt;
+    if (blocked > 5 && dashing) { Feel.impact(this.now.x, this.now.z, -this.vx / before, -this.vz / before, 0.9); this.dash = 0; this.vx *= -0.25; this.vz *= -0.25; }
+    this.speed = Math.hypot(this.vx, this.vz);
+    this.gait += dt * Math.PI * 2 * (this.speed / (0.55 + this.speed * 0.11)); // longer strides when faster
+    this.stride = damp(this.stride, clamp(this.speed / 3.6, 0, 1.6), 10, dt);
+    this.idle = moving || dashing ? 0 : this.idle + dt;
+  }
+
+  /** Every frame: pose only, from interpolated state. */
+  pose(alpha, time, dt, interest) {
+    const { old, now, root } = this;
+    root.position.set(old.x + (now.x - old.x) * alpha, 0, old.z + (now.z - old.z) * alpha);
+    root.rotation.y = old.yaw + (now.yaw - old.yaw) * alpha;
+    const run = this.stride, rest = 1 - Math.min(1, run);
+    const breath = Math.sin(time * 1.9) * 0.008 * (0.4 + rest);
+    const crouch = this.charge * 0.13, bounce = Math.sin(this.gait * 2) * 0.022 * run;
+    root.rotation.z = -clamp(this.turn * run * 0.045, -0.24, 0.24); // lean into the turn
+    root.rotation.x = clamp((this.dash > 0 ? 0.1 : 0) - this.charge * 0.05, -0.1, 0.12);
+    const flex = this.turn * 0.035, wave = Math.cos(this.gait) * 0.03 * run;
+    this.spine.forEach((p, i) => {
+      const home = this.spineRest[i], along = home.z / 0.6;
+      p.set(flex * along * along + wave * along, home.y + bounce * (1 - along * 0.6) - crouch + (i === 2 || i === 3 ? breath : 0), home.z);
+    });
+    this.body.update(this.spine);
+
+    // Look at something: the closest visitor, or slow glances when nothing happens.
+    const nape = this.spine[5];
+    this.head.position.set(nape.x, nape.y + 0.03, nape.z + 0.06);
+    let aimYaw = Math.sin(time * 0.45) * Math.sin(time * 0.17) * 0.8 * rest, aimPitch = Math.sin(time * 0.31) * 0.12 * rest;
+    if (interest) {
+      aimYaw = clamp(angleTo(root.rotation.y, Math.atan2(interest.x - root.position.x, interest.z - root.position.z)), -0.9, 0.9);
+      aimPitch = 0.22;
+    }
+    this.gaze.set(damp(this.gaze.x, aimYaw, 5, dt), damp(this.gaze.y, aimPitch, 5, dt));
+    this.head.rotation.set(this.gaze.y - bounce * 2, this.gaze.x, -this.gaze.x * 0.18);
+    this.ears.forEach((ear, i) => {
+      const twitch = Math.max(0, Math.sin(time * 1.3 + i * 2.1) - 0.93) * 6;
+      ear.rotation.set(-0.15 - run * 0.4 + bounce * 3 - this.charge * 0.6, twitch, (i ? -1 : 1) * twitch * 0.5);
+    });
+    this.tailLag = damp(this.tailLag, -this.turn * 0.09 + Math.sin(time * (2.2 + run * 5)) * (0.05 + 0.03 * run), 6, dt);
+    this.tail.forEach((p, i) => { p.x = this.spine[0].x + this.tailLag * i * i * 0.35; p.y = [0.62, 0.66, 0.76, 0.92][i] - crouch - run * 0.05 * i + bounce; });
+    this.tailLoft.update(this.tail);
+
+    for (const leg of this.legs) this.poseLeg(leg, run, crouch, bounce);
+    this.contact.set(0, root.position.x, root.position.z, 0.95, 1.7, root.rotation.y);
+  }
+  poseLeg(leg, run, crouch, bounce) {
+    const cycle = (this.gait + leg.phase) % (Math.PI * 2), down = cycle >= Math.PI;
+    const swing = down ? 0 : Math.sin(cycle);
+    const anchor = this.spine[leg.end > 0 ? 3 : 1];
+    leg.hip.set(anchor.x + leg.side * 0.13, anchor.y - 0.07, leg.end * 0.33);
+    // Swing: the foot lifts and returns with easing. Stance: it moves back at body speed.
+    // Half the distance the body covers during one stance, so planted feet do not slide.
+    const stride = Math.min(0.26, 0.1375 + 0.0275 * this.speed) * Math.min(1, run * 4);
+    leg.foot.set(leg.side * 0.145, 0.045 + swing * 0.12 * Math.min(1, run), leg.end * 0.35 + stride * (down ? 3 - (2 * cycle) / Math.PI : -Math.cos(cycle)));
+    if (down && !leg.planted && run > 0.2) Feel.footstep(this, leg);
+    leg.planted = down;
+    const [top, joint, ankle, toe] = leg.points;
+    top.copy(leg.hip).setY(leg.hip.y + 0.06);
+    solveJoint(leg.hip, leg.foot, this.upper, this.lower, leg.pole, joint);
+    ankle.copy(leg.foot);
+    toe.copy(leg.foot).add(Creature.toe);
+    leg.loft.update(leg.points);
+  }
+}
+Creature.toe = new THREE.Vector3(0, -0.012, 0.085);
+
+// ===== HordeSystem =====
+/** Uniform grid rebuilt every step with a counting sort: no allocation, no maps. */
+class SpatialHash {
+  constructor(half, cell, capacity) {
+    this.half = half; this.cell = cell; this.side = Math.ceil((half * 2) / cell);
+    this.start = new Int32Array(this.side ** 2 + 1);
+    this.items = new Int32Array(capacity);
+  }
+  column(value) { return clamp(Math.floor((value + this.half) / this.cell), 0, this.side - 1); }
+  build(x, z, count) {
+    const { start, items, side } = this;
+    start.fill(0);
+    for (let i = 0; i < count; i++) start[this.column(z[i]) * side + this.column(x[i]) + 1]++;
+    for (let i = 1; i < start.length; i++) start[i] += start[i - 1];
+    for (let i = count - 1; i >= 0; i--) items[--start[this.column(z[i]) * side + this.column(x[i]) + 1]] = i;
+    // The loop above leaves start[c + 1] at the first item of cell c.
+  }
+  each(x, z, radius, visit) {
+    const { start, items, side } = this;
+    const x0 = this.column(x - radius), x1 = this.column(x + radius), z0 = this.column(z - radius), z1 = this.column(z + radius);
+    for (let row = z0; row <= z1; row++) {
+      for (let col = x0; col <= x1; col++) {
+        const c = row * side + col, end = c + 2 < start.length ? start[c + 2] : items.length;
+        for (let k = start[c + 1]; k < end; k++) visit(items[k]);
+      }
+    }
+  }
+}
+
+class Horde {
+  constructor(count) {
+    this.count = count;
+    const array = () => new Float32Array(count);
+    Object.assign(this, { x: array(), z: array(), yaw: array(), ox: array(), oz: array(), oyaw: array(), vx: array(), vz: array(), stun: array(), pace: array(), size: array() });
+    this.hash = new SpatialHash(CONFIG.arena, 0.6, count);
+    const random = seeded(7);
+    this.gait = new THREE.InstancedBufferAttribute(array(), 1).setUsage(THREE.DynamicDrawUsage);
+    this.mesh = new THREE.InstancedMesh(Horde.geometry(), this.material(new THREE.MeshStandardMaterial({ ...Materials.coat, color: 0xffffff })), count);
+    this.mesh.geometry.setAttribute("aGait", this.gait);
+    this.mesh.customDepthMaterial = this.material(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })); // the shadow walks too
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+    this.contact = new ContactShadows(count, Q.ao ? 0.3 : 0.55);
+    const tint = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      const angle = random() * Math.PI * 2, distance = 5 + random() * 5.5;
+      this.x[i] = this.ox[i] = Math.cos(angle) * distance;
+      this.z[i] = this.oz[i] = Math.sin(angle) * distance;
+      this.yaw[i] = this.oyaw[i] = random() * Math.PI * 2;
+      this.pace[i] = 0.8 + random() * 0.9;
+      this.size[i] = 0.75 + random() * 0.5;
+      this.gait.array[i] = random() * Math.PI * 2; // own phase: nobody marches in step
+      this.mesh.setColorAt(i, tint.setHSL(0.05 + random() * 0.06, 0.25 + random() * 0.25, 0.5 + random() * 0.35));
+    }
+    scene.add(this.mesh);
+  }
+  static geometry() { // about 30 cm long, one draw call for body, ears, tail and legs
+    const v = (x, y, z) => new THREE.Vector3(x, y, z);
+    const part = (keys, points, limb, options) => {
+      const g = new Loft(profile(keys, 0.12), options).update(points).geometry;
+      const n = g.attributes.position.count, data = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) data.set(limb, i * 2);
+      return g.setAttribute("aLimb", new THREE.BufferAttribute(data, 2));
+    };
+    const parts = [part([[0, 0.05, 0.05], [0.35, 0.08, 0.075], [0.7, 0.055, 0.055], [1, 0.02, 0.02]], [v(0, 0.09, -0.12), v(0, 0.12, -0.02), v(0, 0.12, 0.09), v(0, 0.1, 0.17)], [0, 0], { rings: 14, sides: 12 })];
+    parts.push(part([[0, 0.014, 0.014], [1, 0.005, 0.005]], [v(0, 0.09, -0.1), v(0.02, 0.07, -0.2), v(-0.02, 0.05, -0.3)], [0, 0], { rings: 8, sides: 6 }));
+    for (const side of [-1, 1]) parts.push(part([[0, 0.02, 0.008], [0.5, 0.03, 0.01], [1, 0.012, 0.006]], [v(side * 0.03, 0.14, 0.085), v(side * 0.045, 0.175, 0.075), v(side * 0.055, 0.2, 0.065)], [0, 0], { rings: 6, sides: 8, up: v(0, 0, 1) })); // ears
+    for (const [side, end] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+      parts.push(part([[0, 0.024, 0.024], [1, 0.013, 0.013]], [v(side * 0.045, 0.1, end * 0.06), v(side * 0.06, 0.05, end * 0.065), v(side * 0.06, 0.012, end * 0.065 + 0.012)], [side * end > 0 ? 0 : Math.PI, 1], { rings: 6, sides: 6, up: v(1, 0, 0) }));
+    }
+    return mergeGeometries(parts);
+  }
+  material(material) {
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute float aGait;\nattribute vec2 aLimb;") // aLimb = phase, weight
+        .replace("#include <begin_vertex>", `#include <begin_vertex>
+          float cycle = aGait + aLimb.x;
+          float low = aLimb.y * (1.0 - smoothstep(0.0, 0.1, position.y)); // the hip stays, the foot moves
+          transformed.z -= cos(cycle) * 0.045 * low;
+          transformed.y += max(0.0, sin(cycle)) * 0.03 * low;
+          transformed.y += abs(sin(aGait)) * 0.012 * (1.0 - low);
+          transformed.x += sin(aGait) * 0.02 * smoothstep(0.05, -0.3, position.z); // the tail sways`);
+    };
+    return material;
+  }
+
+  step(dt, hero) {
+    const { x, z, yaw, vx, vz, stun, pace, hash, count } = this;
+    this.ox.set(x); this.oz.set(z); this.oyaw.set(yaw);
+    hash.build(x, z, count);
+    const body = { x: 0, z: 0 };
+    let hits = 0;
+    const reach = 0.62, dashing = hero.dash > 0;
+    for (let i = 0; i < count; i++) {
+      if (stun[i] > 0) {
+        stun[i] -= dt;
+        vx[i] = damp(vx[i], 0, 3, dt); vz[i] = damp(vz[i], 0, 3, dt);
+      } else {
+        const dx = hero.now.x - x[i], dz = hero.now.z - z[i], d = Math.hypot(dx, dz) || 1;
+        const want = d > 1.5 ? 1 : d < 1.1 ? -0.8 : 0; // gather round, keep a distance
+        let ax = (dx / d) * want + (dz / d) * 0.35, az = (dz / d) * want - (dx / d) * 0.35;
+        hash.each(x[i], z[i], 0.4, (j) => {
+          const sx = x[i] - x[j], sz = z[i] - z[j], s = sx * sx + sz * sz;
+          if (j !== i && s < 0.16 && s > 1e-6) { const k = (0.4 - Math.sqrt(s)) * 7; ax += sx * k; az += sz * k; }
+        });
+        const length = Math.max(1, Math.hypot(ax, az));
+        vx[i] = damp(vx[i], (ax / length) * pace[i], 5, dt);
+        vz[i] = damp(vz[i], (az / length) * pace[i], 5, dt);
+        const speed = Math.hypot(vx[i], vz[i]);
+        if (speed > 0.08) yaw[i] += clamp(angleTo(yaw[i], Math.atan2(vx[i], vz[i])) * 8, -6, 6) * dt;
+      }
+      body.x = x[i] + vx[i] * dt; body.z = z[i] + vz[i] * dt;
+      pushOut(body, 0.14);
+      x[i] = body.x; z[i] = body.z;
+      this.gait.array[i] += Math.hypot(vx[i], vz[i]) * dt * 26;
+    }
+    // Only creatures near the player are tested against it.
+    hash.each(hero.now.x, hero.now.z, reach, (i) => {
+      const dx = x[i] - hero.now.x, dz = z[i] - hero.now.z, d = Math.hypot(dx, dz);
+      if (d > reach || d < 1e-5) return;
+      if (dashing && stun[i] <= 0) {
+        const push = 4 + 5 * hero.power;
+        vx[i] = (dx / d) * push + hero.vx * 0.5; vz[i] = (dz / d) * push + hero.vz * 0.5;
+        stun[i] = 0.7; hits++;
+      } else { x[i] += (dx / d) * (reach - d) * 0.3; z[i] += (dz / d) * (reach - d) * 0.3; }
+    });
+    if (hits) Feel.impact(hero.now.x, hero.now.z, hero.vx, hero.vz, clamp(0.25 + hero.power * 0.45 + hits * 0.05, 0, 1));
+  }
+  pose(alpha) {
+    const { mesh, x, z, yaw, ox, oz, oyaw, size } = this, m = Horde.matrix, scale = Horde.scale;
+    for (let i = 0; i < this.count; i++) {
+      const px = ox[i] + (x[i] - ox[i]) * alpha, pz = oz[i] + (z[i] - oz[i]) * alpha, turn = oyaw[i] + (yaw[i] - oyaw[i]) * alpha;
+      m.makeRotationY(turn).scale(scale.setScalar(size[i])).setPosition(px, 0.035, pz);
+      mesh.setMatrixAt(i, m);
+      this.contact.set(i, px, pz, 0.26 * size[i], 0.42 * size[i], turn);
+    }
+    mesh.instanceMatrix.needsUpdate = this.gait.needsUpdate = true;
+  }
+  nearest(position, radius) {
+    let best = null, distance = radius;
+    this.hash.each(position.x, position.z, radius, (i) => {
+      const d = Math.hypot(this.x[i] - position.x, this.z[i] - position.z);
+      if (d < distance) { distance = d; best = i; }
+    });
+    return best === null ? null : { x: this.x[best], z: this.z[best] };
+  }
+}
+Horde.matrix = new THREE.Matrix4(); Horde.scale = new THREE.Vector3();
+
+// ===== Feel, PostFX & HUD =====
+/** Impact response in one place: hitstop, shake, particles and sound share one 0..1 power. */
+const Feel = (() => {
+  const COUNT = 320, position = new Float32Array(COUNT * 3), velocity = new Float32Array(COUNT * 3), life = new Float32Array(COUNT);
+  position.fill(-50);
+  const c = document.createElement("canvas");
+  c.width = c.height = 32;
+  const g = c.getContext("2d"), soft = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  soft.addColorStop(0, "rgba(255,255,255,.9)"); soft.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = soft; g.fillRect(0, 0, 32, 32);
+  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(position, 3).setUsage(THREE.DynamicDrawUsage));
+  const dust = new THREE.Points(geometry, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), color: 0xb59a78, size: 0.16, transparent: true, opacity: 0.45, depthWrite: false }));
+  dust.frustumCulled = false;
+  scene.add(dust);
+  const random = seeded(21);
+  let cursor = 0, trauma = 0, freeze = 0, rested = 1;
+  function emit(x, y, z, dx, dz, amount, speed) { // a cone along the direction of the hit
+    for (let i = 0; i < amount; i++) {
+      const n = cursor++ % COUNT, spread = (random() - 0.5) * 1.6, power = speed * (0.4 + random() * 0.8);
+      position.set([x, y + random() * 0.1, z], n * 3);
+      velocity.set([(dx * Math.cos(spread) - dz * Math.sin(spread)) * power, 0.6 + random() * speed * 0.45, (dz * Math.cos(spread) + dx * Math.sin(spread)) * power], n * 3);
+      life[n] = 0.35 + random() * 0.45;
+    }
+  }
+  return {
+    impact(x, z, dx, dz, power) {
+      const length = Math.hypot(dx, dz) || 1;
+      emit(x, 0.15, z, dx / length, dz / length, Math.round(12 + 40 * power), 2 + 4 * power);
+      AudioEngine.impact(power);
+      if (CONFIG.calm) return;
+      trauma = Math.min(1, trauma + 0.2 + power * 0.5);
+      if (power > 0.5 && rested > 0.6) { freeze = 0.04 + 0.05 * power; rested = 0; } // heavy hits only, never chained
+    },
+    footstep(hero, leg) {
+      AudioEngine.step();
+      const s = Math.sin(hero.now.yaw), k = Math.cos(hero.now.yaw), fx = leg.foot.x, fz = leg.foot.z;
+      if (hero.speed > 2) emit(hero.now.x + fx * k + fz * s, 0.03, hero.now.z - fx * s + fz * k, -s, -k, 2, 0.8);
+    },
+    /** Time left for the simulation after hitstop. The camera and particles keep moving. */
+    simulationTime(dt) { const stopped = Math.min(freeze, dt); freeze -= stopped; return dt - stopped; },
+    update(dt) {
+      trauma = Math.max(0, trauma - dt * 1.7);
+      rested += dt;
+      for (let i = 0; i < COUNT; i++) {
+        if (life[i] <= 0) continue;
+        life[i] -= dt;
+        velocity[i * 3 + 1] -= 5 * dt;
+        for (let k = 0; k < 3; k++) position[i * 3 + k] += velocity[i * 3 + k] * dt;
+        if (position[i * 3 + 1] < 0.03) { position[i * 3 + 1] = 0.03; velocity[i * 3] *= 0.8; velocity[i * 3 + 2] *= 0.8; }
+        if (life[i] <= 0) position[i * 3 + 1] = -50;
+      }
+      geometry.attributes.position.needsUpdate = true;
+    },
+    shake: () => trauma * trauma,
+  };
+})();
+
+const CameraRig = (() => {
+  const focus = new THREE.Vector3(0, 0.7, 3), aim = new THREE.Vector3(), offset = new THREE.Vector3(), ray = new THREE.Ray(), hit = new THREE.Vector3();
+  let distance = 4.2, lift = 0;
+  function clearance(pitch, yaw) { // free length of the boom at this pitch
+    offset.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    ray.set(focus, offset);
+    let free = 4.2;
+    for (const wall of Environment.walls) if (ray.intersectBox(wall, hit)) free = Math.min(free, hit.distanceTo(focus) - 0.25);
+    return free;
+  }
+  return {
+    update(hero, dt, time) {
+      const p = hero.root.position, { yaw, pitch } = Input.look;
+      aim.set(p.x + hero.vx * 0.16, 0.7, p.z + hero.vz * 0.16); // a small lead shows where you are going
+      for (const k of ["x", "y", "z"]) focus[k] = damp(focus[k], aim[k], 7, dt);
+      let rise = 0; // against a wall, look from above instead of entering the player
+      while (rise < 0.9 && clearance(Math.min(1.4, pitch + rise), yaw) < 1.8) rise += 0.15;
+      lift = damp(lift, rise, 6, dt);
+      const free = Math.max(0.2, clearance(Math.min(1.4, pitch + lift), yaw));
+      distance = free < distance ? free : damp(distance, free, 3, dt); // in at once, out slowly
+      camera.position.copy(focus).addScaledVector(offset, distance);
+      const s = Feel.shake();
+      camera.position.x += Math.sin(time * 71) * 0.09 * s;
+      camera.position.y += Math.sin(time * 83 + 1) * 0.07 * s;
+      camera.lookAt(focus);
+      camera.rotateZ(Math.sin(time * 67 + 2) * 0.025 * s);
+    },
+  };
+})();
+
+const PostFX = (() => {
+  // Both composer targets share one depth texture. GTAO reads it instead of drawing the
+  // scene again with an override material, which would ignore fur discard and vertex animation.
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  const composer = new EffectComposer(renderer, target);
+  const depth = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+  composer.renderTarget1.depthTexture = composer.renderTarget2.depthTexture = depth;
+  composer.addPass(new RenderPass(scene, camera));
+  let ao = null;
+  if (Q.ao) {
+    ao = new GTAOPass(scene, camera, 1, 1);
+    ao.setGBuffer(depth); // normals are rebuilt from depth
+    ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 0.6, scale: 1.2, samples: CONFIG.tier === "ULTRA" ? 16 : 10 });
+    composer.addPass(ao);
+  }
+  if (Q.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.5, 1.05)); // HDR highlights only
+  composer.addPass(new OutputPass()); // the only tone mapping and sRGB conversion
+  function resize() {
+    const width = innerWidth, height = innerHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio));
+    renderer.setSize(width, height, false);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(width, height);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  }
+  addEventListener("resize", resize);
+  resize();
+  return composer;
+})();
+
+const HUD = (() => {
+  const stats = document.getElementById("stats"), quality = document.getElementById("quality"), mute = document.getElementById("mute");
+  for (const name of Object.keys(QUALITY)) quality.add(new Option(name, name, false, name === CONFIG.tier));
+  quality.addEventListener("change", () => { // a reload rebuilds shaders, textures and targets cleanly
+    const url = new URL(location.href);
+    url.searchParams.set("quality", quality.value);
+    location.replace(url);
+  });
+  mute.addEventListener("click", () => mute.setAttribute("aria-pressed", String(AudioEngine.toggleMute())));
+  let frames = 0, since = performance.now();
+  return {
+    update(instances) { // real time, not the clamped dt, or a slow page would look faster than it is
+      frames++;
+      const elapsed = (performance.now() - since) / 1000;
+      if (elapsed < 0.5) return;
+      stats.value = `${Math.round(frames / elapsed)} FPS | ${renderer.info.render.calls} draw calls | ${instances} instances`;
+      frames = 0;
+      since = performance.now();
+    },
+  };
+})();
+
+// ===== MainLoop =====
+const hero = new Creature();
+const horde = new Horde(Q.horde);
+const timer = new THREE.Timer();
+timer.connect(document);
+let debt = 0;
+
+function frame(now) {
+  timer.update(now);
+  const dt = Math.min(timer.getDelta(), 0.1), time = timer.getElapsed();
+  debt += Feel.simulationTime(dt);
+  for (let steps = 0; debt >= CONFIG.step; steps++) {
+    if (steps === 5) { debt %= CONFIG.step; break; } // after a stall, drop the backlog
+    hero.step(CONFIG.step);
+    horde.step(CONFIG.step, hero);
+    debt -= CONFIG.step;
+  }
+  const alpha = debt / CONFIG.step;
+  hero.pose(alpha, time, dt, horde.nearest(hero.now, 2.4));
+  horde.pose(alpha);
+  Feel.update(dt);
+  CameraRig.update(hero, dt, time);
+  renderer.info.reset();
+  PostFX.render(dt);
+  HUD.update(horde.count);
+}
+renderer.setAnimationLoop(frame);
+</script>
+</body>
+</html>

@@ -49,7 +49,9 @@ flowchart TD
 3. **Map State Machines**:
    * Define all allowable states (e.g., `Draft`, `Pending`, `Active`, `Archived`, `Failed`).
    * Explicitly document valid transitions: `State_A → Event → State_B`.
-   * Enforce fail-safe behavior for invalid transition attempts.
+   * Write the full transition table: one row per state and event, allowed or refused, including terminal states and what each state permits (edit, pay, send, delete). A blank cell is a question for the owner, not a default.
+   * Name the exceptions explicitly (for example, an expired quote the customer accepted in time may still be approved) and which transitions are final.
+   * Enforce fail-safe behavior for invalid transition attempts: the server refuses them, the interface hides or disables them and says what to do instead, and the acceptance criteria include a test for each refused transition (`hardening-baseline` SEC-00.5).
 4. **Define Error Taxonomy**:
    * Classify client errors (4xx / bad input / domain rule violation) vs. system errors (5xx / infrastructure failure).
    * Standardize error response structure (e.g., `code`, `message`, `details`, `timestamp`).
@@ -89,6 +91,7 @@ flowchart TD
 
 - **Vague Interfaces**: Defining endpoints or methods with untyped payload parameters without schema constraints.
 - **Undocumented Errors**: Leaving error conditions to "runtime discovery" instead of explicitly cataloging status codes and error codes.
+- **States Without Transitions**: Listing the states of a record and leaving which changes are allowed to whoever implements it.
 - **Hidden Invariants**: Relying on unwritten assumptions rather than formal invariants.
 - **Premature Code Writing**: Writing business logic before agreeing on interface contracts.
 
