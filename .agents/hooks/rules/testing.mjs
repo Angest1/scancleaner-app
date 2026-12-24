@@ -1,5 +1,17 @@
 import { isTestFile, scanLines } from './helpers.mjs';
 
+// `).rejects.x()` or `.rejects.x()` on its own line continues a statement: its `await` is on the opening line.
+function statementOpener(lines, index) {
+  const indentOf = (line) => line.length - line.trimStart().length;
+  if (!/^\s*[)\]}.]/.test(lines[index])) return '';
+  const indent = indentOf(lines[index]);
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (!lines[i].trim() || indentOf(lines[i]) > indent || /^\s*[)\]}.]/.test(lines[i])) continue;
+    return ` ${lines[i]}`;
+  }
+  return '';
+}
+
 export const rules = [
   {
     id: 'tst-no-focused-tests',
@@ -74,7 +86,7 @@ export const rules = [
           message: 'Promise assertion (.resolves/.rejects) is neither awaited nor returned.',
           fix: 'Prefix the assertion with await or return it from the test.',
         },
-        { filter: (line) => !/\b(?:await|return)\b/.test(line) },
+        { filter: (line, i, { lines }) => !/\b(?:await|return)\b/.test(line + statementOpener(lines, i)) },
       );
     },
   },

@@ -18,6 +18,7 @@ import {
   normalizePath,
   resolveDomains,
 } from './lib/matcher.mjs';
+import { errorsToReportOnStop } from './lib/stop-gate.mjs';
 import { getAllStaticRuleIds, getRulesByModules } from './rules/index.mjs';
 
 function parseArgs(argv) {
@@ -195,7 +196,23 @@ function main() {
     process.exit(res.errors > 0 ? 1 : 0);
   }
 
-  const lines = res.findings.map(
+  const isStop = opts.hook && payload.hook_event_name === 'Stop';
+  let findings = res.findings;
+  if (isStop) {
+    const errors = findings.filter((f) => f.effectiveSeverity === 'error');
+    const fresh = errorsToReportOnStop(projectRoot, payload, errors);
+    if (fresh.length === 0) {
+      // systemMessage reaches the user only: it does not cost the model another turn
+      if (errors.length > 0) {
+        const systemMessage = `audit-rules: ${errors.length} error(s) still open in uncommitted files. The pre-commit hook will block them. Details: node .agents/hooks/audit-rules.mjs --changed`;
+        process.stdout.write(JSON.stringify({ systemMessage }) + '\n');
+      }
+      process.exit(0);
+    }
+    findings = findings.filter((f) => f.effectiveSeverity !== 'error' || fresh.includes(f));
+  }
+
+  const lines = findings.map(
     (f) => `${f.file}:${f.line} [${f.ruleId}] (${f.effectiveSeverity}) [${f.source}]: ${f.message} -> Fix: ${f.fix}`,
   );
   const domainSummary = Object.entries(res.byDomain)
@@ -204,6 +221,12 @@ function main() {
   lines.push(
     `Audit summary: files=${res.filesScanned} errors=${res.errors} warnings=${res.warns}${domainSummary ? ` | domains: ${domainSummary}` : ''}`,
   );
+
+  if (isStop) {
+    lines.push(
+      'Reported once per session. Fix the errors your changes caused. For a false positive in your own code add "agent-lint-ignore <rule-id>: <reason>". Leave errors that were there before you: mention them to the user in one line and end the turn.',
+    );
+  }
 
   if (opts.hook && res.errors > 0) {
     emitBlock(detectHarness(payload), lines.join('\n'));

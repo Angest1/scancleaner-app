@@ -4,6 +4,12 @@ const SECRET_RE =
   /\b(?:AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|sk_live_[0-9A-Za-z]{16,}|rk_live_[0-9A-Za-z]{16,}|APP_USR-[0-9A-Za-z-]{20,}|EAA[0-9A-Za-z]{30,}|sk-(?:proj|svcacct|admin)-[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{40,}|xox[baprs]-[0-9A-Za-z-]{10,}|sk-ant-[0-9A-Za-z_-]{20,})\b|-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----|(?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/[^:/\s@]+:[^@\s]{3,}@/;
 const PLACEHOLDER_RE = /your[_-]?(?:key|token|secret|password)|changeme|placeholder|example\.com|xxxx|\$\{|process\.env/i;
 
+const SQL_INTERPOLATION_RE = /`\s*(?:SELECT|INSERT|UPDATE|DELETE)\b[^`]*\$\{[^}]+\}/i;
+// Tags that send every ${value} as a bound parameter: Drizzle, postgres.js, Kysely, Slonik, Prisma.
+const BINDING_SQL_TAG_RE = /(?<![\w$])(?:sql|\$queryRaw|\$executeRaw)(?:<[^`()]*>)?`[^`]*`?/g;
+// Escape hatches that put raw text back into a tagged query.
+const RAW_SQL_RE = /\b(?:raw|unsafe)\s*\(/;
+
 export const rules = [
   {
     id: 'sec-no-hardcoded-secrets',
@@ -114,7 +120,7 @@ export const rules = [
       if (!/\.(?:[cm]?[jt]sx?|py|php|go|rb)$/.test(ctx.relPath)) return [];
       return scanLines(
         ctx,
-        /`\s*(?:SELECT|INSERT|UPDATE|DELETE)\b[^`]*\$\{[^}]+\}/i,
+        SQL_INTERPOLATION_RE,
         {
           id: 'sec-no-sql-string-interpolation',
           severity: 'error',
@@ -122,6 +128,7 @@ export const rules = [
           message: 'SQL query constructed via template string interpolation (SQL injection risk).',
           fix: 'Use parameterized queries / prepared statements ($1, ?, or ORM bindings).',
         },
+        { filter: (line) => RAW_SQL_RE.test(line) || SQL_INTERPOLATION_RE.test(line.replace(BINDING_SQL_TAG_RE, '')) },
       );
     },
   },
