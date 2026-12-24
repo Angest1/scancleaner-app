@@ -45,6 +45,7 @@ Rests, binds and key follow the same straight line, so the change can be a tween
 - **Fill the gaps between layers.** From near, each hair looks like a pile of scales. Let each pixel use a random height between its layer and the one below, with noise that changes every frame, and let TAA average it.
 - **Hair direction** comes from the baked map (tangent space), plus some gravity, plus a small random turn per lock. Stretch the hair cells along it. Without locks the coat looks like carpet; with thick locks on the face it looks like plush.
 - **Length** comes from the same map. Fade it to zero at nose, lids, pads and lips. Keep hair on the face and paws shorter, finer and flatter than on the body.
+- **Closed lips.** Hair at full length crosses the seam as pale crumbs, and no hair at all leaves a grey line. Find the vertices of both lips by their distance at rest and their movement in the `jaw_open` shape, write the length into the vertex colour, and leave about a third of the hair on the closed part (0.35 worked; 0.6 left crumbs and 0.15 showed the line).
 - **Darken the roots by the colour of the hair.** The same factor for all turns white fur grey and noisy. Take one albedo sample per hair, near its root, or the markings wash out.
 - **Hairs thinner than a pixel** must merge into thicker ones as the camera moves away, like mip levels, or the coat turns to moire. Also drop layers with distance.
 - **Accessories.** Pass the plane of a strap to the shader in the space of its bone, and limit the height of the hair there.
@@ -56,6 +57,7 @@ Measured at 1920x1080 for the whole scene: 14 layers took 7 to 7.6 ms with the b
 - Two layers in one shader: an iris displaced by refraction through the cornea, with roughness 0.55 and no specular, and `CLEARCOAT = 1.0` with `CLEARCOAT_ROUGHNESS` 0.02 as the wet surface.
 - One highlight. If the sky already gives one, leave the sun out of the specular in `light()`.
 - The pupil sets the mood: a thin slit looks hostile and a wider one looks calm. Drive it with the light level and with slow changes of attention.
+- For a doll-like character, paint the catchlights in the shader instead: a large one and a small one opposite. The light then does not decide whether the eyes look alive. Compare their size on the imported model: a mesh exported without tangents gave catchlights about 15 % smaller than the preview.
 - A thick dark band under the upper lid reads as anger. Lighten it before touching the mesh.
 
 ## 5. Motion
@@ -66,6 +68,11 @@ Measured at 1920x1080 for the whole scene: 14 layers took 7 to 7.6 ms with the b
 - Two-bone IK keeps the feet in place while the body moves. Measure the drift of the sole vertices, not of the bones: 0.03 mm in one minute of idle and 0.2 mm in the crouch.
 - `blink` needs its factor per growth stage (see `procedural-game-pipeline`).
 
-## 6. Measuring
+## 6. Importing variants
+
+- A GLB with embedded textures makes Godot write a copy of each one beside it. For a variant that uses the maps of another character, set `gltf/embedded_image_handling=0` in its `.import`.
+- Load previews through the same resource class as the game. A preview that read its own JSON ignored malformed iris colours without a warning; they would have changed the approved eyes when they reached the `.tres`. `Color` in a `.tres` needs its four components.
+
+## 7. Measuring
 
 Read the GPU time with `viewport_set_measure_render_time`, with vsync off, and print the median together with the minimum. If they differ, something else is using the GPU: an open browser raised the median two to four times. TAA hides faults in still images, so judge ghosting while the camera orbits fast.

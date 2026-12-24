@@ -36,6 +36,10 @@ Go in this order and stop at the first level that fails. A later level cannot re
 5. **Markings.** Position first, colour second, edge softness third.
 6. **Face.** Eye size, spacing and direction decide whether it looks alive. Judge it from the front, at three quarters and from the side, with textures, beside photographs.
 
+For a revision, use one board: rows are front, three quarters and profile; columns are reference, current and proposal. Take the last two from the engine with the same camera, light and pose. Crop the reference to the same framing. Then add a close-up of each changed region, for old and new. Ask of each region whether the current version was better there, and say so to the user instead of waiting for them to find it.
+
+Name the columns with neutral words. A viewer that switches between the versions with keys helps the user more than extra images.
+
 Reference drawings are not orthographic and views disagree with each other. A difference that also exists between two references is not an error.
 
 ## Record
@@ -50,5 +54,7 @@ Reference drawings are not orthographic and views disagree with each other. A di
 `Decision` is one of: fixed in pass N, accepted by the user, deferred to a milestone. "Minor" is not a decision.
 
 ## Approval
+
+An approval covers the version that was shown, not the next one. A fault found after approval goes through the same loop on a copy: cause, correction, board, new approval. Back up the approved files before replacing them.
 
 Show the user the images with their paths, the measured ratios, and the open differences in plain words. Ask one question: approve, correct, or change direction. Record the answer with its date. Silence or a new request about something else is not approval.

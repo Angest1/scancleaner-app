@@ -54,6 +54,10 @@ A new 3D game with generated assets, a new character or prop generator (`tools/b
 | GAM-05.16 | When references disagree, or a written size does not match the drawing, both are measured and the decision is recorded in the contract before modelling | M |
 | GAM-05.17 | One milestone is open at a time, with its executor, model and effort recorded. Its exit is verified by someone other than the executor | M |
 | GAM-05.18 | The pipeline names one engine skill as the owner of rendering rules and links to its controls instead of copying them | M |
+| GAM-05.19 | The contract states the art direction of the characters in the user's words, realism or charm, before the face is modelled. When a review calls the result ugly or strange, that line is checked before any number | H |
+| GAM-05.20 | A revision of an existing asset is reviewed on one board, reference, current and proposal, with the same camera, light and pose. Every region is compared with the current version, also the ones nobody meant to change, and what got worse is reported | H |
+| GAM-05.21 | Approval images come from the exported file, through the engine's own import and with the production resources. After promotion the same views are taken again from the final path | H |
+| GAM-05.22 | Each input of a generator is versioned or can be written again by a named command. A step that paints over earlier output takes the clean input and refuses its own result | H |
 
 Skill index:
 
@@ -96,6 +100,8 @@ Existing game: write the contract from what the files contain today, add `--rend
 - [ ] The measured proportions of render and reference are in the report, side by side.
 - [ ] The user's approval is recorded with its date and the images it refers to.
 - [ ] `docs/ASSET_ISSUES.md` lists every known difference.
+- [ ] A revision has its board of reference, current and proposal, with the regions that improved and the ones that got worse.
+- [ ] The views taken from the final path match the approved ones.
 
 ## Anti-Patterns & Traps
 
@@ -108,6 +114,9 @@ Existing game: write the contract from what the files contain today, add `--rend
 - Remeshing after shape keys or weights exist. The vertex order changes and everything bound to it breaks.
 - Two agents that share one scratch folder. They overwrite each other's helper scripts: give each its own.
 - Judging albedo from a lit render only. Look at the map as well.
+- Chasing realism on a face that should be charming. Correct proportions did not stop a user from calling it ugly and strange.
+- Checking only the feature you changed. A new smile was reviewed as a smile, and nobody saw that it had sunk the muzzle.
+- Starting the final builds before the last view was looked at. The profile showed a fault, and both builds had to start again.
 - Promising photorealism from code as a fact. State it as a goal, show the render, record the gap.
 
 ## Remediation Prompt

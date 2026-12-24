@@ -69,6 +69,22 @@ Sex, breed or age can be a deformation of the frozen mesh: same vertex order, UV
 - Give each variant its own joints file, and make the contract check require it.
 - When you merge vertices of an exported file, compare them in every shape key. Closed lips share positions at rest and would be welded.
 
+### Doll-like faces
+
+When the direction is charm, keep the anatomy of the species and move few things. These values were approved by a user on a cat, as fractions of the head width:
+
+| Feature | Rejected as ugly | Approved |
+|---|---|---|
+| Distance between eye centres | 0.35 | 0.41 (the concept had 0.42) |
+| Eye opening, width by height | narrow | 0.20 x 0.17; a calmer male 0.18 x 0.14 |
+| Nose width | larger | 0.13 to 0.15 |
+
+- Add a larger iris, two painted catchlights, rounded ear tips, a pale ear lining that also shows in profile, and clean markings with a pale ring round the eye.
+- Keep the muzzle full. It needs two round pads that hang over the lip, a groove under the nose, and a chin below and slightly behind them. Moving the nose back and the chin forward to shorten the face flattens the pads, and the mouth looks sunken.
+- A smile belongs to the far ends of the mouth. Raising the corners 2.4 mm in a narrow area beside the pads pinched them from below and left two notches. A wide, weak lift (1.3 mm here), away from the pads, reads as a smile.
+- Measure relief as well as proportions: how far forward the skin is, by height, at the midline and through each pad, for the old and the new version. The front view hides a flat muzzle; three quarters and profile show it.
+- Large deformations belong to wide areas. When a stroke moves the skin by more than a third of its own radius, look for a pinch beside it.
+
 ## 6. Rigid accessories
 
 - Hang the accessory from the bone that dominates the skin under it, not from the one with the expected name. For a collar that was the second neck bone; the first cut 5 mm into the neck when the head turned.
@@ -98,6 +114,12 @@ Write a bake script of its own: albedo, occlusion-roughness-metal, normal, and f
 
 A bake proves the markings, not the fur: without shells or cards the outline stays smooth and the animal looks like a painted figure. Tell the user that before asking for approval. The opposite is also true: fur does not repair a wrong eye or skull.
 
+### Repainting one region
+
+A new face does not need a new bake. Paint the head again over the baked maps, in the neutral pose, so the same maps fit every variant. Keep the clean baked maps where they cannot be lost: they are the input, and maps already painted cannot be used twice. A preview folder outside version control is not a safe place for them.
+
 ## 9. Speed
+
+Cache the neutral mesh and rebuild only the face deformation. That made one attempt take 10 to 40 s. Run the official builds once, after the front, three-quarter and profile views and the open mouth have passed.
 
 Work with 512 px previews and an untextured clay material, and rebuild only what changed. A full build with all previews took 73 s, and a single view takes 2 to 3 s. Run one Blender process at a time on a machine with little free memory.
