@@ -40,6 +40,7 @@ Defining or revising the test strategy; configuring CI, reports or coverage; pre
 | TST-02.18 | When the source of truth is a spreadsheet whose formula cells carry no cached values, expected values come from an independent reproduction of the sheet (a script that does not share code with production) and are frozen as literals in the test, with the script kept beside the test data | H |
 | TST-02.19 | Detectors the product ships (scanner rules, linters, classifiers, keyword lists) are run against the product's own pages and against the benign wording common in their domain (for example consent text such as "I accept the processing of my data" for a health-data rule) before release. A false positive found this way is fixed with a new rule code that deprecates the old one, documented first, never by editing the published rule in place | H |
 | TST-02.20 | Visual review uses sample data that fills tables, long names, large amounts and every state; an empty database hides layout defects | M |
+| TST-02.21 | Smoothness is measured per section, not as one average: frames per second, 95th percentile and the worst single pause, with the machine idle (no build running). It is measured with an empty browser profile (first visit) and again with the same profile (return visit), and the report gives both and says whether a real phone was used | M |
 
 Review checklist for tests (use in code review):
 
@@ -70,6 +71,8 @@ Reproducibility: pin runtime and dependency versions with lockfiles, print versi
 Flaky registry (`docs/testing/flaky-registry.md`): table of test, first seen, failure rate, suspected cause, issue link, owner, deadline, status; quarantined tests run in a separate non-blocking job that still reports, with the quarantine size on the release report.
 
 Waivers (`docs/testing/waivers.md`): id, what is waived, why, risk owner, expiry, compensating control; a CI check fails when a waiver is expired.
+
+Scroll smoothness: scroll the page once in about 11 s, record `requestAnimationFrame` gaps by section, then scroll again. Pauses only in the first pass are one-time costs (shader or raster set-up, image decoding); pauses in both are real work per frame. To find the cause, repeat with one kind of style or script removed at a time, at least three runs each, because single runs vary a lot. Hiding a canvas does not stop its script: block the file.
 
 Templates: `.agents/templates/test-strategy.md` and `.agents/templates/test-evidence-report.md`.
 

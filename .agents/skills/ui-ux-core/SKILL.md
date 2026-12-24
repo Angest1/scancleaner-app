@@ -47,6 +47,7 @@ Every UI task: forms, buttons, interactive icons, theme toggles, images/media, h
 | DSN-01.25 | Landing rhythm: `96-120px` between sections on desktop and `56-64px` on mobile, from one variable; a decorative band never adds empty height on top of it | M |
 | DSN-01.26 | A featured card, with its heading and controls, fits in one screen at `1366x650` under the header | M |
 | DSN-01.27 | Admin views use the available width: figures share one row when they fit, forms and results sit side by side, and every view uses the same cards and tabs | M |
+| DSN-01.28 | Real proof near the first action: the first screen shows real published work or clients (logos linked to the portfolio), read from the same source as the portfolio, never invented and never covered by floating buttons. Logos of different shapes keep their proportion and stay legible in both themes, on a light plate if needed | M |
 
 ## Detection
 
@@ -87,7 +88,7 @@ Every UI task: forms, buttons, interactive icons, theme toggles, images/media, h
 
 ## Verification
 
-- **Pre-Delivery Self-Audit (Mandatory)**: before marking any screen or component complete, audit your own code against `DSN-01.1` through `DSN-01.27` (plus `ui-motion-ergonomics` and `ui-anti-slop-audit`) and fix every violation without waiting for user feedback.
+- **Pre-Delivery Self-Audit (Mandatory)**: before marking any screen or component complete, audit your own code against `DSN-01.1` through `DSN-01.28` (plus `ui-motion-ergonomics` and `ui-anti-slop-audit`) and fix every violation without waiting for user feedback.
 - Verify keyboard-only form submission (`Tab` through fields, `Enter` to submit, double-Enter / double-click blocked).
 - Verify `CLS = 0` on image load, zero theme flash on hard reload, and `44x44px` hit areas in rendered DOM.
 

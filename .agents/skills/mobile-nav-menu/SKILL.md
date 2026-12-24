@@ -38,6 +38,7 @@ A site or app has a header navigation that collapses below a breakpoint (default
 | DSN-04.14 | `prefers-reduced-motion: reduce` removes the slide, scale and stagger (instant state change or a short fade) | H |
 | DSN-04.15 | Without JavaScript every link stays reachable: the toggle stays `hidden` and the panel renders as a static list; the script reveals the toggle and enables the collapsed mode | H |
 | DSN-04.16 | No framework or third-party library is required; the module has no inline `<script>` or `style=""` attributes so it runs under a strict CSP (`script-src 'self'`, `style-src 'self'`) | M |
+| DSN-04.17 | On mobile, site settings (theme, language) live inside the menu as a labeled group, not as extra icons in the header. The theme group is a row of buttons (light, dark, system) with `aria-pressed`, drives the same state as the desktop control, and is hidden without JavaScript | M |
 
 ## Detection
 
@@ -49,6 +50,7 @@ A site or app has a header navigation that collapses below a breakpoint (default
 6. Click a same-page anchor in the menu: the target heading must be visible below the sticky header (DSN-04.10).
 7. Emulate `prefers-reduced-motion: reduce` and disable JavaScript; repeat (DSN-04.14, DSN-04.15).
 8. `rg -n "transition: all|style=\"|<script>" <menu files>` must find nothing (DSN-04.16).
+9. At 390 px the header shows only the brand, the main action and the toggle; change the theme from the menu and check that the desktop control agrees (DSN-04.17).
 
 ## Fix Recipes
 

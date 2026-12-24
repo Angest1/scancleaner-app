@@ -47,7 +47,10 @@ Any component or screen with transitions, keyframe animations, dropdowns, popove
 | DSN-02.23 | Connected parts share geometry: guides, connectors and labels derive from the same variables as the shape they point to, meet the center of its edge, and sit behind it; orbits and decorative lines never cross icons or text | M |
 | DSN-02.24 | Anchor links move too: a near target scrolls smoothly; a far one, or one across a pinned scene, uses a short crossfade (`300-400ms`) instead of a jump or a long ride. Focus goes to the target, the back button behaves the same, and reduced motion jumps directly | H |
 | DSN-02.25 | With a pinned scene at the top, the header stays transparent until the scene ends and gains its surface on the first normal section | M |
-| DSN-02.26 | Live backgrounds (canvas, WebGL, video) never cost the first load: a CSS version with the same composition paints first; the drawing starts after `load`, compiles without blocking, and fades in. It runs at `30fps` at rest, pauses off screen and in hidden tabs, lowers its resolution when frames drop, and stays still with reduced motion or data saving | H |
+| DSN-02.26 | Live backgrounds (canvas, WebGL, video) never cost the first load: a CSS version with the same composition paints first; the drawing starts after `load`, compiles without blocking, and fades in. It targets `60fps` (on faster screens, every other frame is enough), pauses off screen and in hidden tabs, lowers its resolution when frames drop, and stays still with reduced motion or data saving | H |
+| DSN-02.27 | Scroll drives only scenes that tell a story step by step. A demo or decorative effect (a scan beam, a glow, waves) runs as a loop while visible, with a rest between turns, and pauses off screen | M |
+| DSN-02.28 | Large line art that never stops moving is drawn by the GPU (one WebGL fragment shader), not with animated SVG strokes under a mask or a 2D canvas: both can freeze the page on arrival. A still SVG with the same curves stays for reduced motion, no WebGL and no JavaScript | M |
+| DSN-02.29 | Each theme or scene has its own small shader program. The first screen compiles only what it shows; costly extras arrive later with a fade, and the other theme compiles when the pointer or focus reaches the theme control | M |
 
 ## Detection
 
@@ -62,20 +65,24 @@ Any component or screen with transitions, keyframe animations, dropdowns, popove
 - **Popover origin & scale**: set `transform-origin` to the trigger direction and animate `from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); }` in `~200-250ms ease-out`, with exit at `~150ms ease-in`.
 - **Stagger cap**: compute `delay = Math.min(index, 7) * 35` ms so rows beyond index 7 appear together without delaying interaction.
 - **Icon crossfade with blur**: layer outgoing and incoming icons in the same `relative` box; animate outgoing `opacity: 1 -> 0, filter: blur(0 -> 3px), scale(1 -> 0.9)` and incoming `opacity: 0 -> 1, filter: blur(3px -> 0), scale(0.9 -> 1)` over `150-180ms`.
+- **Two themes, two programs**: share the geometry code as a string, draw the night program opaque and the day program over it with `blendFunc(SRC_ALPHA, ONE_MINUS_SRC_ALPHA)` during the change. Start the change only when the other program is ready, and start from the program that did load if the theme changed meanwhile.
+- **Noise without seams**: rotate each octave of value noise; unrotated octaves show the grid as straight lines.
 - **Shader start-up**: use `KHR_parallel_shader_compile` and poll `COMPLETION_STATUS_KHR`; asking for the link status early freezes the page for more than a second on Windows. Render at up to 2x and cap total pixels.
 - **Reduced motion**: wrap spatial keyframes/transitions with `@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }` or provide explicit opacity-only fallbacks.
 
 ## Verification
 
-- **Pre-Delivery Self-Audit (Mandatory)**: before marking any UI task complete, audit all motion, micro-interactions, and ergonomic flows against `DSN-02.1` through `DSN-02.26` (plus `ui-ux-core` and `ui-anti-slop-audit`) and fix any violations immediately.
+- **Pre-Delivery Self-Audit (Mandatory)**: before marking any UI task complete, audit all motion, micro-interactions, and ergonomic flows against `DSN-02.1` through `DSN-02.29` (plus `ui-ux-core` and `ui-anti-slop-audit`) and fix any violations immediately.
 - Test with OS/browser `prefers-reduced-motion: reduce` enabled: all information and state changes remain clear without spatial movement.
-- Verify 60fps compositor-only animations (`transform`, `opacity`) and `< 400ms` visual response on every action.
+- Verify 60fps compositor-only animations (`transform`, `opacity`) and `< 400ms` visual response on every action. Measure it as `TST-02.21` says.
+- Force `WEBGL_lose_context` and restore it, and change the theme while the scene is still loading: no errors, and the right scene comes back.
 
 ## Anti-Patterns & Traps
 
 - Animating `height: auto` or `margin-top` for accordions/dropdowns instead of `transform` or grid/clip-path compositor techniques.
 - Bouncy spring physics on everyday navigation tabs, switches, or dropdown menus.
 - Staggering 50 table rows at `50ms` each (`2.5s` wait before the bottom of the list appears).
+- Pre-drawing hidden copies of later sections to warm up the GPU: it added code and gave no measurable gain. Measure before keeping such a trick.
 - Popovers scaling up from `0` in the center instead of `0.95` from their trigger.
 
 ## Remediation Prompt

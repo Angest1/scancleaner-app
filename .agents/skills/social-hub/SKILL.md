@@ -35,6 +35,7 @@ A public site shows direct contact or social channels (chat apps, social network
 | DSN-05.13 | Visible focus ring that contrasts with both the item color and the page behind it | H |
 | DSN-05.14 | A prefilled chat message contains no personal data and no tracking parameters (only fixed copy or a public reference code) | H |
 | DSN-05.15 | The hub is shown only on public pages: not on admin panels, login, checkout steps where it would compete with the primary action, or print (`@media print { display: none }`) | L |
+| DSN-05.16 | The hub never flickers while scrolling: if it hides over content, it hides in one continuous stretch of the page, with a short fade, and comes back once. A full scroll changes its state twice at most, at every width | M |
 
 ## Detection
 
@@ -45,6 +46,7 @@ A public site shows direct contact or social channels (chat apps, social network
 5. Open the mobile menu, the consent banner and any modal: the hub must not overlap them (DSN-05.10). Scroll to the page end: the last line of content must be readable.
 6. Clear one channel in configuration: its item disappears; clear all: no `<aside>` in the HTML (DSN-05.8).
 7. Emulate reduced motion; visit an admin or login page; print preview (DSN-05.12, DSN-05.15).
+8. Scroll the whole page in small steps at 360, 390, 768, 1024, 1366x650, 1440 and 1920 px and log each time the hub shows or hides: two changes at most (DSN-05.16).
 
 ## Fix Recipes
 
@@ -122,6 +124,7 @@ Render the same `<aside>` from a server component with the configured channels; 
 - Pulsing or bouncing "attention" animation on loop: distracting and fails motion guidance.
 - Hard-coding social URLs in templates: they drift between pages and cannot be fixed without a deploy.
 - A hub that sits on top of the cookie banner's buttons or the mobile menu panel.
+- Hiding the hub by testing overlap with each section on every scroll event: it blinks in the gaps between them.
 - Personal data (name, email, order contents) in the prefilled chat text or query string.
 
 ## Remediation Prompt
