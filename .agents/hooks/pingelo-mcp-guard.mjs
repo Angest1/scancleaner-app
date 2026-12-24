@@ -17,14 +17,17 @@ const BLOCKED = "[BLOCKED: excluded by pingelo security policy]";
 const SENSITIVE_SOURCES = ["^\\.env(\\..+)?$","\\.env$","\\.(pem|key|p12|pfx|jks|keystore|kdbx)$","^id_(rsa|dsa|ecdsa|ed25519)","^[._]*(secret|credential)s?(\\.|$)","^service[-_]account.*\\.json$","firebase-adminsdk.*\\.json$","^\\.npmrc$","^\\.pypirc$","^[._]netrc$","^kubeconfig","^\\.(aws|ssh|gnupg|kube)$"];
 const SENSITIVE_WORDS_SOURCE = "secret|credential";
 const CODE_FILE_SOURCE = "\\.([cm]?[jt]s|[jt]sx|pyi?|rs|go|java|kts?|c|h|cc|cpp|hpp|cs|php|rb|swift|vue|svelte|lua|dart|scala|sql)$";
-const ENV_TEMPLATE_SOURCE = "^\\.env\\.(example|sample|template)$";
+const ENV_TEMPLATE_SOURCE = "^(?:\\.env(?:\\.[a-z0-9_-]+)*|[a-z0-9_-]+\\.env)\\.(example|sample|template)$";
 const SOURCE_EXTENSIONS = [".ts",".mts",".cts",".tsx",".js",".jsx",".mjs",".cjs",".py",".pyi",".rs",".go",".java",".kt",".c",".h",".cc",".cpp",".hpp",".cs",".php",".rb",".swift",".vue",".svelte",".lua"];
 
 const SMALL_REPO_FILES = 20;
+const LITE_REPO_FILES = 30;
 const LARGE_FILE_LINES = 250;
 const BOUNDED_READ_LINES = 150;
+const CIRCUIT_BREAKER_MS = 15 * 60_000;
+const PROFILE_TTL_MS = 300_000;
 const STDIN_TIMEOUT_MS = 2000;
-const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'build', '.git', '.next', 'target', '__pycache__', '.venv', '.pingelo-cache', '.agents']);
+const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'build', '.git', '.next', 'target', '__pycache__', '.venv', '.pingelo-cache', '.pingelo-worktrees', '.agents', 'examples', 'example', 'fixtures', '__fixtures__', 'testdata', 'third_party', 'vendor']);
 const WIDE_DIRS = new Set(['src', 'app', 'apps', 'packages', 'lib', 'libs', 'crates', 'server', 'client', 'backend', 'frontend', 'services', 'modules']);
 const NON_AST = new Set(['css', 'scss', 'sass', 'less', 'html', 'htm', 'md', 'mdx', 'markdown', 'json', 'jsonc', 'yaml', 'yml', 'toml', 'sql', 'svg', 'txt', 'xml', 'csv', 'lock', 'ini']);
 const SENSITIVE = SENSITIVE_SOURCES.map((s) => new RegExp(s));
@@ -119,7 +122,7 @@ const pathsOf = (input) => {
 
 /** Words and operators of a command line; quotes are resolved and here-document bodies dropped. */
 function tokenize(command) {
-  const text = command.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2(?=\n|$)/g, '$3');
+  const text = command.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\r?\n[\s\S]*?(?:\r?\n[ \t]*\2(?=[ \t]*(?:\r?\n|$))|$)/g, '$3');
   const tokens = [];
   let word = '';
   let open = false;
@@ -344,15 +347,36 @@ function wordIsSensitive(word, ctx) {
   });
 }
 
+const METADATA_SUBCMDS = {
+  git: new Set(['check-ignore', 'status', 'branch', 'checkout', 'switch', 'rev-parse', 'log', 'ls-files', 'remote', 'tag']),
+  docker: new Set(['inspect', 'image', 'images', 'ps', 'version', 'info', 'network', 'volume']),
+};
+const INTERPRETER_FILE_READ = /\b(?:open|readFile|readFileSync|createReadStream|read_text|read_bytes|load_dotenv|dotenv|Path|File\.read|IO\.read|file_get_contents)\s*\(\s*(['"\x60])([^'"\x60\n]{1,300})\1/g;
+
+function interpreterHeredocReadsSensitive(line, ctx) {
+  const blocks = [...line.matchAll(/(?:^|[\s;|&])(?:node|python\d*|py|bash|sh|ruby|perl|php)\b[^\n|;]*<<-?\s*(['"]?)(\w+)\1[^\n]*\r?\n([\s\S]*?)(?:\r?\n[ \t]*\2(?=[ \t]*(?:\r?\n|$))|$)/g)];
+  for (const m of blocks) {
+    const body = m[3] || '';
+    for (const r of body.matchAll(INTERPRETER_FILE_READ)) {
+      if (!/\s/.test(r[2]) && wordIsSensitive(r[2], ctx)) return true;
+    }
+  }
+  return false;
+}
+
 function shellTouchesSensitive(line, ctx, depth = 0) {
   if (depth > 3) return false;
-  const heredoc = /(^|[\s;|&])(node|python\d*|py|bash|sh|ruby|perl|php)\b[^\n|;]*<</.test(line);
-  if (heredoc && quotedLiterals(line).some((l) => !/\s/.test(l) && wordIsSensitive(l, ctx))) return true;
+  if (interpreterHeredocReadsSensitive(line, ctx)) return true;
   const commands = commandsOf(line);
   const searches = new Map(resolveSearches(commands).map((s) => [s.cmd, s]));
   return commands.some((cmd) => {
     if ([...cmd.redirects, ...cmd.assigned].some((r) => wordIsSensitive(r, ctx))) return true;
-    if (cmd.program === 'echo' || cmd.program === 'printf' || cmd.program === 'write-output' || cmd.program === 'write-host') return false;
+    if (cmd.program === 'echo' || cmd.program === 'printf' || cmd.program === 'write-output' || cmd.program === 'write-host' || cmd.program === 'mkdir') return false;
+    const metaSet = METADATA_SUBCMDS[cmd.program];
+    if (metaSet) {
+      const firstSub = cmd.args.find((a) => !a.text.startsWith('-'))?.text?.toLowerCase() || '';
+      if (metaSet.has(firstSub)) return false;
+    }
     const nested = SHELLS.test(cmd.program);
     const code = INTERPRETERS.test(cmd.program);
     if (searches.has(cmd) && cmd.program !== 'find') {
@@ -465,16 +489,101 @@ function isBlindRead(input, paths, ctx) {
 
 // --- Session and configuration ---
 
-function sessionIsOpen(root) {
+function sessionFile(root) {
+  return path.join(root, '.pingelo-cache', 'session-state.json');
+}
+
+function readSessionRaw(root) {
   try {
-    const s = JSON.parse(fs.readFileSync(path.join(root, '.pingelo-cache', 'session-state.json'), 'utf8'));
-    const ttl = Number(process.env.PINGELO_SESSION_TTL_MIN) > 0 ? Number(process.env.PINGELO_SESSION_TTL_MIN) : DEFAULT_TTL_MIN;
-    const age = Date.now() - Number(s.lastCallAt);
-    return age > -60000 && age <= ttl * 60000 && Array.isArray(s.toolsUsed) &&
-      (s.toolsUsed.includes('pingelo_map') || s.toolsUsed.includes('pingelo_context'));
+    const s = JSON.parse(fs.readFileSync(sessionFile(root), 'utf8'));
+    return s && typeof s === 'object' ? s : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSessionRaw(root, state) {
+  try {
+    const dir = path.join(root, '.pingelo-cache');
+    fs.mkdirSync(dir, { recursive: true });
+    const marker = path.join(dir, '.gitignore');
+    if (!fs.existsSync(marker)) fs.writeFileSync(marker, '*\n');
+    const file = sessionFile(root);
+    const tmp = file + '.' + process.pid + '.' + Date.now() + '.' + Math.random().toString(16).slice(2, 8) + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(state));
+    fs.renameSync(tmp, file);
+  } catch {
+    // Non-fatal: never break a tool call on cache write failure.
+  }
+}
+
+function sessionIsOpen(root) {
+  const s = readSessionRaw(root);
+  const ttl = Number(process.env.PINGELO_SESSION_TTL_MIN) > 0 ? Number(process.env.PINGELO_SESSION_TTL_MIN) : DEFAULT_TTL_MIN;
+  const age = Date.now() - Number(s.lastCallAt);
+  return age > -60000 && age <= ttl * 60000 && Array.isArray(s.toolsUsed) &&
+    (s.toolsUsed.includes('pingelo_map') || s.toolsUsed.includes('pingelo_context'));
+}
+
+function hasActivePlan(root) {
+  for (const rel of ['plan.json', '.pingelo/plan.json']) {
+    try {
+      const plan = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
+      if (Array.isArray(plan && plan.phases) && plan.phases.some((p) => p && (p.status === 'pending' || p.status === 'in_progress'))) {
+        return true;
+      }
+    } catch {
+      // Absent or invalid plan.
+    }
+  }
+  return false;
+}
+
+function hasComplexMarkers(root) {
+  const dirs = ['prisma', 'migrations', 'services', 'workers', 'src/game', 'supabase/migrations'];
+  if (dirs.some((d) => fs.existsSync(path.join(root, d)))) return true;
+  const files = ['project.godot', 'video.spec.json', 'remotion.config.ts', 'remotion.config.mjs', 'remotion.config.js'];
+  if (files.some((f) => fs.existsSync(path.join(root, f)))) return true;
+  try {
+    return fs.readdirSync(root).some((n) => n.endsWith('.uproject'));
   } catch {
     return false;
   }
+}
+
+function readConfiguredProfile(root) {
+  for (const rel of ['.agents/skills-lock.json', 'skills-lock.json']) {
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
+      if (data && typeof data.profile === 'string' && ['auto', 'lite', 'standard', 'factory'].includes(data.profile)) {
+        return data.profile;
+      }
+    } catch {
+      // Missing or invalid lockfile.
+    }
+  }
+  return null;
+}
+
+function resolveEffectiveProfile(root) {
+  const envMode = process.env.PINGELO_EXECUTION_MODE;
+  if (envMode === 'lite' || envMode === 'standard' || envMode === 'factory') return envMode;
+  const configured = readConfiguredProfile(root);
+  if (configured && configured !== 'auto') return configured;
+  if (hasActivePlan(root)) return 'factory';
+  try {
+    const cached = JSON.parse(fs.readFileSync(path.join(root, '.pingelo-cache', 'repo-profile.json'), 'utf8'));
+    if (cached && typeof cached.computedAt === 'number' && Date.now() - cached.computedAt < PROFILE_TTL_MS &&
+      (cached.effectiveProfile === 'lite' || cached.effectiveProfile === 'standard' || cached.effectiveProfile === 'factory')) {
+      return cached.effectiveProfile;
+    }
+  } catch {
+    // No cached profile.
+  }
+  if (configured === 'auto') {
+    return !hasComplexMarkers(root) && !moreSourceFilesThan(root, LITE_REPO_FILES) ? 'lite' : 'standard';
+  }
+  return null;
 }
 
 // A server entry ("pingelo": or [mcp_servers.pingelo]), not the path of this hook in the same settings file.
@@ -548,15 +657,41 @@ function decide(payload) {
     if (allCommands(command).some((c) => resolveSearches(c).some((s) => isBroadSearch(s.search, ctx)))) what = 'repository-wide search';
   } else if (isBlindRead(input, paths, ctx)) what = 'whole read of a large source file';
   if (!what || sessionIsOpen(root)) return null;
-  if (process.env.PINGELO_GUARD_STRICT !== '1' && (!usesPingelo(root) || !moreSourceFilesThan(root, SMALL_REPO_FILES))) return null;
+  const envMode = ['warn', 'block'].includes(process.env.PINGELO_GUARD_MODE) ? process.env.PINGELO_GUARD_MODE : null;
+  const profile = resolveEffectiveProfile(root);
+  const explicitBlock = envMode === 'block' || (DEFAULT_MODE === 'block' && !process.env.PINGELO_EXECUTION_MODE && !readConfiguredProfile(root));
+  if (!envMode && !explicitBlock && profile === 'lite' && process.env.PINGELO_GUARD_STRICT !== '1') return null;
+  if (process.env.PINGELO_GUARD_STRICT !== '1' && profile !== 'factory' && (!usesPingelo(root) || !moreSourceFilesThan(root, SMALL_REPO_FILES))) return null;
+  if (process.env.PINGELO_GUARD_STRICT !== '1' && profile === 'factory' && !usesPingelo(root)) return null;
 
-  const mode = ['warn', 'block'].includes(process.env.PINGELO_GUARD_MODE) ? process.env.PINGELO_GUARD_MODE : DEFAULT_MODE;
+  const mode = envMode || (explicitBlock ? 'block' : profile === 'factory' ? 'block' : profile === 'standard' ? 'warn' : DEFAULT_MODE);
   const event = String(payload.hook_event_name || payload.hookEventName || 'PreToolUse');
-  const reason = '[pingelo] ' + what + ' before consulting the code graph. Call pingelo_map to discover the structure, or ' +
+  let reason = '[pingelo] ' + what + ' before consulting the code graph. Call pingelo_map to discover the structure, or ' +
     'pingelo_context with the target symbols (batched in one call), then search again if still needed. ' +
     'Without the MCP server, read .pingelo-docs/OVERVIEW.md first.';
   // After the tool has run there is nothing left to stop.
-  return { block: mode === 'block' && !/^(post|after)/i.test(event), reason, event };
+  let shouldBlock = mode === 'block' && !/^(post|after)/i.test(event);
+  if (shouldBlock && process.env.PINGELO_GUARD_CIRCUIT_BREAKER !== '0') {
+    const state = readSessionRaw(root);
+    const prevBlock = Number(state.lastAntiGrepBlockAt);
+    const now = Date.now();
+    if (Number.isFinite(prevBlock) && now - prevBlock >= -60000 && now - prevBlock < CIRCUIT_BREAKER_MS) {
+      shouldBlock = false;
+      reason += ' (circuit breaker: downgraded to warn after recent block)';
+    } else {
+      writeSessionRaw(root, { ...state, lastAntiGrepBlockAt: now });
+    }
+  } else if (!shouldBlock && process.env.PINGELO_GUARD_WARN_COOLDOWN !== '0') {
+    // Warn cooldown: emit at most once per 15 min so repeated greps never spam context.
+    const state = readSessionRaw(root);
+    const prevWarn = Number(state.lastAntiGrepWarnAt);
+    const now = Date.now();
+    if (Number.isFinite(prevWarn) && now - prevWarn >= -60000 && now - prevWarn < CIRCUIT_BREAKER_MS) {
+      return null;
+    }
+    writeSessionRaw(root, { ...state, lastAntiGrepWarnAt: now });
+  }
+  return { block: shouldBlock, reason, event };
 }
 
 function respond(decision) {

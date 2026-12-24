@@ -4,9 +4,44 @@ import path from 'node:path';
 import { normalizePath } from './matcher.mjs';
 
 export const STATE_TTL_MS = 24 * 60 * 60 * 1000;
+export const WORKSPACE_READS_TTL_MS = 4 * 60 * 60 * 1000;
 
 export function getStateDir(projectRoot) {
   return path.join(projectRoot, '.agents', '.state');
+}
+
+function getWorkspaceReadsPath(projectRoot) {
+  return path.join(getStateDir(projectRoot), 'workspace-reads.json');
+}
+
+function readWorkspaceReads(projectRoot, nowMs = Date.now()) {
+  const file = getWorkspaceReadsPath(projectRoot);
+  if (!fs.existsSync(file)) return {};
+  try {
+    const stat = fs.statSync(file);
+    if (nowMs - stat.mtimeMs > WORKSPACE_READS_TTL_MS) return {};
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return parsed && typeof parsed === 'object' && parsed.reads && typeof parsed.reads === 'object' ? parsed.reads : {};
+  } catch {
+    return {};
+  }
+}
+
+const CRAFT_SKILL_RE = /(?:^|\/)\.agents\/skills\/(?:reframe-game|reframe-app|video-prod)\//i;
+
+function recordWorkspaceRead(projectRoot, key, entry) {
+  if (CRAFT_SKILL_RE.test(entry?.path || key)) return;
+  try {
+    const dir = getStateDir(projectRoot);
+    fs.mkdirSync(dir, { recursive: true });
+    const file = getWorkspaceReadsPath(projectRoot);
+    const reads = { ...readWorkspaceReads(projectRoot), [key]: entry };
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ updatedAt: new Date().toISOString(), reads }, null, 2) + '\n', 'utf8');
+    fs.renameSync(tmp, file);
+  } catch {
+    // Non-fatal shared cache for subagents.
+  }
 }
 
 export function sanitizeSessionId(sessionId) {
@@ -53,19 +88,20 @@ export function pruneExpiredSessions(projectRoot, ttlMs = STATE_TTL_MS, nowMs = 
 }
 
 export function readSessionState(projectRoot, sessionId) {
+  const shared = process.env.PINGELO_SHARE_SUBAGENT_READS === '0' ? {} : readWorkspaceReads(projectRoot);
   const file = getSessionFilePath(projectRoot, sessionId);
   if (!fs.existsSync(file)) {
     return {
       sessionId: sanitizeSessionId(sessionId),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      reads: {},
+      reads: { ...shared },
     };
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (parsed && typeof parsed === 'object' && parsed.reads && typeof parsed.reads === 'object') {
-      return parsed;
+      return { ...parsed, reads: { ...shared, ...parsed.reads } };
     }
   } catch {
     // Corrupted state recovers cleanly to empty state
@@ -74,7 +110,7 @@ export function readSessionState(projectRoot, sessionId) {
     sessionId: sanitizeSessionId(sessionId),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    reads: {},
+    reads: { ...shared },
   };
 }
 
@@ -102,12 +138,16 @@ export function recordRead(projectRoot, sessionId, targetPath) {
   if (!sha256) return null;
   const state = readSessionState(projectRoot, sessionId);
   const key = process.platform === 'win32' ? rel.toLowerCase() : rel;
-  state.reads[key] = {
+  const entry = {
     path: rel,
     sha256,
     readAt: new Date().toISOString(),
   };
+  state.reads[key] = entry;
   writeSessionState(projectRoot, sessionId, state);
+  if (process.env.PINGELO_SHARE_SUBAGENT_READS !== '0') {
+    recordWorkspaceRead(projectRoot, key, entry);
+  }
   return { path: rel, sha256 };
 }
 

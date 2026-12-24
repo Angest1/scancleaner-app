@@ -111,6 +111,22 @@ export function resolveDomains(relPath, manifest) {
   return matched;
 }
 
+/** Narrower domain resolution for Read-Before-Write (uses `readGatePatterns` when defined, keeping static audit rules on full `filePatterns`). */
+export function resolveReadDomains(relPath, manifest) {
+  const norm = normalizePath(relPath);
+  if (!norm || isIgnored(norm, manifest)) return [];
+  const matched = [];
+  const domains = manifest?.domains || {};
+  for (const [name, cfg] of Object.entries(domains)) {
+    if (matchesAny(norm, cfg.ignorePatterns || [])) continue;
+    const patterns = Array.isArray(cfg.readGatePatterns) && cfg.readGatePatterns.length > 0 ? cfg.readGatePatterns : cfg.filePatterns || [];
+    if (matchesAny(norm, patterns)) {
+      matched.push(name);
+    }
+  }
+  return matched;
+}
+
 export function collectDomainRequirements(domains, manifest) {
   const requiredReads = new Set();
   const ruleModules = new Set();

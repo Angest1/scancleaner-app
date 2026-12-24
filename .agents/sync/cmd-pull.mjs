@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { branchExists, createBranch, getHeadCommit, isGitRepo, isWorktreeClean } from './git-ops.mjs';
+import { resolveRepoProfile } from '../hooks/lib/detect-profile.mjs';
 import {
   buildLockfile,
   computeThreeWayDiff,
@@ -193,7 +194,8 @@ function pullSingleProject({ projectDir, hubPath, dryRun, branch, force }) {
     });
   }
 
-  const newLock = buildLockfile({ hubDir: hubPath, packs, fileHashes: nextFiles });
+  const detected = resolveRepoProfile(absProject, { writeCache: false });
+  const newLock = buildLockfile({ hubDir: hubPath, packs, profile: lock.profile || 'auto', detected, fileHashes: nextFiles });
   writeLockfile(absProject, newLock);
   registerProject({
     hubPath,

@@ -41,9 +41,18 @@ export function loadBudget(projectRoot) {
   }
 }
 
+/** Drops heredoc bodies and quoted string literals so prose/edit scripts mentioning heavy commands never false-positive. */
+export function stripNonExecutableText(command) {
+  return String(command || '')
+    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\r?\n[\s\S]*?(?:\r?\n[ \t]*\2(?=[ \t]*(?:\r?\n|$))|$)/g, '')
+    .replace(/'[^']*'/g, "''")
+    .replace(/"(?:\\.|[^"\\])*"/g, '""');
+}
+
 export function isHeavyCommand(command, budget) {
+  const execText = stripNonExecutableText(command);
   const patterns = [...DEFAULT_HEAVY_PATTERNS, ...(budget.heavyCommandPatterns || [])];
-  return patterns.some((p) => new RegExp(p, 'i').test(command));
+  return patterns.some((p) => new RegExp(p, 'i').test(execText));
 }
 
 function flagValue(command, names) {
@@ -57,19 +66,20 @@ function flagValue(command, names) {
 // Pure check: the caller supplies the measured resources, so tests stay deterministic.
 export function evaluateCommand(command, budget, resources) {
   const reasons = [];
-  if (!command || !isHeavyCommand(command, budget)) return { heavy: false, reasons };
+  const execCmd = stripNonExecutableText(command);
+  if (!execCmd || !isHeavyCommand(execCmd, budget)) return { heavy: false, reasons };
 
-  const isMutants = /\bcargo\s+mutants\b/i.test(command);
-  const listOnly = isMutants && /(?:^|\s)--list(?:-files)?\b/.test(command);
+  const isMutants = /\bcargo\s+mutants\b/i.test(execCmd);
+  const listOnly = isMutants && /(?:^|\s)--list(?:-files)?\b/.test(execCmd);
   if (isMutants && !listOnly) {
-    const scoped = /(?:^|\s)(?:--in-diff|--file|-f|--re|-F|--examine-re)(?:=|\s)/.test(command);
+    const scoped = /(?:^|\s)(?:--in-diff|--file|-f|--re|-F|--examine-re)(?:=|\s)/.test(execCmd);
     if (!scoped) {
       reasons.push(t('cargo mutants without a scope: in Rust use mutate-switch.py --diff (TST-01.23), or --in-diff with the diff of the phase, or --file with the critical modules (TST-01.17)', 'cargo mutants sin acotar: en Rust usa mutate-switch.py --diff (TST-01.23), o --in-diff con el diff de la fase, o --file con los módulos críticos (TST-01.17)'));
     }
-    if (!/(?:^|\s)--timeout(?:=|\s)/.test(command)) {
+    if (!/(?:^|\s)--timeout(?:=|\s)/.test(execCmd)) {
       reasons.push(t('cargo mutants without a --timeout per mutant (OPS-06.6)', 'cargo mutants sin --timeout por mutante (OPS-06.6)'));
     }
-    const jobs = flagValue(command, ['-j', '--jobs']);
+    const jobs = flagValue(execCmd, ['-j', '--jobs']);
     if (jobs !== null && jobs > budget.maxJobs) {
       reasons.push(t(`cargo mutants with -j ${jobs}; the budget allows ${budget.maxJobs} (OPS-06.3)`, `cargo mutants con -j ${jobs}; el presupuesto permite ${budget.maxJobs} (OPS-06.3)`));
     }
@@ -83,10 +93,10 @@ export function evaluateCommand(command, budget, resources) {
     reasons.push(t(`free RAM ${resources.freeRamGB.toFixed(1)} GB, below the minimum of ${budget.minFreeRamGB} GB (OPS-06.1)`, `RAM libre ${resources.freeRamGB.toFixed(1)} GB, bajo el mínimo de ${budget.minFreeRamGB} GB (OPS-06.1)`));
   }
   const lowRamForLto = resources.freeRamGB !== null && resources.freeRamGB < (budget.minFreeRamForLtoGB ?? 8);
-  if (resources.releaseFullLto && lowRamForLto && /\bcargo\b[^|;&]*--release\b/.test(command) && !/CARGO_PROFILE_RELEASE_LTO=/.test(command)) {
+  if (resources.releaseFullLto && lowRamForLto && /\bcargo\b[^|;&]*--release\b/.test(execCmd) && !/CARGO_PROFILE_RELEASE_LTO=/.test(execCmd)) {
     reasons.push(t('release build with full LTO and little RAM: rustc may run out of memory; to measure use CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 and note it (OPS-06.12)', 'build release con LTO completo y poca RAM: rustc puede quedarse sin memoria; para medir usa CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 y anótalo (OPS-06.12)'));
   }
-  if (resources.tempOnSystemDrive && /\bcargo\s+(?:test|nextest)\b/.test(command) && !/\b(?:TMP|TEMP|TMPDIR)=/.test(command)) {
+  if (resources.tempOnSystemDrive && /\bcargo\s+(?:test|nextest)\b/.test(execCmd) && !/\b(?:TMP|TEMP|TMPDIR)=/.test(execCmd)) {
     reasons.push(t('the tests will write temporary databases and profiles to the system drive: point TMP/TEMP to the build drive (OPS-06.13)', 'las pruebas escribirán bases y perfiles temporales en el disco del sistema: apunta TMP/TEMP al disco de compilación (OPS-06.13)'));
   }
   if (resources.heavyJobsRunning !== null && resources.heavyJobsRunning >= budget.maxHeavyJobs) {

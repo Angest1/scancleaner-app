@@ -22,7 +22,7 @@ The complaint in the user's words, product type, stack, real scale.
 
 ## Discovery Phase
 
-Read the current flow and its limits. In `references/app-craft-lexicon.md`, search `{#anchor}` and read only that section.
+Read the current flow and its limits. In `references/app-craft-lexicon.md`, search `{#anchor}` and read only that section. For Docker/Compose dev loops and low-noise builds, consult `references/docker-dev-loop.md`.
 
 ## Workflow & Method
 

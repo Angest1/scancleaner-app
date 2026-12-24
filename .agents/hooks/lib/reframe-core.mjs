@@ -101,9 +101,11 @@ export function checkReframe(domain, ev, rel, state, env = process.env) {
   const mode = ['warn', 'off'].includes(env[domain.env.mode]) ? env[domain.env.mode] : 'block';
   if (mode === 'off' || env[domain.env.skip] === '1') return null;
   if (!fs.existsSync(path.join(ev.projectRoot, skill))) return null;
-  // Any read in this session unlocks the domain, even if the file changes later.
+  // Any read of SKILL.md or any file inside its references/ folder unlocks the domain for this session.
   const reads = state?.reads || {};
-  if ([skill, lexicon].some((f) => reads[f] || reads[f.toLowerCase()])) return null;
+  const refsPrefix = `${path.posix.dirname(skill)}/references/`;
+  const readKeys = Object.keys(reads).map((k) => k.replace(/\\/g, '/').toLowerCase());
+  if ([skill, lexicon].some((f) => reads[f] || reads[f.toLowerCase()]) || readKeys.some((k) => k.startsWith(refsPrefix.toLowerCase()))) return null;
 
   const abs = path.join(ev.projectRoot, rel);
   const isNew = !fs.existsSync(abs);

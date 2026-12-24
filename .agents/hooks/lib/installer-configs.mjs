@@ -7,6 +7,8 @@ export const GIT_BEGIN = '# BEGIN AGENT-SKILLS-HOOK';
 export const GIT_END = '# END AGENT-SKILLS-HOOK';
 const HOOK_SIG = '.agents/hooks/';
 const PINGELO_GUARD = 'node ".agents/hooks/pingelo-mcp-guard.mjs"';
+const CMD_SEC_GUARD = 'node ".agents/hooks/command-security-guard.mjs"';
+const STOP_GUARD = 'node ".agents/hooks/pingelo-stop-guard.mjs"';
 
 function readJsonSafe(file) {
   if (!fs.existsSync(file)) return {};
@@ -60,6 +62,10 @@ export function buildAgentBlock(manifest) {
     '### Code Exploration',
     '- Before exploring an unfamiliar area, searching the whole repository or refactoring exported symbols: `.agents/skills/pingelo-mcp/SKILL.md`.',
     '',
+    '### Low-Noise Builds & Docker Dev-Loop',
+    '- Wrap noisy build/test commands with `node .agents/scripts/pingelo-exec.mjs -- <cmd>` (strips ANSI/progress noise, redacts secrets, saves `.pingelo-cache/logs/*.raw.log`).',
+    '- Prefer low-noise native flags (`vitest run --reporter=dot`, `pytest -q --tb=short`, `cargo test -q`, `docker compose logs --tail=60 --since=2m --no-log-prefix`) and `compose.override.yml` (`develop.watch`) over full container rebuilds; see `.agents/skills/reframe-app/references/docker-dev-loop.md`.',
+    '',
     'Verify manually: `node .agents/hooks/audit-rules.mjs --changed`',
   );
   return lines.join('\n');
@@ -112,7 +118,10 @@ export function configureClaude(targetDir, manifest, uninstall = false) {
     },
     {
       matcher: 'Bash|PowerShell',
-      hooks: [{ type: 'command', command: 'node ".agents/hooks/heavy-command-guard.mjs"' }],
+      hooks: [
+        { type: 'command', command: 'node ".agents/hooks/heavy-command-guard.mjs"' },
+        { type: 'command', command: CMD_SEC_GUARD },
+      ],
     },
     {
       matcher: 'Read|Grep|Bash|PowerShell',
@@ -130,6 +139,7 @@ export function configureClaude(targetDir, manifest, uninstall = false) {
   ]);
   data.hooks.Stop = mergeHookList(data.hooks.Stop, [
     { hooks: [{ type: 'command', command: 'node ".agents/hooks/audit-rules.mjs" --changed --hook' }] },
+    { hooks: [{ type: 'command', command: STOP_GUARD }] },
   ]);
   writeJson(settingsFile, data);
   upsertDelimitedBlock(claudeMd, buildAgentBlock(manifest));
@@ -159,8 +169,11 @@ export function configureGemini(targetDir, manifest, uninstall = false) {
       hooks: [{ type: 'command', command: 'node ".agents/hooks/gate-reads.mjs"' }],
     },
     {
-      matcher: 'run_shell_command',
-      hooks: [{ type: 'command', command: 'node ".agents/hooks/heavy-command-guard.mjs"' }],
+      matcher: 'run_shell_command|run_command',
+      hooks: [
+        { type: 'command', command: 'node ".agents/hooks/heavy-command-guard.mjs"' },
+        { type: 'command', command: CMD_SEC_GUARD },
+      ],
     },
     {
       matcher: 'read_file|read_many_files|view_file|grep_search|search_file_content|run_shell_command|run_command',
@@ -172,6 +185,9 @@ export function configureGemini(targetDir, manifest, uninstall = false) {
       matcher: 'read_file|view_file|read_many_files',
       hooks: [{ type: 'command', command: 'node ".agents/hooks/track-reads.mjs"' }],
     },
+  ]);
+  data.hooks.AfterAgent = mergeHookList(data.hooks.AfterAgent, [
+    { hooks: [{ type: 'command', command: STOP_GUARD }] },
   ]);
   writeJson(settingsFile, data);
   upsertDelimitedBlock(geminiMd, buildAgentBlock(manifest));
@@ -210,6 +226,7 @@ export function configureCursor(targetDir, manifest, uninstall = false) {
   ]);
   data.hooks.beforeShellExecution = mergeHookList(data.hooks.beforeShellExecution, [
     { command: 'node ".agents/hooks/heavy-command-guard.mjs"' },
+    { command: CMD_SEC_GUARD },
     { command: PINGELO_GUARD },
   ]);
   data.hooks.postToolUse = mergeHookList(data.hooks.postToolUse, [
@@ -217,6 +234,9 @@ export function configureCursor(targetDir, manifest, uninstall = false) {
   ]);
   data.hooks.afterFileEdit = mergeHookList(data.hooks.afterFileEdit, [
     { command: 'node ".agents/hooks/audit-rules.mjs" --changed --hook' },
+  ]);
+  data.hooks.stop = mergeHookList(data.hooks.stop, [
+    { command: STOP_GUARD },
   ]);
   writeJson(hooksFile, data);
 }

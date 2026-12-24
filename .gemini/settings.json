@@ -21,11 +21,15 @@
         ]
       },
       {
-        "matcher": "run_shell_command",
+        "matcher": "run_shell_command|run_command",
         "hooks": [
           {
             "type": "command",
             "command": "node \".agents/hooks/heavy-command-guard.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \".agents/hooks/command-security-guard.mjs\""
           }
         ]
       },
@@ -46,6 +50,16 @@
           {
             "type": "command",
             "command": "node \".agents/hooks/track-reads.mjs\""
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \".agents/hooks/pingelo-stop-guard.mjs\""
           }
         ]
       }

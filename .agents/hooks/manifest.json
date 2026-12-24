@@ -27,7 +27,7 @@
         ".agents/skills/adaptive-workflow/SKILL.md",
         ".agents/skills/architecture/SKILL.md",
         ".agents/skills/brainstorming/SKILL.md",
-        ".agents/skills/code-review/SKILL.md",
+        ".agents/skills/code-critic/SKILL.md", ".agents/skills/code-review/SKILL.md",
         ".agents/skills/debugging/SKILL.md",
         ".agents/skills/dependency-audit/SKILL.md",
         ".agents/skills/documentation/SKILL.md",
@@ -99,20 +99,11 @@
     },
     "security": {
       "description": "Secrets hygiene, input validation, auth/sessions, web hardening, tenant isolation, payments, supply chain.",
-      "filePatterns": [
-        "**/*.{ts,tsx,js,mjs,cjs,py,php,go,rb,java,kt,cs,rs,json,yml,yaml,toml}",
-        ".gitignore",
-        "**/.gitignore"
-      ],
+      "filePatterns": ["**/*.{ts,tsx,js,mjs,cjs,py,php,go,rb,java,kt,cs,rs,json,yml,yaml,toml}", ".gitignore", "**/.gitignore"],
+      "readGatePatterns": ["**/*{auth,session,login,token,jwt,secret,key,crypto,webhook,payment,stripe,billing,upload,storage,tenant,rls,middleware,proxy,route,controller,api,server,sql,db,env,security,cors,csp,rate}*.{ts,tsx,js,mjs,cjs,py,php,go,rb,java,kt,cs,rs}", ".gitignore", "**/.gitignore"],
       "ignorePatterns": [],
-      "requiredReads": [
-        ".agents/skills/hardening-baseline/SKILL.md",
-        ".agents/skills/key-hygiene/SKILL.md",
-        ".agents/skills/input-hardening/SKILL.md"
-      ],
-      "ruleModules": [
-        "security.mjs"
-      ],
+      "requiredReads": [".agents/skills/hardening-baseline/SKILL.md"],
+      "ruleModules": ["security.mjs"],
       "skills": [
         ".agents/skills/auth-hardening/SKILL.md",
         ".agents/skills/cache-realtime/SKILL.md",
@@ -148,19 +139,11 @@
     },
     "legal-privacy": {
       "description": "Third-party IP/CDN privacy, consentless tracking & replay ban, age gate, email, billing, DMCA, privacy program.",
-      "filePatterns": [
-        "**/*.{html,tsx,jsx,ts,js,vue,svelte,astro,php,py}",
-        "**/*.blade.php"
-      ],
+      "filePatterns": ["**/*.{html,tsx,jsx,ts,js,vue,svelte,astro,php,py}", "**/*.blade.php"],
+      "readGatePatterns": ["**/*.{html,tsx,jsx,vue,svelte,astro}", "**/*.blade.php", "**/*{cookie,consent,privacy,legal,terms,gdpr,analytics,gtag,pixel,replay,email,newsletter,unsubscribe,billing,subscription,checkout,age,dmca}*.{ts,js,py,php}"],
       "ignorePatterns": [],
-      "requiredReads": [
-        ".agents/skills/compliance-scoping/SKILL.md",
-        ".agents/skills/third-party-privacy/SKILL.md",
-        ".agents/skills/tracking-consent/SKILL.md"
-      ],
-      "ruleModules": [
-        "legal-privacy.mjs"
-      ],
+      "requiredReads": [".agents/skills/compliance-scoping/SKILL.md"],
+      "ruleModules": ["legal-privacy.mjs"],
       "skills": [
         ".agents/skills/age-gate/SKILL.md",
         ".agents/skills/billing-disclosure/SKILL.md",
@@ -200,9 +183,7 @@
       "ignorePatterns": [],
       "requiredReads": [
         ".agents/skills/container-vps-hardening/SKILL.md",
-        ".agents/skills/destructive-operations/SKILL.md",
-        ".agents/skills/containerize-shared-host/SKILL.md",
-        ".agents/skills/machine-budget/SKILL.md"
+        ".agents/skills/destructive-operations/SKILL.md"
       ],
       "ruleModules": [
         "ops-devops.mjs"
@@ -242,11 +223,19 @@
         "**/phpunit.xml*",
         "**/*.{ts,js,mjs,cjs,py,php}"
       ],
-      "ignorePatterns": [],
-      "requiredReads": [
-        ".agents/skills/test-integrity/SKILL.md",
-        ".agents/skills/test-evidence/SKILL.md"
+      "readGatePatterns": [
+        "**/*.{test,spec}.{ts,tsx,js,mjs,cjs,py}",
+        "**/__tests__/**/*.{ts,tsx,js,mjs,cjs}",
+        "**/test_*.py",
+        "**/*_test.{go,py}",
+        "**/tests/**/*.rs",
+        "**/*_tests.rs",
+        "**/jest.config.*",
+        "**/vitest.config.*",
+        "**/pytest.ini"
       ],
+      "ignorePatterns": [],
+      "requiredReads": [".agents/skills/test-integrity/SKILL.md"],
       "ruleModules": [
         "testing.mjs"
       ],
@@ -304,11 +293,12 @@
       "filePatterns": [
         "**/*{meta,whatsapp,waba,webhook,facebook,openai,gemini,anthropic,llm,chatbot,agent,ai}*.{ts,tsx,js,mjs,py,php,go}"
       ],
+      "readGatePatterns": [
+        "**/*{meta,whatsapp,waba,facebook,openai,gemini,anthropic,llm,chatbot}*.{ts,tsx,js,mjs,py,php,go}"
+      ],
       "ignorePatterns": [],
       "requiredReads": [
-        ".agents/skills/meta-platform/SKILL.md",
-        ".agents/skills/ai-providers/SKILL.md",
-        ".agents/skills/ai-chatbots/SKILL.md"
+        ".agents/skills/ai-providers/SKILL.md"
       ],
       "ruleModules": [
         "integrations.mjs"

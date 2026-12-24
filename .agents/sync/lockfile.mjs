@@ -19,8 +19,22 @@ export const MAPPED_ROOTS = [
   { hub: 'prompts/remediation', project: '.agents/remediation' },
 ];
 
+// Individual runtime scripts copied from Hub `scripts/` into `.agents/scripts/` in target projects.
+export const MAPPED_FILES = [
+  { hub: 'scripts/pingelo-run.mjs', project: '.agents/scripts/pingelo-run.mjs' },
+  { hub: 'scripts/pingelo-exec.mjs', project: '.agents/scripts/pingelo-exec.mjs' },
+  { hub: 'scripts/runtime-verify.mjs', project: '.agents/scripts/runtime-verify.mjs' },
+  { hub: 'scripts/metrics-summary.mjs', project: '.agents/scripts/metrics-summary.mjs' },
+  { hub: 'scripts/lib/exec-trimmer.mjs', project: '.agents/scripts/lib/exec-trimmer.mjs' },
+  { hub: 'scripts/lib/metrics.mjs', project: '.agents/scripts/lib/metrics.mjs' },
+  { hub: 'scripts/lib/run-adapters.mjs', project: '.agents/scripts/lib/run-adapters.mjs' },
+];
+
 // Absolute path in the hub of a managed file named by its project path.
 export function hubSourcePath(hubDir, relPosix) {
+  for (const f of MAPPED_FILES) {
+    if (relPosix === f.project) return path.join(hubDir, f.hub);
+  }
   for (const m of MAPPED_ROOTS) {
     if (relPosix === m.project || relPosix.startsWith(`${m.project}/`)) {
       return path.join(hubDir, m.hub, relPosix.slice(m.project.length + 1));
@@ -153,6 +167,11 @@ export function listManagedFiles(rootDir, opts = {}) {
       delete map[rel];
     }
   }
+  for (const f of MAPPED_FILES) {
+    const abs = path.join(rootDir, isHub ? f.hub : f.project);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) continue;
+    map[f.project] = hashFileNormalized(abs);
+  }
   return map;
 }
 
@@ -202,12 +221,14 @@ export function writeStatCache(projectDir, fileHashes) {
   }
 }
 
-export function buildLockfile({ hubDir, packs = 'all', fileHashes }) {
+export function buildLockfile({ hubDir, packs = 'all', profile = 'auto', detected = null, fileHashes }) {
   const normHub = normalizeFsPath(hubDir);
   const head = getHeadCommit(hubDir);
   const remoteUrl = getRemoteUrl(hubDir);
   return {
     schemaVersion: LOCK_SCHEMA_VERSION,
+    profile: ['auto', 'lite', 'standard', 'factory'].includes(profile) ? profile : 'auto',
+    ...(detected ? { detected: { structuralProfile: detected.structuralProfile, domains: detected.domains } } : {}),
     hub: {
       name: path.basename(normHub),
       remoteUrl: remoteUrl || '',
@@ -217,7 +238,7 @@ export function buildLockfile({ hubDir, packs = 'all', fileHashes }) {
     syncedShortCommit: head ? head.shortSha : 'uncommi',
     syncedAt: new Date().toISOString(),
     packs: packs || 'all',
-    managedRoots: [...MANAGED_ROOTS, ...MAPPED_ROOTS.map((m) => m.project)],
+    managedRoots: [...MANAGED_ROOTS, ...MAPPED_ROOTS.map((m) => m.project), '.agents/scripts'],
     files: fileHashes,
   };
 }

@@ -24,7 +24,15 @@
         "command": "node \".agents/hooks/heavy-command-guard.mjs\""
       },
       {
+        "command": "node \".agents/hooks/command-security-guard.mjs\""
+      },
+      {
         "command": "node \".agents/hooks/pingelo-mcp-guard.mjs\""
+      }
+    ],
+    "stop": [
+      {
+        "command": "node \".agents/hooks/pingelo-stop-guard.mjs\""
       }
     ]
   }

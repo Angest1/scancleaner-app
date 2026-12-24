@@ -35,7 +35,7 @@ Endpoint Checklist (the lightweight variant for any request handler):
 1. Authentication required unless explicitly public; authorization checked server-side, scoped by tenant and owner.
 2. Rate limit tier assigned (`rate-limiting`); auth routes at most 5 attempts per 15 minutes.
 3. Input schema with length, count, range and depth bounds; body size cap (`input-hardening`).
-4. Output encoded for its context; no stack traces or internals in errors.
+4. Output encoded for its context (including neutralizing CSV/spreadsheet formula prefixes `=`, `+`, `-`, `@`, `\t`, `\r` — `input-hardening`); no stack traces or internals in errors.
 5. No secret in code, logs, URL or frontend bundle (`key-hygiene`).
 6. Personal data minimal, logged without PII, covered by retention (`privacy-program`, `logging-audit`).
 7. Response caching decided deliberately (`cache-realtime`); personal responses `no-store`.

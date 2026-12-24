@@ -28,6 +28,7 @@ function parseArgs(argv) {
     domains: [],
     strict: false,
     coverage: false,
+    checkSkills: false,
     json: false,
     hook: false,
     cwd: process.cwd(),
@@ -39,6 +40,7 @@ function parseArgs(argv) {
     else if (a === '--all') opts.mode = 'all';
     else if (a === '--strict') opts.strict = true;
     else if (a === '--coverage') opts.coverage = true;
+    else if (a === '--check-skills') opts.checkSkills = true;
     else if (a === '--json') opts.json = true;
     else if (a === '--hook') opts.hook = true;
     else if (a === '--cwd' && argv[i + 1]) opts.cwd = argv[++i];
@@ -176,12 +178,64 @@ export function runAudit(projectRoot, opts) {
   };
 }
 
+export function auditDomainCraftSkills(projectRoot) {
+  const specs = [
+    { name: 'reframe-game', lexicon: 'game-craft-lexicon.md', maxChars: 3200 },
+    { name: 'reframe-app', lexicon: 'app-craft-lexicon.md', maxChars: 3200 },
+    { name: 'video-prod', lexicon: 'video-craft-lexicon.md', maxChars: 3200 },
+  ];
+  const problems = [];
+  for (const spec of specs) {
+    const dir = path.join(projectRoot, '.agents', 'skills', spec.name);
+    if (!fs.existsSync(dir)) continue;
+    const skillPath = path.join(dir, 'SKILL.md');
+    const lexPath = path.join(dir, 'references', spec.lexicon);
+    if (!fs.existsSync(skillPath)) {
+      problems.push(`${spec.name}: missing SKILL.md`);
+      continue;
+    }
+    const skill = fs.readFileSync(skillPath, 'utf8').replace(/\r\n/g, '\n');
+    if (!new RegExp(`^---\\nname: ${spec.name}\\ndescription: .{40,}`, 'm').test(skill)) {
+      problems.push(`${spec.name}: invalid or incomplete frontmatter`);
+    }
+    const size = [...skill].length;
+    if (size > spec.maxChars) problems.push(`${spec.name}: SKILL.md has ${size} chars (limit ${spec.maxChars})`);
+    if (!fs.existsSync(lexPath)) {
+      problems.push(`${spec.name}: missing references/${spec.lexicon}`);
+    } else {
+      const lex = fs.readFileSync(lexPath, 'utf8').replace(/\r\n/g, '\n');
+      const anchors = new Set([...lex.matchAll(/^## .*\{#([\w-]+)\}/gm)].map((m) => m[1]));
+      for (const [, cited] of skill.matchAll(/`#([a-z][\w-]*)`/g)) {
+        if (!anchors.has(cited)) problems.push(`${spec.name}: SKILL.md cites missing anchor #${cited}`);
+      }
+    }
+    const tplDir = path.join(dir, 'templates');
+    if (fs.existsSync(tplDir)) {
+      for (const f of fs.readdirSync(tplDir).filter((n) => n.endsWith('.json'))) {
+        try {
+          JSON.parse(fs.readFileSync(path.join(tplDir, f), 'utf8'));
+        } catch (err) {
+          problems.push(`${spec.name}: invalid JSON in templates/${f}: ${err.message}`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const payload = opts.hook ? readStdinJson() : {};
   const projectRoot = findProjectRoot(payload.cwd || payload.workspace_roots?.[0] || payload.workspacePaths?.[0] || opts.cwd);
   const manifest = loadManifest(projectRoot);
   const catalog = loadRuleCatalog(projectRoot);
+
+  if (opts.checkSkills) {
+    const problems = auditDomainCraftSkills(projectRoot);
+    if (opts.json) process.stdout.write(JSON.stringify({ ok: problems.length === 0, problems }, null, 2) + '\n');
+    else process.stdout.write(problems.length === 0 ? 'Domain craft skills audit: OK\n' : `Domain craft skills audit FAILED:\n- ${problems.join('\n- ')}\n`);
+    process.exit(problems.length > 0 ? 1 : 0);
+  }
 
   if (opts.coverage) {
     const report = buildCoverageReport(catalog, manifest);
