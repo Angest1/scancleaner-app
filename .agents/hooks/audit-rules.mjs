@@ -18,7 +18,7 @@ import {
   normalizePath,
   resolveDomains,
 } from './lib/matcher.mjs';
-import { errorsToReportOnStop } from './lib/stop-gate.mjs';
+import { errorsToReportOnStop, isStopEvent } from './lib/stop-gate.mjs';
 import { getAllStaticRuleIds, getRulesByModules } from './rules/index.mjs';
 
 function parseArgs(argv) {
@@ -179,7 +179,7 @@ export function runAudit(projectRoot, opts) {
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const payload = opts.hook ? readStdinJson() : {};
-  const projectRoot = findProjectRoot(payload.cwd || opts.cwd);
+  const projectRoot = findProjectRoot(payload.cwd || payload.workspace_roots?.[0] || payload.workspacePaths?.[0] || opts.cwd);
   const manifest = loadManifest(projectRoot);
   const catalog = loadRuleCatalog(projectRoot);
 
@@ -196,7 +196,7 @@ function main() {
     process.exit(res.errors > 0 ? 1 : 0);
   }
 
-  const isStop = opts.hook && payload.hook_event_name === 'Stop';
+  const isStop = opts.hook && isStopEvent(payload);
   let findings = res.findings;
   if (isStop) {
     const errors = findings.filter((f) => f.effectiveSeverity === 'error');
