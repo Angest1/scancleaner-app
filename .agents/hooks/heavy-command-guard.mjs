@@ -32,7 +32,7 @@ function main() {
     }
   }
   const budget = loadBudget(ev.projectRoot);
-  const advice = decide(ev, budget, () => measureResources(ev.projectRoot));
+  const advice = decide(ev, budget, () => measureResources(ev.projectRoot, budget));
   if (!advice) return;
   if (ev.harness === 'claude' && budget.mode === 'ask') {
     process.stdout.write(

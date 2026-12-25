@@ -25,20 +25,34 @@ export function defaultBudget(cpuCount = os.cpus().length) {
     minFreeDiskGB: 20,
     buildDirMaxGB: 20,
     minFreeRamForLtoGB: 8,
+    heavyProcessNames: ['cargo-mutants', 'cargo', 'docker-buildx'],
     heavyCommandPatterns: [],
   };
 }
 
-export function loadBudget(projectRoot) {
-  const base = defaultBudget();
-  const file = path.join(projectRoot, '.agents', 'machine-budget.json');
-  if (!fs.existsSync(file)) return base;
+function readJsonObject(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) return null;
   try {
-    const user = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { ...base, ...user };
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
   } catch {
-    return base;
+    return null;
   }
+}
+
+export function loadBudget(projectRoot, env = process.env) {
+  const base = defaultBudget();
+  const machineFile = env.PINGELO_MACHINE_BUDGET_PATH || path.join(os.homedir(), '.agents-machine-budget.json');
+  const machine = readJsonObject(machineFile);
+  const project = projectRoot ? readJsonObject(path.join(projectRoot, '.agents', 'machine-budget.json')) : null;
+  const merged = { ...base, ...(machine || {}), ...(project || {}) };
+  const envMode = String(env.PINGELO_BUDGET_MODE || '').trim().toLowerCase();
+  if (envMode === 'ask' || envMode === 'warn' || envMode === 'off') merged.mode = envMode;
+  if (env.PINGELO_MIN_FREE_RAM_GB !== undefined && env.PINGELO_MIN_FREE_RAM_GB !== '') {
+    const ram = Number(env.PINGELO_MIN_FREE_RAM_GB);
+    if (Number.isFinite(ram) && ram >= 0) merged.minFreeRamGB = ram;
+  }
+  return merged;
 }
 
 /** Drops heredoc bodies and quoted string literals so prose/edit scripts mentioning heavy commands never false-positive. */
@@ -100,7 +114,7 @@ export function evaluateCommand(command, budget, resources) {
     reasons.push(t('the tests will write temporary databases and profiles to the system drive: point TMP/TEMP to the build drive (OPS-06.13)', 'las pruebas escribirán bases y perfiles temporales en el disco del sistema: apunta TMP/TEMP al disco de compilación (OPS-06.13)'));
   }
   if (resources.heavyJobsRunning !== null && resources.heavyJobsRunning >= budget.maxHeavyJobs) {
-    reasons.push(t(`${resources.heavyJobsRunning} heavy job already running (cargo-mutants); the budget allows ${budget.maxHeavyJobs} at a time (OPS-06.2)`, `ya corre ${resources.heavyJobsRunning} trabajo pesado (cargo-mutants); el presupuesto permite ${budget.maxHeavyJobs} a la vez (OPS-06.2)`));
+    reasons.push(t(`${resources.heavyJobsRunning} heavy job already running; the budget allows ${budget.maxHeavyJobs} at a time (OPS-06.2)`, `ya corre ${resources.heavyJobsRunning} trabajo pesado; el presupuesto permite ${budget.maxHeavyJobs} a la vez (OPS-06.2)`));
   }
   return { heavy: true, reasons };
 }
@@ -108,12 +122,25 @@ export function evaluateCommand(command, budget, resources) {
 function countProcesses(imageName) {
   const isWin = process.platform === 'win32';
   const res = isWin
-    ? spawnSync('tasklist', ['/FI', `IMAGENAME eq ${imageName}.exe`, '/NH'], { encoding: 'utf8', timeout: 2000 })
+    ? spawnSync('tasklist', ['/FI', `IMAGENAME eq ${imageName}.exe`, '/NH'], { encoding: 'utf8', timeout: 2000, windowsHide: true })
     : spawnSync('pgrep', ['-x', imageName], { encoding: 'utf8', timeout: 2000 });
   if (res.error || res.status === null) return null;
   const out = String(res.stdout || '');
-  if (isWin) return out.split(/\r?\n/).filter((l) => l.toLowerCase().startsWith(imageName.toLowerCase())).length;
+  if (isWin) return out.split(/\r?\n/).filter((l) => l.toLowerCase().startsWith(`${imageName.toLowerCase()}.exe`)).length;
   return out.split(/\r?\n/).filter((l) => l.trim()).length;
+}
+
+export function countHeavyProcesses(names = ['cargo-mutants', 'cargo', 'docker-buildx']) {
+  let total = 0;
+  let measured = false;
+  for (const name of names) {
+    const n = countProcesses(name);
+    if (n !== null) {
+      total += n;
+      measured = true;
+    }
+  }
+  return measured ? total : null;
 }
 
 export function hasFullReleaseLto(projectRoot) {
@@ -134,7 +161,7 @@ export function tempOnSystemDrive(projectRoot) {
   return drive(os.tmpdir()) === sys && drive(projectRoot) !== sys;
 }
 
-export function measureResources(projectRoot) {
+export function measureResources(projectRoot, budget = defaultBudget()) {
   let freeDiskGB = null;
   try {
     const s = fs.statfsSync(projectRoot);
@@ -145,7 +172,7 @@ export function measureResources(projectRoot) {
   return {
     freeDiskGB,
     freeRamGB: os.freemem() / GB,
-    heavyJobsRunning: countProcesses('cargo-mutants'),
+    heavyJobsRunning: countHeavyProcesses(budget.heavyProcessNames),
     releaseFullLto: hasFullReleaseLto(projectRoot),
     tempOnSystemDrive: tempOnSystemDrive(projectRoot),
   };
