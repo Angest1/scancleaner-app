@@ -20,20 +20,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
-# Skills: copia generada para Claude Code e informes locales
-.claude/skills/
-.agents/remediation-reports/
-
-.agents/.state/
-.agents/remediation/
-.agents/.backup-migrate-*/
-.agents/.backup-force-*/
-.agents/local/HANDOFF.md
-.agents/local/MEMORY.local.md
-
-.agents/local/handoff-respaldos/
-.agents/local/scripts/
-
 # Local environment files
 .env
 .env.*

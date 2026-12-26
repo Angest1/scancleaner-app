@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-/** AGENTS.md: no file in `src/` goes over 400 lines. */
+/** Project rule: no file in `src/` goes over 400 lines. */
 const LIMIT = 400;
 
 const sources = import.meta.glob<string>("/src/**/*.{ts,tsx}", {
